@@ -180,6 +180,7 @@
           spellcheck="false"
           aria-label="Instagram Reel URL"
         />
+        <button class="btn-paste" type="button" title="Paste link from clipboard">📋 Paste</button>
         <button class="btn btn-primary" id="get-reel-btn">
           <span class="btn-text">Get Reel</span>
         </button>
@@ -188,10 +189,10 @@
     </div>
 
     <!-- Loading State -->
-    <div id="reel-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
-      <div class="spinner" style="margin:0 auto var(--space-md)"></div>
-      <p style="font-size:14px; font-weight:600; color:var(--text-primary)">Extracting Reel &amp; Audio track…</p>
-      <p style="font-size:12px; color:var(--text-muted)">Please wait a moment</p>
+    <div id="reel-loading" class="hidden loading-state" style="margin-top:var(--space-2xl)">
+      <div class="spinner"></div>
+      <p style="margin-top:14px; font-weight:600; font-size:15px">Fetching Instagram Reel with Sound...</p>
+      <p style="font-size:13px; color:var(--text-muted)">Connecting to Instagram video stream...</p>
     </div>
 
     <!-- Error State -->
@@ -226,6 +227,11 @@
           <button id="download-reel-btn" class="btn btn-primary w-full" style="margin-top:10px;">
             ⬇️ Download Full HD Video (With Audio)
           </button>
+
+          <div style="display:flex; gap:10px; margin-top:10px; justify-content:center;">
+            <button id="share-reel-btn" class="btn-share" type="button">📲 Share Video</button>
+            <button id="qr-reel-btn" class="btn-qr" type="button">📱 Phone QR</button>
+          </div>
         </div>
       </div>
     </div>

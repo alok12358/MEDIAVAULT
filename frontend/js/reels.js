@@ -119,6 +119,25 @@ document.addEventListener('DOMContentLoaded', () => {
       };
     }
 
+    // Share & QR Buttons
+    const shareBtn = document.getElementById('share-reel-btn');
+    if (shareBtn) {
+      shareBtn.onclick = () => {
+        if (window.shareMedia) {
+          window.shareMedia(`@${reel.username || 'user'} Instagram Reel`, window.location.href);
+        }
+      };
+    }
+
+    const qrBtn = document.getElementById('qr-reel-btn');
+    if (qrBtn) {
+      qrBtn.onclick = () => {
+        if (window.showMediaQR) {
+          window.showMediaQR(window.location.href, `@${reel.username || 'user'} Instagram Reel`);
+        }
+      };
+    }
+
     loadRecentDownloads();
   }
 

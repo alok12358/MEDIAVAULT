@@ -25,16 +25,46 @@ document.addEventListener('DOMContentLoaded', () => {
     pinterest: 'Paste Pinterest pin URL (e.g. https://pinterest.com/pin/...)',
   };
 
+  function switchTab(mode) {
+    tabs.forEach(t => {
+      const isTarget = t.dataset.mode === mode;
+      t.classList.toggle('active', isTarget);
+      t.setAttribute('aria-selected', String(isTarget));
+    });
+    searchMode = mode;
+    searchInput.placeholder = placeholders[searchMode] || 'Paste URL or enter username...';
+  }
+
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
-      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
-      tab.classList.add('active');
-      tab.setAttribute('aria-selected', 'true');
-      searchMode = tab.dataset.mode;
-      searchInput.placeholder = placeholders[searchMode] || 'Paste URL or enter username...';
+      switchTab(tab.dataset.mode);
       searchInput.focus();
     });
   });
+
+  // ─── Smart URL Auto-Detection ───────────────────────────────
+  function detectPlatform(val) {
+    const v = (val || '').trim().toLowerCase();
+    if (!v) return;
+    if (v.includes('youtube.com') || v.includes('youtu.be')) {
+      switchTab('youtube');
+    } else if (v.includes('tiktok.com')) {
+      switchTab('tiktok');
+    } else if (v.includes('twitter.com') || v.includes('x.com')) {
+      switchTab('twitter');
+    } else if (v.includes('pinterest.com') || v.includes('pin.it')) {
+      switchTab('pinterest');
+    } else if (v.includes('facebook.com') || v.includes('fb.watch') || v.includes('fb.com')) {
+      switchTab('facebook');
+    } else if (v.includes('instagram.com/reel') || v.includes('instagram.com/p/') || v.includes('instagram.com/tv/')) {
+      switchTab('reel');
+    } else if (v.includes('instagram.com') || v.startsWith('@')) {
+      switchTab('profile');
+    }
+  }
+
+  searchInput.addEventListener('input', (e) => detectPlatform(e.target.value));
+  searchInput.addEventListener('paste', () => setTimeout(() => detectPlatform(searchInput.value), 25));
 
   // ─── Recent Searches ────────────────────────────────────────
   function renderRecentSearches() {

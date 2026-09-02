@@ -102,20 +102,130 @@
         window.showToast('✅ Back online!', 'success', 3000);
       }
     });
+  // ─── Universal 1-Tap Clipboard Paste ──────────────────────────
+  function initUniversalPaste() {
+    document.addEventListener('click', async (e) => {
+      const pasteBtn = e.target.closest('.btn-paste, [data-action="paste"], #paste-btn');
+      if (!pasteBtn) return;
+      e.preventDefault();
+
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) {
+          if (typeof window.showToast === 'function') window.showToast('Clipboard is empty. Copy a link first!', 'info', 2500);
+          return;
+        }
+
+        const wrapper = pasteBtn.closest('.hero-search, .search-wrapper, .search-box') || document;
+        const input = wrapper.querySelector('input[type="text"], input[type="url"]') || document.querySelector('input[type="text"], input[type="url"]');
+
+        if (input) {
+          input.value = text.trim();
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          input.focus();
+          if (typeof window.showToast === 'function') window.showToast('📋 Link pasted from clipboard!', 'success', 2500);
+        }
+      } catch (err) {
+        const wrapper = pasteBtn.closest('.hero-search, .search-wrapper') || document;
+        const input = wrapper.querySelector('input');
+        if (input) {
+          input.focus();
+          if (typeof window.showToast === 'function') window.showToast('Press Ctrl+V (or long press) to paste', 'info', 3000);
+        }
+      }
+    });
   }
+
+  // ─── Universal Web Share Sheet ─────────────────────────────────
+  window.shareMedia = async function (title, url) {
+    const targetUrl = url || window.location.href;
+    const shareTitle = title || 'MediaVault — All-in-One Video Downloader';
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: 'Download HD video with sound using MediaVault:',
+          url: targetUrl,
+        });
+        return;
+      } catch (_) {}
+    }
+
+    // Fallback: Copy link to clipboard
+    try {
+      await navigator.clipboard.writeText(targetUrl);
+      if (typeof window.showToast === 'function') {
+        window.showToast('🔗 Link copied to clipboard! Share it anywhere.', 'success', 3000);
+      }
+    } catch (_) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('Could not copy link.', 'warning');
+      }
+    }
+  };
+
+  // ─── Universal QR Code Modal (Desktop to Phone Transfer) ───────
+  window.showMediaQR = function (url, title) {
+    const targetUrl = url || window.location.href;
+    let backdrop = document.getElementById('mv-qr-modal');
+
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'mv-qr-modal';
+      backdrop.className = 'mv-modal-backdrop';
+      backdrop.innerHTML = `
+        <div class="mv-modal" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+          <button class="mv-modal-close" aria-label="Close" onclick="document.getElementById('mv-qr-modal').classList.remove('open')">✕</button>
+          <div style="font-size:32px; margin-bottom:8px">📱</div>
+          <h3 id="qr-modal-title" style="margin-bottom:8px; font-weight:800; font-size:18px;">Scan to Open on Phone</h3>
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">Scan this QR code with your phone camera to open and download directly to your mobile device.</p>
+          <div style="background:white; padding:12px; border-radius:12px; display:inline-block; box-shadow:0 2px 10px rgba(0,0,0,0.08); margin-bottom:16px;">
+            <img id="mv-qr-img" src="" alt="QR Code" width="200" height="200" style="display:block; border-radius:6px;" />
+          </div>
+          <div>
+            <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${encodeURI(targetUrl)}'); if(window.showToast) window.showToast('Link copied!', 'success');">📋 Copy Link</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) backdrop.classList.remove('open');
+      });
+    }
+
+    const qrImg = backdrop.querySelector('#mv-qr-img');
+    if (qrImg) {
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(targetUrl)}`;
+    }
+
+    backdrop.classList.add('open');
+  };
 
   // ─── Global Keyboard Shortcuts ────────────────────────────────
   function initKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
       // Focus primary search input when pressing '/' or 'Ctrl+K'
       if ((e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') ||
-          ((e.ctrlKey || e.metaKey) && e.key === 'k')) {
+          ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
         e.preventDefault();
-        const primaryInput = document.querySelector('input[type="url"], input[type="text"]');
+        const primaryInput = document.querySelector('.hero-search input, .search-wrapper input, input[type="url"], input[type="text"]');
         if (primaryInput) {
           primaryInput.focus();
           primaryInput.select();
         }
+      }
+
+      // Toggle Theme with 'T' (when not in input)
+      if ((e.key === 't' || e.key === 'T') && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        toggleTheme();
+      }
+
+      // Close open modals with Escape
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.mv-modal-backdrop.open').forEach(m => m.classList.remove('open'));
       }
     });
   }
@@ -132,6 +242,7 @@
     initMobileNav();
     initNetworkWatcher();
     initKeyboardShortcuts();
+    initUniversalPaste();
   }
 
   if (document.readyState === 'loading') {
@@ -142,3 +253,4 @@
 
   window.ThemeManager = { toggle: toggleTheme, get: getTheme, apply: applyTheme };
 })();
+
