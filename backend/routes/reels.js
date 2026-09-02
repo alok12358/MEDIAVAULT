@@ -96,39 +96,6 @@ function normaliseMedia(item) {
 }
 
 /**
- * GET /api/reels/:username
- * Returns video posts (reels) for a public profile.
- */
-router.get('/:username', anonLimiter, cacheMiddleware('reels'), async (req, res) => {
-  const { username } = req.params;
-  const cleanUsername = username.replace(/^@/, '').trim();
-
-  const result = await instagramAPI.getReels(cleanUsername);
-
-  if (!result.success) {
-    return res.status(result.code || 500).json({ error: result.error });
-  }
-
-  const raw = result.data;
-  let items = [];
-
-  if (raw?.data?.items && Array.isArray(raw.data.items)) {
-    items = raw.data.items.map(i => i?.media || i).filter(Boolean);
-  } else if (raw?.user_posts) {
-    items = raw.user_posts
-      .map(p => p?.node || p)
-      .filter(n => n?.is_video || n?.video_url || n?.video_versions);
-  } else {
-    const d = raw?.data || raw || {};
-    items = (d?.items || []).filter(i => i.media_type === 2 || i.is_video);
-  }
-
-  const reels = items.map(normaliseMedia).filter(Boolean);
-
-  res.json({ success: true, reels, count: reels.length });
-});
-
-/**
  * GET /api/reels/single/info?url=…
  * Returns single reel/post data by public Instagram URL with guaranteed sound
  */
@@ -252,6 +219,39 @@ router.get('/download', downloadLimiter, async (req, res) => {
       res.status(500).json({ error: 'Failed to process reel audio for download.' });
     }
   }
+});
+
+/**
+ * GET /api/reels/:username
+ * Returns video posts (reels) for a public profile.
+ */
+router.get('/:username', anonLimiter, cacheMiddleware('reels'), async (req, res) => {
+  const { username } = req.params;
+  const cleanUsername = username.replace(/^@/, '').trim();
+
+  const result = await instagramAPI.getReels(cleanUsername);
+
+  if (!result.success) {
+    return res.status(result.code || 500).json({ error: result.error });
+  }
+
+  const raw = result.data;
+  let items = [];
+
+  if (raw?.data?.items && Array.isArray(raw.data.items)) {
+    items = raw.data.items.map(i => i?.media || i).filter(Boolean);
+  } else if (raw?.user_posts) {
+    items = raw.user_posts
+      .map(p => p?.node || p)
+      .filter(n => n?.is_video || n?.video_url || n?.video_versions);
+  } else {
+    const d = raw?.data || raw || {};
+    items = (d?.items || []).filter(i => i.media_type === 2 || i.is_video);
+  }
+
+  const reels = items.map(normaliseMedia).filter(Boolean);
+
+  res.json({ success: true, reels, count: reels.length });
 });
 
 module.exports = router;

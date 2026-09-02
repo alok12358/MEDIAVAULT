@@ -181,12 +181,9 @@ async function getVideoInfo(url) {
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
+      '--js-runtimes', 'node',
       '--ffmpeg-location', ffmpegDir,
       ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
-      // Try multiple player clients for better extraction success rate
-      '--extractor-args', 'youtube:player_client=web,tv_embedded',
-      '--add-header', 'User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-      '--extractor-retries', '3',
       '--socket-timeout', '20',
       '--',
       url,
@@ -353,11 +350,9 @@ async function downloadToTempFile(url, formatId = null, type = 'video') {
       '--no-mtime',
       '--no-part',
       '--windows-filenames',
+      '--js-runtimes', 'node',
       ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
-      '--extractor-args', 'youtube:player_client=web,tv_embedded',
-      '--add-header', 'User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-      '--extractor-retries', '3',
-      '--socket-timeout', '20',
+      '--socket-timeout', '25',
       '-o', tempTemplate,
     ];
 

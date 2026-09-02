@@ -114,15 +114,25 @@ document.addEventListener('DOMContentLoaded', () => {
         const inputUrl = document.getElementById('reel-url-input')?.value?.trim() || '';
 
         if (inputUrl && inputUrl.includes('instagram.com')) {
+          const originalText = dlBtn.innerHTML;
+          dlBtn.innerHTML = '⏳ Preparing HD Video...';
+          dlBtn.style.pointerEvents = 'none';
+
           const audioDownloadEndpoint = `/api/reels/download?url=${encodeURIComponent(inputUrl)}&title=${encodeURIComponent(safeName)}`;
           const a = document.createElement('a');
           a.href = audioDownloadEndpoint;
-          a.download = `${safeName}.mp4`;
+          a.setAttribute('download', `${safeName}.mp4`);
           document.body.appendChild(a);
           a.click();
-          document.body.removeChild(a);
-          if (window.showToast) window.showToast('Downloading HD Reel with sound... 🚀', 'download', 5000);
-        } else {
+
+          if (window.showToast) window.showToast('Starting HD download with sound... 🚀', 'download', 6000);
+
+          setTimeout(() => {
+            dlBtn.innerHTML = originalText;
+            dlBtn.style.pointerEvents = 'auto';
+            if (document.body.contains(a)) document.body.removeChild(a);
+          }, 3500);
+        } else if (reel.videoUrl) {
           DownloadManager.download(reel.videoUrl, safeName, {
             type: 'reel',
             username: reel.username,

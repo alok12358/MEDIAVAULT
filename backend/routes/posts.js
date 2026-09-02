@@ -87,40 +87,6 @@ function normalisePost(media) {
 }
 
 /**
- * GET /api/posts/:username
- * Returns Instagram posts (photos, carousels, videos) for a profile
- */
-router.get('/:username', anonLimiter, cacheMiddleware('posts'), async (req, res) => {
-  const { username } = req.params;
-  const cleanUsername = username.replace(/^@/, '').trim();
-
-  const result = await instagramAPI.getFeed(cleanUsername);
-
-  if (!result.success) {
-    // Fallback to getProfile which includes posts
-    const profileRes = await instagramAPI.getProfile(cleanUsername);
-    if (profileRes.success) {
-      const postsRaw = profileRes.data?.user_data?.edge_owner_to_timeline_media?.edges || [];
-      const posts = postsRaw.map(e => normalisePost(e.node)).filter(Boolean);
-      return res.json({ success: true, posts, count: posts.length });
-    }
-    return res.status(result.code || 500).json({ error: result.error || 'Failed to fetch posts' });
-  }
-
-  const raw = result.data;
-  let items = [];
-
-  if (Array.isArray(raw?.items)) {
-    items = raw.items.map(i => i?.media || i).filter(Boolean);
-  } else if (Array.isArray(raw?.data?.items)) {
-    items = raw.data.items.map(i => i?.media || i).filter(Boolean);
-  }
-
-  const posts = items.map(normalisePost).filter(Boolean);
-  res.json({ success: true, posts, count: posts.length });
-});
-
-/**
  * GET /api/posts/single/info?url=…
  * Resolves any Instagram Post link (/p/ or /reel/)
  */
@@ -174,6 +140,40 @@ router.get('/single/info', anonLimiter, async (req, res) => {
   } catch (_) {}
 
   res.status(500).json({ error: 'Could not fetch Instagram post. Please verify the link is public.' });
+});
+
+/**
+ * GET /api/posts/:username
+ * Returns Instagram posts (photos, carousels, videos) for a profile
+ */
+router.get('/:username', anonLimiter, cacheMiddleware('posts'), async (req, res) => {
+  const { username } = req.params;
+  const cleanUsername = username.replace(/^@/, '').trim();
+
+  const result = await instagramAPI.getFeed(cleanUsername);
+
+  if (!result.success) {
+    // Fallback to getProfile which includes posts
+    const profileRes = await instagramAPI.getProfile(cleanUsername);
+    if (profileRes.success) {
+      const postsRaw = profileRes.data?.user_data?.edge_owner_to_timeline_media?.edges || [];
+      const posts = postsRaw.map(e => normalisePost(e.node)).filter(Boolean);
+      return res.json({ success: true, posts, count: posts.length });
+    }
+    return res.status(result.code || 500).json({ error: result.error || 'Failed to fetch posts' });
+  }
+
+  const raw = result.data;
+  let items = [];
+
+  if (Array.isArray(raw?.items)) {
+    items = raw.items.map(i => i?.media || i).filter(Boolean);
+  } else if (Array.isArray(raw?.data?.items)) {
+    items = raw.data.items.map(i => i?.media || i).filter(Boolean);
+  }
+
+  const posts = items.map(normalisePost).filter(Boolean);
+  res.json({ success: true, posts, count: posts.length });
 });
 
 module.exports = router;
