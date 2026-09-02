@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign Up — MediaVault</title>
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/animations.css" />
+  <style>
+    .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-lg); position: relative; overflow: hidden; }
+    .auth-card { background: var(--bg-card); border: 1px solid var(--border-normal); border-radius: var(--radius-2xl); padding: var(--space-2xl); width: 100%; max-width: 440px; box-shadow: var(--shadow-raised), var(--shadow-glow); position: relative; z-index: 1; animation: scaleIn 0.4s ease; }
+    .auth-logo { text-align: center; margin-bottom: var(--space-xl); }
+    .auth-logo .logo-wrap { width: 56px; height: 56px; background: var(--gradient-main); border-radius: var(--radius-lg); display: inline-flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: var(--shadow-btn); margin-bottom: var(--space-sm); }
+    .auth-form { display: flex; flex-direction: column; gap: var(--space-md); }
+    .perks { display: flex; flex-direction: column; gap: 8px; background: var(--bg-secondary); border-radius: var(--radius-md); padding: var(--space-md); margin-bottom: var(--space-lg); }
+    .perk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+<div class="hero-gradient auth-page">
+  <div class="particles" id="particles" aria-hidden="true"></div>
+
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="logo-wrap">⬇️</div>
+      <h2 style="font-size:var(--font-size-xl);margin-bottom:4px">Create Account</h2>
+      <p style="font-size:var(--font-size-sm)">Join MediaVault for free</p>
+    </div>
+
+    <!-- Perks -->
+    <div class="perks">
+      <div class="perk">✅ Download history & saved profiles</div>
+      <div class="perk">✅ Bulk download multiple files at once</div>
+      <div class="perk">✅ Higher rate limits (100 req/min)</div>
+      <div class="perk">✅ Profile analytics & insights</div>
+    </div>
+
+    <form class="auth-form" id="signup-form" novalidate>
+      <div class="input-group">
+        <label class="input-label" for="signup-username">Username</label>
+        <input type="text" id="signup-username" class="input" placeholder="your_username" required minlength="3" maxlength="20" autocomplete="username" />
+        <div style="font-size:11px;color:var(--text-muted)">3–20 characters, letters/numbers/dots/underscores</div>
+      </div>
+      <div class="input-group">
+        <label class="input-label" for="signup-email">Email</label>
+        <input type="email" id="signup-email" class="input" placeholder="you@example.com" required autocomplete="email" />
+      </div>
+      <div class="input-group">
+        <label class="input-label" for="signup-password">Password</label>
+        <input type="password" id="signup-password" class="input" placeholder="Min 6 characters" required minlength="6" autocomplete="new-password" />
+      </div>
+
+      <div id="signup-error" class="error-state hidden" style="padding:12px">
+        <p id="signup-error-msg" style="font-size:13px;margin:0"></p>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg w-full" id="signup-submit-btn">
+        <span class="btn-text">Create Free Account</span>
+      </button>
+    </form>
+
+    <div class="divider-text" style="margin:var(--space-lg) 0">Already have an account?</div>
+
+    <a href="/login.html" class="btn btn-secondary w-full" style="justify-content:center">
+      Sign In
+    </a>
+
+    <div style="text-align:center;margin-top:var(--space-lg)">
+      <a href="/" style="font-size:13px;color:var(--text-muted)">← Back to Home</a>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/theme.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/download.js"></script>
+<script>
+  if (Auth.isLoggedIn()) window.location.href = '/dashboard.html';
+
+  const pc = document.getElementById('particles');
+  for (let i = 0; i < 10; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const s = Math.random() * 6 + 3;
+    p.style.cssText = `width:${s}px;height:${s}px;left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*4}s;animation-duration:${3+Math.random()*4}s;opacity:0.08;background:${Math.random()>0.5?'var(--accent-purple)':'var(--accent-pink)'}`;
+    pc.appendChild(p);
+  }
+
+  document.getElementById('signup-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn      = document.getElementById('signup-submit-btn');
+    const errorDiv = document.getElementById('signup-error');
+    const errorMsg = document.getElementById('signup-error-msg');
+    const username = document.getElementById('signup-username').value.trim();
+    const email    = document.getElementById('signup-email').value.trim();
+    const password = document.getElementById('signup-password').value;
+
+    if (!username || !email || !password) return;
+
+    btn.classList.add('loading');
+    btn.disabled = true;
+    errorDiv.classList.add('hidden');
+
+    try {
+      const data = await API.register({ username, email, password });
+      Auth.login(data.token, data.user);
+      showToast('Account created! Welcome 🎉', 'success');
+      setTimeout(() => window.location.href = '/dashboard.html', 700);
+    } catch (err) {
+      errorMsg.textContent = err.message || 'Registration failed';
+      errorDiv.classList.remove('hidden');
+      btn.classList.remove('loading');
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

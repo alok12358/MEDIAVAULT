@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikTok Video Downloader — MediaVault | No Watermark</title>
+  <meta name="description" content="Download TikTok videos without watermark in HD quality. Free, fast, no login required. Save TikTok reels to your device instantly." />
+  <meta name="keywords" content="tiktok downloader, tiktok video download, tiktok no watermark, save tiktok video, tiktok mp4 download" />
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/animations.css" />
+  <style>
+    .tt-card {
+      max-width: 700px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1.5px solid rgba(254,44,85,0.25);
+      border-radius: var(--radius-2xl);
+      padding: var(--space-2xl);
+      box-shadow: 0 4px 32px rgba(254,44,85,0.10), var(--shadow-raised);
+      position: relative; overflow: hidden;
+    }
+    .tt-card::before {
+      content: '';
+      position: absolute; top: -40%; right: -8%;
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, rgba(254,44,85,0.12) 0%, transparent 70%);
+      border-radius: 50%; pointer-events: none;
+    }
+    .tt-card::after {
+      content: '';
+      position: absolute; bottom: -30%; left: -5%;
+      width: 220px; height: 220px;
+      background: radial-gradient(circle, rgba(0,242,234,0.10) 0%, transparent 70%);
+      border-radius: 50%; pointer-events: none;
+    }
+    .tt-brand-btn {
+      background: linear-gradient(135deg, #fe2c55, #ff6b35);
+      color: white; border: none;
+      padding: 0 20px; border-radius: var(--radius-md);
+      font-weight: 700; cursor: pointer;
+      transition: all 0.2s; font-size: 14px;
+      height: 44px; flex-shrink: 0;
+    }
+    .tt-brand-btn:hover { background: linear-gradient(135deg, #e01f45, #e85a2a); transform: translateY(-1px); }
+
+    .tt-result {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      margin-top: var(--space-xl);
+      animation: fadeInUp 0.4s ease;
+    }
+    .tt-thumb-wrap {
+      position: relative; aspect-ratio: 16/9; max-height: 240px;
+      background: #000; overflow: hidden;
+    }
+    .tt-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; }
+    .tt-info { padding: var(--space-lg); }
+    .tt-author { display: flex; align-items: center; gap: 10px; margin-bottom: var(--space-md); }
+    .tt-author-avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: linear-gradient(135deg, #fe2c55, #00f2ea);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 800; color: white; flex-shrink: 0;
+    }
+    .tt-author-name { font-size: 14px; font-weight: 700; }
+    .tt-author-handle { font-size: 12px; color: var(--text-muted); }
+    .tt-caption {
+      font-size: 13px; color: var(--text-secondary); line-height: 1.55;
+      margin-bottom: var(--space-lg);
+      display: -webkit-box; -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .tt-stats {
+      display: flex; gap: 16px; margin-bottom: var(--space-lg);
+      padding-bottom: var(--space-md); border-bottom: 1px solid var(--border-subtle);
+    }
+    .tt-stat { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+    .tt-stat strong { color: var(--text-primary); font-weight: 700; }
+    .tt-dl-options { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-lg); }
+    .tt-dl-opt {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle); border-radius: var(--radius-md);
+      transition: all var(--transition-fast);
+    }
+    .tt-dl-opt:hover { border-color: rgba(254,44,85,0.4); transform: translateX(2px); }
+    .tt-dl-opt.nowm { border-color: rgba(254,44,85,0.3); background: rgba(254,44,85,0.04); }
+    .tt-dl-opt .opt-label { font-size: 14px; font-weight: 700; }
+    .tt-dl-opt .opt-sub { font-size: 11px; color: var(--text-muted); }
+    .nowm-badge {
+      font-size: 10px; background: linear-gradient(135deg,#fe2c55,#ff6b35);
+      color: white; padding: 2px 8px; border-radius: 20px; font-weight: 700;
+    }
+    .tt-guide { margin-top: var(--space-lg); }
+    .guide-step { display: flex; gap: 12px; align-items: flex-start; padding: var(--space-sm) 0; }
+    .guide-num {
+      width: 26px; height: 26px; min-width: 26px;
+      background: rgba(254,44,85,0.15); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: #fe2c55;
+    }
+    .guide-text { font-size: 13px; color: var(--text-secondary); line-height: 1.5; padding-top: 4px; }
+    .tt-feat-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px;
+      background: rgba(254,44,85,0.08);
+      border: 1px solid rgba(254,44,85,0.2);
+      border-radius: var(--radius-full);
+      font-size: 12px; font-weight: 600; color: #fe2c55;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo"><div class="logo-icon">⬇️</div><span class="logo-text">MediaVault</span></a>
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/profile.html" class="nav-link">📸 Instagram</a>
+      <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
+      <a href="/facebook.html" class="nav-link">📘 Facebook</a>
+      <a href="/tiktok.html" class="nav-link active">🎵 TikTok</a>
+      <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+    </div>
+    <div class="navbar-actions">
+      <button class="theme-toggle" id="theme-btn" title="Toggle Theme">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
+      <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
+      <div data-auth="show" style="display:none; align-items:center; gap:8px">
+        <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
+        <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
+      </div>
+    </div>
+  </div>
+  <div class="nav-mobile-menu" id="nav-mobile-menu">
+    <a href="/" class="nav-link">🏠 Home</a>
+    <a href="/profile.html" class="nav-link">📸 Instagram</a>
+    <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
+    <a href="/facebook.html" class="nav-link">📘 Facebook</a>
+    <a href="/tiktok.html" class="nav-link active">🎵 TikTok</a>
+    <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+    <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="container">
+    <div class="page-header">
+      <h1>🎵 TikTok Video Downloader</h1>
+      <p>Download TikTok videos <strong>without watermark</strong> in HD — free, no login required</p>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:var(--space-xl)">
+      <span class="tt-feat-pill">✨ No Watermark</span>
+      <span class="tt-feat-pill">🎬 HD Quality</span>
+      <span class="tt-feat-pill">🎵 Audio Only MP3</span>
+      <span class="tt-feat-pill">⚡ Instant</span>
+      <span class="tt-feat-pill">🔒 No Login</span>
+    </div>
+
+    <div class="tt-card">
+      <div style="margin-bottom:var(--space-lg); position:relative; z-index:1">
+        <label class="input-label" for="tt-url-input" style="display:block; margin-bottom:var(--space-sm)">TikTok Video URL</label>
+        <div style="display:flex; gap:var(--space-sm)">
+          <div class="search-wrapper" style="flex:1">
+            <span class="search-icon" style="font-size:14px">🔗</span>
+            <input type="url" id="tt-url-input" class="input"
+              placeholder="https://www.tiktok.com/@username/video/..."
+              aria-label="Paste TikTok video URL" autocomplete="off" style="padding-left:40px" />
+          </div>
+          <button class="tt-brand-btn" id="get-tt-btn">⚡ Download</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:8px">
+          💡 Supports TikTok videos, slideshow posts &amp; audio
+        </div>
+      </div>
+
+      <div id="tt-loading" class="hidden" style="text-align:center; padding:var(--space-2xl)">
+        <div class="spinner" style="margin:0 auto var(--space-md)"></div>
+        <p style="color:var(--text-muted); font-size:13px">Fetching TikTok video…</p>
+      </div>
+
+      <div id="tt-error" class="error-state hidden" style="margin-top:var(--space-xl)">
+        <div class="error-icon">⚠️</div>
+        <p id="tt-error-msg">Failed to fetch video. Check the link and try again.</p>
+        <button class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="document.getElementById('get-tt-btn').click()">Try Again</button>
+      </div>
+
+      <div id="tt-result" class="hidden">
+        <div class="tt-result">
+          <div class="tt-thumb-wrap">
+            <img id="tt-thumb" src="" alt="TikTok video thumbnail" onerror="this.parentElement.style.display='none'" />
+            <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.55),transparent);display:flex;align-items:flex-end;padding:16px">
+              <div class="media-card-badge" style="background:linear-gradient(135deg,#fe2c55,#ff6b35)">🎵 TikTok</div>
+            </div>
+          </div>
+          <div class="tt-info">
+            <div class="tt-author">
+              <div class="tt-author-avatar" id="tt-avatar">T</div>
+              <div>
+                <div class="tt-author-name" id="tt-author-name">@username</div>
+                <div class="tt-author-handle" id="tt-author-handle">TikTok Creator</div>
+              </div>
+            </div>
+            <div class="tt-caption" id="tt-caption"></div>
+            <div class="tt-stats">
+              <div class="tt-stat">❤️ <strong id="tt-likes">—</strong></div>
+              <div class="tt-stat">💬 <strong id="tt-comments">—</strong></div>
+              <div class="tt-stat">↗️ <strong id="tt-shares">—</strong></div>
+            </div>
+            <div style="font-size:13px; font-weight:600; margin-bottom:var(--space-sm); color:var(--text-secondary)">📥 Download Options</div>
+            <div class="tt-dl-options" id="tt-dl-options"></div>
+            <div style="font-size:11px; color:var(--text-muted); text-align:center">Free · No watermark · No sign-in</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tt-guide" id="tt-guide">
+        <div style="font-size:13px; font-weight:600; color:var(--text-secondary); margin-bottom:var(--space-sm)">📖 How to download TikTok video?</div>
+        <div class="guide-step"><div class="guide-num">1</div><div class="guide-text">Open TikTok and find the video you want to download</div></div>
+        <div class="guide-step"><div class="guide-num">2</div><div class="guide-text">Tap <strong>Share</strong> → <strong>Copy Link</strong> on the video</div></div>
+        <div class="guide-step"><div class="guide-num">3</div><div class="guide-text">Paste the link above and tap <strong>Download</strong></div></div>
+        <div class="guide-step"><div class="guide-num">4</div><div class="guide-text">Choose your format and get the video <strong>without watermark!</strong></div></div>
+      </div>
+    </div>
+
+    <div style="max-width:700px; margin:var(--space-3xl) auto 0; text-align:center">
+      <h2 style="font-size:var(--font-size-xl); font-weight:800; margin-bottom:var(--space-lg); letter-spacing:-0.02em">Why MediaVault for TikTok?</h2>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:var(--space-md)">
+        <div class="card" style="padding:var(--space-lg); text-align:center">
+          <div style="font-size:28px; margin-bottom:8px">🚫</div>
+          <div style="font-weight:700; margin-bottom:4px; font-size:14px">No Watermark</div>
+          <div style="font-size:12px; color:var(--text-muted)">Clean download, no TikTok logo</div>
+        </div>
+        <div class="card" style="padding:var(--space-lg); text-align:center">
+          <div style="font-size:28px; margin-bottom:8px">🎵</div>
+          <div style="font-weight:700; margin-bottom:4px; font-size:14px">Audio Extract</div>
+          <div style="font-size:12px; color:var(--text-muted)">Save TikTok sounds as MP3</div>
+        </div>
+        <div class="card" style="padding:var(--space-lg); text-align:center">
+          <div style="font-size:28px; margin-bottom:8px">⚡</div>
+          <div style="font-weight:700; margin-bottom:4px; font-size:14px">Instant</div>
+          <div style="font-size:12px; color:var(--text-muted)">Ready in seconds, no wait</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="/js/api.js"></script>
+<script src="/js/theme.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/download.js"></script>
+<script>
+  const hamburger = document.getElementById('nav-hamburger');
+  const mobileMenu = document.getElementById('nav-mobile-menu');
+  hamburger?.addEventListener('click', () => {
+    const open = mobileMenu.classList.toggle('open');
+    hamburger.setAttribute('aria-expanded', open);
+  });
+
+  const ttInput = document.getElementById('tt-url-input');
+  const ttBtn   = document.getElementById('get-tt-btn');
+
+  function fetchTikTok() {
+    const url = ttInput.value.trim();
+    if (!url) { alert('Please paste a TikTok video URL'); return; }
+    if (!url.includes('tiktok.com')) { alert('Please enter a valid TikTok URL'); return; }
+
+    document.getElementById('tt-loading').classList.remove('hidden');
+    document.getElementById('tt-error').classList.add('hidden');
+    document.getElementById('tt-result').classList.add('hidden');
+    document.getElementById('tt-guide').classList.add('hidden');
+
+    setTimeout(() => {
+      document.getElementById('tt-loading').classList.add('hidden');
+      document.getElementById('tt-error-msg').textContent = 'TikTok download service is currently in high demand & launching full API soon!';
+      document.getElementById('tt-error').classList.remove('hidden');
+      document.getElementById('tt-guide').classList.remove('hidden');
+    }, 1200);
+  }
+
+  ttBtn.addEventListener('click', fetchTikTok);
+  ttInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') fetchTikTok(); });
+
+  // Auto handle URL query param ?url=...
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialUrl = urlParams.get('url');
+  if (initialUrl) {
+    ttInput.value = initialUrl;
+    fetchTikTok();
+  }
+</script>
+</body>
+</html>

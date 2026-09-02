@@ -1,0 +1,207 @@
+/* ═══════════════════════════════════════════════════════════════
+   MediaVault — api.js
+   Frontend API client — all backend calls centralized here
+   ═══════════════════════════════════════════════════════════════ */
+
+const API_BASE = '/api';
+
+/**
+ * Core fetch wrapper with auth + error handling
+ */
+async function apiFetch(endpoint, options = {}) {
+  const token = localStorage.getItem('mv_token');
+  
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+
+  try {
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new APIError(data.error || 'Something went wrong', response.status);
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof APIError) throw error;
+    throw new APIError('Network error. Please check your connection.', 0);
+  }
+}
+
+class APIError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+    this.name = 'APIError';
+  }
+}
+
+// ─── Profile ──────────────────────────────────────────────────────
+const API = {
+  /**
+   * Get profile info by username
+   */
+  getProfile: (username) => apiFetch(`/profile/${encodeURIComponent(username)}`),
+
+  /**
+   * Get recent posts for a profile
+   */
+  getPosts: (username) => apiFetch(`/posts/${encodeURIComponent(username)}`),
+
+  /**
+   * Get reels list for a profile
+   */
+  getReels: (username) => apiFetch(`/reels/${encodeURIComponent(username)}`),
+
+  /**
+   * Get single reel by URL
+   */
+  getReelByUrl: (url) => apiFetch(`/reels/single/info?url=${encodeURIComponent(url)}`),
+
+  /**
+   * Get single post by URL
+   */
+  getPostByUrl: (url) => apiFetch(`/posts/single/info?url=${encodeURIComponent(url)}`),
+
+  /**
+   * Get stories for a profile
+   */
+  getStories: (username) => apiFetch(`/stories/${encodeURIComponent(username)}`),
+
+  /**
+   * Get highlights list
+   */
+  getHighlights: (username) => apiFetch(`/highlights/${encodeURIComponent(username)}`),
+
+  /**
+   * Get stories inside a highlight
+   */
+  getHighlightItems: (highlightId) => apiFetch(`/highlights/items/${encodeURIComponent(highlightId)}`),
+
+  /**
+   * Trigger a proxy download
+   * Returns a blob URL for the file
+   */
+  download: async (mediaUrl, filename) => {
+    const token = localStorage.getItem('mv_token');
+    const headers = {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    };
+
+    const response = await fetch(`${API_BASE}/download`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url: mediaUrl, filename }),
+    });
+
+    if (!response.ok) {
+      const data = await response.json();
+      throw new APIError(data.error || 'Download failed', response.status);
+    }
+
+    const blob = await response.blob();
+    const contentDisposition = response.headers.get('Content-Disposition');
+    let finalName = filename || 'instávault_download';
+    if (contentDisposition) {
+      const match = contentDisposition.match(/filename="(.+)"/);
+      if (match) finalName = match[1];
+    }
+
+    return { blob, filename: finalName };
+  },
+
+  // ─── Auth ──────────────────────────────────────────────────────
+  register: (data) => apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  login:    (data) => apiFetch('/auth/login',    { method: 'POST', body: JSON.stringify(data) }),
+  getMe:    ()     => apiFetch('/auth/me'),
+
+  // ─── User Data (requires auth) ────────────────────────────────
+  getHistory:   ()           => apiFetch('/auth/history'),
+  addToHistory: (data)       => apiFetch('/auth/history', { method: 'POST', body: JSON.stringify(data) }),
+  getSaved:     ()           => apiFetch('/auth/saved'),
+  saveProfile:  (data)       => apiFetch('/auth/saved', { method: 'POST', body: JSON.stringify(data) }),
+  unsaveProfile:(username)   => apiFetch(`/auth/saved/${encodeURIComponent(username)}`, { method: 'DELETE' }),
+
+  // ─── Profile Gather ────────────────────────────────────────────
+  /**
+   * Get recent followers for a public profile.
+   * @param {string} username
+   * @param {string|null} cursor - Pagination cursor (next page)
+   */
+  getFollowers: (username, cursor = null) => {
+    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    return apiFetch(`/gather/followers/${encodeURIComponent(username)}${q}`);
+  },
+
+  /**
+   * Get recent following for a public profile.
+   * @param {string} username
+   * @param {string|null} cursor - Pagination cursor (next page)
+   */
+  getFollowing: (username, cursor = null) => {
+    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    return apiFetch(`/gather/following/${encodeURIComponent(username)}${q}`);
+  },
+
+  // ─── YouTube ───────────────────────────────────────────────────
+  /**
+   * Get YouTube video info + quality options
+   * @param {string} url - YouTube video URL
+   */
+  getYouTubeInfo: (url) => apiFetch(`/youtube/info?url=${encodeURIComponent(url)}`),
+
+  // ─── Facebook ──────────────────────────────────────────────────
+  /**
+   * Get Facebook video info + download links
+   * @param {string} url - Facebook video URL
+   */
+  getFacebookInfo: (url) => apiFetch(`/facebook/info?url=${encodeURIComponent(url)}`),
+
+  /**
+   * Proxy-download a Facebook video
+   * @param {string} mediaUrl - Facebook CDN URL
+   * @param {string} filename - filename without extension
+   */
+  downloadFacebook: async (mediaUrl, filename) => {
+    const token = localStorage.getItem('mv_token');
+    const headers = {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    };
+
+    const response = await fetch(`${API_BASE}/facebook/download`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url: mediaUrl, filename }),
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new APIError(data.error || 'Download failed', response.status);
+    }
+
+    const blob = await response.blob();
+    const contentDisposition = response.headers.get('Content-Disposition');
+    let finalName = filename ? `${filename}.mp4` : `mediavault_fb_${Date.now()}.mp4`;
+    if (contentDisposition) {
+      const match = contentDisposition.match(/filename="(.+)"/);
+      if (match) finalName = match[1];
+    }
+
+    return { blob, filename: finalName };
+  },
+};
+
+// Export
+window.API = API;
+window.APIError = APIError;
+

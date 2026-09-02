@@ -1,0 +1,197 @@
+/* highlights.js — Highlights explorer page logic */
+document.addEventListener('DOMContentLoaded', () => {
+  const usernameInput = document.getElementById('hl-username-input');
+  const loadBtn       = document.getElementById('load-highlights-btn');
+  const loadingDiv    = document.getElementById('hl-loading');
+  const coversWrap    = document.getElementById('hl-covers-wrap');
+  const coversDiv     = document.getElementById('hl-covers');
+  const viewer        = document.getElementById('hl-viewer');
+  const backBtn       = document.getElementById('hl-back-btn');
+  const hlTitle       = document.getElementById('hl-title');
+  const hlCount       = document.getElementById('hl-count');
+  const storiesLoading= document.getElementById('hl-stories-loading');
+  const storiesList   = document.getElementById('hl-stories-list');
+  const errorDiv      = document.getElementById('hl-error');
+  const errorMsg      = document.getElementById('hl-error-msg');
+  const initialDiv    = document.getElementById('hl-initial');
+  const profileTitle  = document.getElementById('hl-profile-title');
+
+  let currentUsername = '';
+
+  // Fullscreen
+  const fs          = document.getElementById('hl-story-fullscreen');
+  const fsImg       = document.getElementById('hl-sv-img');
+  const fsVideo     = document.getElementById('hl-sv-video');
+  const fsClose     = document.getElementById('hl-sv-close');
+  const fsDownload  = document.getElementById('hl-sv-download');
+
+  // ─── Init from URL ──────────────────────────────────────────
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('u')) {
+    usernameInput.value = params.get('u');
+    loadHighlights(params.get('u'));
+  }
+
+  loadBtn.addEventListener('click', () => {
+    const val = usernameInput.value.trim().replace(/^@/, '');
+    if (!val) return;
+    history.replaceState({}, '', `/highlights.html?u=${encodeURIComponent(val)}`);
+    loadHighlights(val);
+  });
+
+  usernameInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBtn.click(); });
+
+  async function loadHighlights(username) {
+    currentUsername = username;
+    setState('loading');
+    try {
+      const data = await API.getHighlights(username);
+      const highlights = data.highlights || [];
+
+      if (!highlights.length) {
+        setState('error');
+        errorMsg.textContent = 'No highlights found for this profile.';
+        return;
+      }
+
+      renderCovers(highlights, username);
+      setState('covers');
+      profileTitle.textContent = `@${username}'s Highlights (${highlights.length})`;
+
+      // Auto-open if highlight id in params
+      if (params.get('id')) {
+        const found = highlights.find(h => h.id === params.get('id'));
+        if (found) openHighlight(found);
+      }
+    } catch (err) {
+      setState('error');
+      errorMsg.textContent = err.message || 'Failed to load highlights.';
+    }
+  }
+
+  function renderCovers(highlights, username) {
+    coversDiv.innerHTML = '';
+    highlights.forEach((h, i) => {
+      const item = document.createElement('div');
+      item.className = 'highlight-item';
+      item.style.animationDelay = `${i * 0.06}s`;
+      item.setAttribute('role', 'button');
+      item.setAttribute('tabindex', '0');
+      item.setAttribute('aria-label', `Highlight: ${h.title} (${h.itemCount} stories)`);
+      item.innerHTML = `
+        <div class="highlight-ring">
+          <img class="highlight-cover" src="${h.coverUrl || ''}" alt="${h.title}" loading="lazy" onerror="this.src=''" />
+        </div>
+        <div class="highlight-label">${h.title || 'Highlight'}</div>
+        <div style="font-size:10px;color:var(--text-muted)">${h.itemCount || '?'} stories</div>
+      `;
+      item.addEventListener('click', () => openHighlight(h));
+      item.addEventListener('keydown', e => { if (e.key === 'Enter') openHighlight(h); });
+      coversDiv.appendChild(item);
+    });
+  }
+
+  async function openHighlight(highlight) {
+    hlTitle.textContent = `⭐ ${highlight.title}`;
+    hlCount.textContent = `${highlight.itemCount || '?'} stories`;
+    coversWrap.classList.add('hidden');
+    viewer.classList.remove('hidden');
+    storiesLoading.classList.remove('hidden');
+    storiesList.innerHTML = '';
+
+    try {
+      const data = await API.getHighlightItems(highlight.id);
+      const stories = data.stories || [];
+      storiesLoading.classList.add('hidden');
+      renderHighlightStories(stories, highlight.title);
+    } catch (err) {
+      storiesLoading.classList.add('hidden');
+      storiesList.innerHTML = `<p style="color:var(--accent-red)">Failed to load stories: ${err.message}</p>`;
+    }
+  }
+
+  function renderHighlightStories(stories, hlName) {
+    if (!stories.length) {
+      storiesList.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">No Stories</div></div>';
+      return;
+    }
+
+    stories.forEach((story, i) => {
+      const thumb = document.createElement('div');
+      thumb.className = 'hl-story-thumb animate-fadeInUp';
+      thumb.style.animationDelay = `${i * 0.04}s`;
+      thumb.setAttribute('role', 'button');
+      thumb.setAttribute('tabindex', '0');
+      thumb.innerHTML = `
+        <img class="hl-story-thumb-img" src="${story.thumbnailUrl || ''}" alt="Story ${i+1}" loading="lazy" onerror="this.style.display='none'" />
+        <div class="hl-story-footer">
+          <button class="btn btn-primary btn-sm" style="flex:1;font-size:11px" data-i="${i}">▶ View</button>
+          <button class="btn btn-ghost btn-sm" style="font-size:11px" data-dl="${i}">⬇️</button>
+        </div>
+      `;
+
+      thumb.querySelector('[data-i]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openFullscreen(story, i, hlName);
+      });
+      thumb.querySelector('[data-dl]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        DownloadManager.download(story.url, `${currentUsername}_hl_${hlName}_${i+1}`, { type: 'highlight', username: currentUsername });
+      });
+      storiesList.appendChild(thumb);
+    });
+  }
+
+  backBtn.addEventListener('click', () => {
+    viewer.classList.add('hidden');
+    coversWrap.classList.remove('hidden');
+  });
+
+  // ─── Fullscreen Viewer ───────────────────────────────────────
+  function openFullscreen(story, index, hlName) {
+    fsImg.src = '';
+    fsVideo.src = '';
+    fsImg.style.display = 'none';
+    fsVideo.style.display = 'none';
+
+    if (story.isVideo && story.url) {
+      fsVideo.src = story.url;
+      fsVideo.load();
+      fsVideo.play().catch(() => {});
+      fsVideo.style.display = 'block';
+    } else {
+      fsImg.src = story.url || story.thumbnailUrl;
+      fsImg.style.display = 'block';
+    }
+
+    fsDownload.onclick = () => {
+      DownloadManager.download(story.url, `${currentUsername}_hl_${hlName}_${index+1}`, { type: 'highlight', username: currentUsername });
+    };
+
+    fs.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  }
+
+  fsClose.addEventListener('click', () => {
+    fs.style.display = 'none';
+    fsVideo.pause();
+    fsVideo.src = '';
+    document.body.style.overflow = '';
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && fs.style.display !== 'none') fsClose.click();
+  });
+
+  function setState(state) {
+    loadingDiv.classList.toggle('hidden', state !== 'loading');
+    coversWrap.classList.toggle('hidden', state !== 'covers');
+    errorDiv.classList.toggle('hidden', state !== 'error');
+    initialDiv.classList.toggle('hidden', state !== 'initial');
+    if (state !== 'viewer') viewer.classList.add('hidden');
+    loadBtn.classList.toggle('loading', state === 'loading');
+    loadBtn.disabled = state === 'loading';
+    if (state === 'loading') initialDiv.classList.add('hidden');
+  }
+  setState('initial');
+});

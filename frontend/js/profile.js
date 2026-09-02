@@ -1,0 +1,741 @@
+/* ═══════════════════════════════════════════════════════════════
+   profile.js — Profile Viewer + Profile Gather logic
+   ═══════════════════════════════════════════════════════════════ */
+
+document.addEventListener('DOMContentLoaded', () => {
+
+  // ═══════════════════════════════════════════════════════════════
+  // 1. MODE SWITCHER
+  // ═══════════════════════════════════════════════════════════════
+
+  const viewerModeEl = document.getElementById('viewer-mode');
+  const gatherModeEl = document.getElementById('gather-mode');
+  const modeBtns = document.querySelectorAll('.mode-btn');
+
+  let activeMode = 'viewer';
+
+  // Sync from URL param ?mode=gather
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlMode = urlParams.get('mode');
+  if (urlMode === 'gather') switchMode('gather');
+
+  modeBtns.forEach(btn => {
+    btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+  });
+
+  function switchMode(mode) {
+    activeMode = mode;
+    modeBtns.forEach(b => {
+      const isActive = b.dataset.mode === mode;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', isActive);
+    });
+    viewerModeEl.classList.toggle('hidden', mode !== 'viewer');
+    gatherModeEl.classList.toggle('hidden', mode !== 'gather');
+
+    // Update URL without reloading
+    const p = new URLSearchParams(window.location.search);
+    p.set('mode', mode);
+    history.replaceState({}, '', `${window.location.pathname}?${p.toString()}`);
+  }
+
+
+  // ═══════════════════════════════════════════════════════════════
+  // 2. PROFILE VIEWER  (all existing logic, unchanged)
+  // ═══════════════════════════════════════════════════════════════
+
+  const usernameInput  = document.getElementById('username-input');
+  const loadBtn        = document.getElementById('load-profile-btn');
+  const skeleton       = document.getElementById('profile-skeleton');
+  const profileContent = document.getElementById('profile-content');
+  const profileInitial = document.getElementById('profile-initial');
+  const profileError   = document.getElementById('profile-error');
+  const errorMsg       = document.getElementById('error-message');
+  const mediaModal     = document.getElementById('media-modal');
+  const modalTitle     = document.getElementById('modal-title');
+  const modalBody      = document.getElementById('modal-body');
+  const modalDlBtn     = document.getElementById('modal-download-btn');
+  const closeModal     = document.getElementById('close-modal');
+  const closeModalBtn  = document.getElementById('modal-close-btn');
+
+  let currentProfile = null;
+  let currentMediaUrl = null;
+  let loadedTabs = new Set();
+
+  // Init from URL param
+  const urlUsername = urlParams.get('u');
+  if (urlUsername) {
+    usernameInput.value = urlUsername;
+    if (activeMode === 'viewer') loadProfile(urlUsername);
+    // Also pre-fill gather input
+    document.getElementById('gather-username-input').value = urlUsername;
+  }
+
+  loadBtn.addEventListener('click', () => {
+    const val = usernameInput.value.trim().replace(/^@/, '');
+    if (!val) return;
+    RecentSearches.add(val);
+    const p = new URLSearchParams(window.location.search);
+    p.set('u', val);
+    history.replaceState({}, '', `${window.location.pathname}?${p.toString()}`);
+    loadProfile(val);
+  });
+
+  usernameInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBtn.click(); });
+
+  // Refresh button
+  document.getElementById('refresh-viewer-btn')?.addEventListener('click', () => {
+    const val = usernameInput.value.trim().replace(/^@/, '');
+    if (val) { loadedTabs.clear(); loadProfile(val); }
+  });
+
+  async function loadProfile(username) {
+    setViewerLoading(true);
+    loadedTabs.clear();
+    try {
+      const data = await API.getProfile(username);
+      currentProfile = data.profile;
+      if (currentProfile.isPrivate) {
+        showViewerError('This profile is private. Only publicly available information can be displayed.');
+        return;
+      }
+      populateProfile(currentProfile);
+      setViewerLoading(false);
+      showViewerContent();
+      loadViewerTab('posts', username);
+    } catch (err) {
+      showViewerError(friendlyError(err));
+    }
+  }
+
+  function populateProfile(p) {
+    document.getElementById('profile-pic').src = p.profilePicUrl || '';
+    document.getElementById('profile-pic').alt = `@${p.username} profile picture`;
+    document.getElementById('profile-username').textContent = `@${p.username}`;
+    document.getElementById('profile-fullname').textContent = p.fullName || '';
+    document.getElementById('profile-bio').textContent = p.bio || '';
+    document.getElementById('profile-website').innerHTML = p.website
+      ? `<a href="${p.website}" target="_blank" rel="noopener" style="color:var(--accent-purple);font-size:13px">🔗 ${p.website}</a>`
+      : '';
+    document.getElementById('profile-category').innerHTML = p.category
+      ? `<span class="badge badge-blue">${p.category}</span>`
+      : '';
+
+    document.getElementById('stat-posts').textContent     = formatNumber(p.postsCount);
+    document.getElementById('stat-followers').textContent = formatNumber(p.followersCount);
+    document.getElementById('stat-following').textContent = formatNumber(p.followingCount);
+
+    if (p.isVerified) document.getElementById('verified-badge').classList.remove('hidden');
+    if (p.isBusiness) document.getElementById('business-badge').classList.remove('hidden');
+
+    document.getElementById('view-stories-btn').href     = `/stories.html?u=${p.username}`;
+    document.getElementById('view-highlights-btn').href  = `/highlights.html?u=${p.username}`;
+
+    document.getElementById('download-avatar-btn').onclick = () => {
+      if (p.profilePicUrl) {
+        DownloadManager.download(p.profilePicUrl, `${p.username}_profile_pic`, { type: 'profile_pic', username: p.username });
+      }
+    };
+
+    document.title = `@${p.username} — MediaVault`;
+  }
+
+  // Content tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      const tabName = btn.dataset.tab;
+      document.getElementById(`tab-content-${tabName}`).classList.add('active');
+      const username = usernameInput.value.trim().replace(/^@/, '');
+      if (!loadedTabs.has(tabName) && username) loadViewerTab(tabName, username);
+    });
+  });
+
+  async function loadViewerTab(tabName, username) {
+    if (loadedTabs.has(tabName)) return;
+    loadedTabs.add(tabName);
+    try {
+      if (tabName === 'posts') {
+        const data = await API.getPosts(username);
+        renderMediaGrid('posts-grid', 'posts-empty', data.posts || [], 'image');
+      } else if (tabName === 'reels') {
+        const data = await API.getReels(username);
+        renderMediaGrid('reels-grid', 'reels-empty', data.reels || [], 'video');
+      } else if (tabName === 'stories') {
+        const data = await API.getStories(username);
+        renderStories(data.stories || []);
+      } else if (tabName === 'highlights') {
+        const data = await API.getHighlights(username);
+        renderHighlights(data.highlights || []);
+      }
+    } catch {
+      const emptyEl = document.getElementById(`${tabName}-empty`);
+      if (emptyEl) emptyEl.classList.remove('hidden');
+    }
+  }
+
+  function renderMediaGrid(gridId, emptyId, items, defaultType) {
+    const grid = document.getElementById(gridId);
+    const empty = document.getElementById(emptyId);
+    grid.innerHTML = '';
+    if (!items.length) { empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    items.forEach((item, i) => {
+      const isVideo = item.isVideo || defaultType === 'video';
+      const thumb = item.thumbnailUrl || item.videoUrl;
+      const div = document.createElement('div');
+      div.className = 'media-thumb';
+      div.setAttribute('role', 'button');
+      div.setAttribute('tabindex', '0');
+      div.setAttribute('aria-label', `View ${isVideo ? 'video' : 'image'} ${i + 1}`);
+      div.innerHTML = `
+        <img src="${thumb || ''}" alt="" loading="lazy" onerror="this.src=''" />
+        <div class="media-thumb-overlay">
+          <span style="color:white;font-size:12px;font-weight:600">❤️ ${formatNumber(item.likeCount)}</span>
+          ${isVideo ? `<span style="color:white;font-size:12px">▶️ ${formatNumber(item.viewCount || 0)}</span>` : ''}
+        </div>
+        <div class="media-type-badge">${isVideo ? '▶️' : item.type === 'carousel' ? '🖼️' : '📷'}</div>
+      `;
+      div.addEventListener('click', () => openMediaModal(item));
+      div.addEventListener('keydown', e => { if (e.key === 'Enter') openMediaModal(item); });
+      grid.appendChild(div);
+    });
+  }
+
+  function renderStories(stories) {
+    const grid = document.getElementById('stories-grid');
+    const empty = document.getElementById('stories-empty');
+    grid.innerHTML = '';
+    if (!stories.length) { empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    stories.forEach((story, i) => {
+      const div = document.createElement('div');
+      div.style.cssText = 'cursor:pointer;text-align:center;flex-shrink:0;width:100px';
+      div.innerHTML = `
+        <div class="highlight-ring" style="width:80px;height:80px;margin:0 auto 8px">
+          <img src="${story.thumbnailUrl || story.url}" alt="Story ${i + 1}" class="highlight-cover" onerror="this.src=''" loading="lazy" />
+        </div>
+        <div style="font-size:11px;color:var(--text-muted)">${story.isVideo ? '🎥' : '📷'} Story ${i + 1}</div>
+      `;
+      div.addEventListener('click', () => openStoryViewer(stories, i));
+      grid.appendChild(div);
+    });
+  }
+
+  function renderHighlights(highlights) {
+    const grid = document.getElementById('highlights-grid');
+    const empty = document.getElementById('highlights-empty');
+    grid.innerHTML = '';
+    if (!highlights.length) { empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    highlights.forEach(h => {
+      const item = document.createElement('div');
+      item.className = 'highlight-item';
+      item.setAttribute('role', 'button');
+      item.setAttribute('tabindex', '0');
+      item.setAttribute('aria-label', `Highlight: ${h.title}`);
+      item.innerHTML = `
+        <div class="highlight-ring"><img class="highlight-cover" src="${h.coverUrl || ''}" alt="${h.title}" loading="lazy" onerror="this.src=''" /></div>
+        <div class="highlight-label">${h.title || 'Highlight'}</div>
+        <div style="font-size:10px;color:var(--text-muted)">${h.itemCount} items</div>
+      `;
+      item.addEventListener('click', () => {
+        const username = usernameInput.value.trim().replace(/^@/, '');
+        window.location.href = `/highlights.html?u=${username}&id=${h.id}`;
+      });
+      item.addEventListener('keydown', e => { if (e.key === 'Enter') item.click(); });
+      grid.appendChild(item);
+    });
+  }
+
+  function openMediaModal(item) {
+    const isVideo = item.isVideo || item.videoUrl;
+    const mediaUrl = item.videoUrl || item.thumbnailUrl;
+    currentMediaUrl = mediaUrl;
+    modalTitle.textContent = isVideo ? '🎬 Video' : '📷 Photo';
+    modalBody.innerHTML = isVideo
+      ? `<video src="${mediaUrl}" controls autoplay muted style="width:100%;border-radius:var(--radius-md);max-height:400px"></video>`
+      : `<img src="${item.thumbnailUrl}" alt="Media" style="width:100%;border-radius:var(--radius-md)" onerror="this.alt='Image unavailable'" />`;
+    if (item.caption) {
+      modalBody.innerHTML += `<p style="font-size:13px;color:var(--text-secondary);margin-top:12px">${item.caption.substring(0, 150)}${item.caption.length > 150 ? '…' : ''}</p>`;
+    }
+    const statsHtml = [
+      item.likeCount    ? `❤️ ${formatNumber(item.likeCount)}`    : '',
+      item.commentCount ? `💬 ${formatNumber(item.commentCount)}` : '',
+      item.viewCount    ? `👁️ ${formatNumber(item.viewCount)}`    : '',
+    ].filter(Boolean).join('  ·  ');
+    if (statsHtml) modalBody.innerHTML += `<div style="font-size:12px;color:var(--text-muted);margin-top:8px">${statsHtml}</div>`;
+    modalDlBtn.onclick = () => {
+      DownloadManager.download(mediaUrl, `${currentProfile?.username}_${isVideo ? 'video' : 'photo'}`, {
+        type: isVideo ? 'video' : 'photo',
+        username: currentProfile?.username,
+        thumbnailUrl: item.thumbnailUrl,
+      });
+    };
+    mediaModal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModalFn() {
+    mediaModal.classList.remove('open');
+    document.body.style.overflow = '';
+    modalBody.innerHTML = '';
+  }
+
+  closeModal.addEventListener('click', closeModalFn);
+  closeModalBtn.addEventListener('click', closeModalFn);
+  mediaModal.addEventListener('click', e => { if (e.target === mediaModal) closeModalFn(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModalFn(); });
+
+  function openStoryViewer(stories, startIndex) {
+    const username = usernameInput.value.trim().replace(/^@/, '');
+    window.location.href = `/stories.html?u=${username}&idx=${startIndex}`;
+  }
+
+  // Viewer state helpers
+  function setViewerLoading(loading) {
+    loadBtn.classList.toggle('loading', loading);
+    loadBtn.disabled = loading;
+    skeleton.style.display = loading ? 'block' : 'none';
+  }
+
+  function showViewerContent() {
+    profileInitial.classList.add('hidden');
+    profileError.classList.add('hidden');
+    profileContent.classList.remove('hidden');
+    profileContent.classList.add('animate-fadeInUp');
+  }
+
+  function showViewerError(message) {
+    setViewerLoading(false);
+    profileInitial.classList.add('hidden');
+    profileContent.classList.add('hidden');
+    profileError.classList.remove('hidden');
+    errorMsg.textContent = message;
+  }
+
+
+  // ═══════════════════════════════════════════════════════════════
+  // 3. PROFILE GATHER ENGINE
+  // ═══════════════════════════════════════════════════════════════
+
+  const gatherInput       = document.getElementById('gather-username-input');
+  const gatherBtn         = document.getElementById('gather-btn');
+  const gatherSkeleton    = document.getElementById('gather-skeleton');
+  const gatherSkStatus    = document.getElementById('gather-skeleton-status');
+  const gatherContent     = document.getElementById('gather-content');
+  const gatherInitial     = document.getElementById('gather-initial');
+  const gatherErrorDiv    = document.getElementById('gather-error');
+  const gatherErrorMsg    = document.getElementById('gather-error-msg');
+  const gatherRetryBtn    = document.getElementById('gather-retry-btn');
+
+  // Profile summary DOM
+  const gatherPic         = document.getElementById('gather-profile-pic');
+  const gatherName        = document.getElementById('gather-profile-name');
+  const gatherHandle      = document.getElementById('gather-profile-handle');
+  const gatherStatPosts   = document.getElementById('gather-stat-posts');
+  const gatherStatFollowers = document.getElementById('gather-stat-followers');
+  const gatherStatFollowing = document.getElementById('gather-stat-following');
+  const gatherViewFullBtn = document.getElementById('gather-view-full-btn');
+  const gatherRefreshBtn  = document.getElementById('gather-refresh-btn');
+
+  // People grids
+  const followersGrid     = document.getElementById('followers-grid');
+  const followingGrid     = document.getElementById('following-grid');
+  const followersEmpty    = document.getElementById('followers-empty');
+  const followingEmpty    = document.getElementById('following-empty');
+  const followersStatus   = document.getElementById('followers-status');
+  const followingStatus   = document.getElementById('following-status');
+
+  // Load-more
+  const followersMoreWrap = document.getElementById('followers-load-more-wrap');
+  const followingMoreWrap = document.getElementById('following-load-more-wrap');
+  const followersMoreBtn  = document.getElementById('followers-load-more-btn');
+  const followingMoreBtn  = document.getElementById('following-load-more-btn');
+
+  // Filter inputs
+  const followersFilter   = document.getElementById('followers-filter-input');
+  const followingFilter   = document.getElementById('following-filter-input');
+
+  // Breadcrumb
+  const breadcrumb        = document.getElementById('gather-breadcrumb');
+  const breadcrumbBackLink= document.getElementById('gather-back-link');
+  const breadcrumbName    = document.getElementById('gather-breadcrumb-name');
+
+  // State
+  let gatherUsername      = '';
+  let followersCursor     = null;
+  let followingCursor     = null;
+  let allFollowers        = [];
+  let allFollowing        = [];
+  let loadingFollowers    = false;
+  let loadingFollowing    = false;
+
+  // Init gather from URL
+  if (urlUsername && urlMode === 'gather') {
+    gatherInput.value = urlUsername;
+    gatherProfile(urlUsername);
+  }
+
+  gatherBtn.addEventListener('click', () => {
+    const val = gatherInput.value.trim().replace(/^@/, '');
+    if (!val) { gatherInput.focus(); return; }
+    const p = new URLSearchParams(window.location.search);
+    p.set('u', val);
+    p.set('mode', 'gather');
+    history.replaceState({}, '', `${window.location.pathname}?${p.toString()}`);
+    gatherProfile(val);
+  });
+
+  gatherInput.addEventListener('keydown', e => { if (e.key === 'Enter') gatherBtn.click(); });
+
+  gatherRetryBtn.addEventListener('click', () => {
+    if (gatherUsername) gatherProfile(gatherUsername);
+  });
+
+  gatherRefreshBtn.addEventListener('click', () => {
+    if (gatherUsername) {
+      followersCursor = null;
+      followingCursor = null;
+      allFollowers = [];
+      allFollowing = [];
+      gatherProfile(gatherUsername);
+    }
+  });
+
+  // Sub-tabs
+  document.querySelectorAll('.gather-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.gather-tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      document.querySelectorAll('.gather-tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      document.getElementById(`gtab-content-${btn.dataset.gtab}`).classList.add('active');
+
+      // Lazy-load following tab
+      if (btn.dataset.gtab === 'following' && gatherUsername && !allFollowing.length && !loadingFollowing) {
+        loadFollowing(gatherUsername, null, true);
+      }
+    });
+  });
+
+  // Filter / search
+  followersFilter.addEventListener('input', () => filterPeople('followers'));
+  followingFilter.addEventListener('input', () => filterPeople('following'));
+
+  // Load more
+  followersMoreBtn.addEventListener('click', () => {
+    if (!loadingFollowers && followersCursor) loadFollowers(gatherUsername, followersCursor, false);
+  });
+  followingMoreBtn.addEventListener('click', () => {
+    if (!loadingFollowing && followingCursor) loadFollowing(gatherUsername, followingCursor, false);
+  });
+
+  // ── Main gather orchestrator ────────────────────────────────
+  async function gatherProfile(username) {
+    gatherUsername = username;
+    allFollowers = [];
+    allFollowing = [];
+    followersCursor = null;
+    followingCursor = null;
+
+    setGatherState('loading');
+    gatherSkStatus.textContent = 'Gathering profile…';
+
+    try {
+      const data = await API.getProfile(username);
+      const p = data.profile;
+
+      if (p.isPrivate) {
+        setGatherState('error');
+        gatherErrorMsg.textContent = 'This profile is private. Only publicly available information can be displayed.';
+        return;
+      }
+
+      // Populate profile summary
+      gatherPic.src           = p.profilePicUrl || '';
+      gatherName.textContent  = p.fullName || p.username;
+      gatherHandle.textContent= `@${p.username}`;
+      gatherStatPosts.textContent     = formatNumber(p.postsCount);
+      gatherStatFollowers.textContent = formatNumber(p.followersCount);
+      gatherStatFollowing.textContent = formatNumber(p.followingCount);
+      gatherViewFullBtn.onclick = () => {
+        switchMode('viewer');
+        usernameInput.value = username;
+        loadProfile(username);
+      };
+
+      document.title = `Gather: @${p.username} — MediaVault`;
+
+      // Show content area before loading people
+      setGatherState('content');
+
+      // Load followers immediately
+      gatherSkStatus.textContent = 'Gathering recent followers…';
+      await loadFollowers(username, null, true);
+
+    } catch (err) {
+      setGatherState('error');
+      gatherErrorMsg.textContent = friendlyError(err);
+    }
+  }
+
+  // ── Load Followers ──────────────────────────────────────────
+  async function loadFollowers(username, cursor, firstLoad) {
+    if (loadingFollowers) return;
+    loadingFollowers = true;
+
+    if (firstLoad) {
+      followersGrid.innerHTML = skeletonCards(4);
+      followersEmpty.classList.add('hidden');
+      followersMoreWrap.style.display = 'none';
+    } else {
+      followersMoreBtn.classList.add('loading');
+      followersMoreBtn.disabled = true;
+    }
+
+    try {
+      const data = await API.getFollowers(username, cursor);
+      const newFollowers = data.followers || [];
+      followersCursor = data.hasMore ? data.nextCursor : null;
+
+      if (firstLoad) allFollowers = newFollowers;
+      else           allFollowers = [...allFollowers, ...newFollowers];
+
+      renderPeopleGrid('followers', allFollowers);
+
+      // Status
+      followersStatus.textContent = `${allFollowers.length} follower${allFollowers.length === 1 ? '' : 's'} loaded`;
+      followersStatus.classList.remove('hidden');
+
+      // Load-more
+      if (data.hasMore && followersCursor) {
+        followersMoreWrap.style.display = 'block';
+      } else {
+        followersMoreWrap.style.display = 'none';
+      }
+    } catch (err) {
+      if (firstLoad) {
+        followersGrid.innerHTML = '';
+        followersEmpty.classList.remove('hidden');
+        followersStatus.classList.add('hidden');
+      } else {
+        showToast('Could not load more followers. ' + friendlyError(err), 'warning');
+      }
+    } finally {
+      loadingFollowers = false;
+      followersMoreBtn.classList.remove('loading');
+      followersMoreBtn.disabled = false;
+    }
+  }
+
+  // ── Load Following ──────────────────────────────────────────
+  async function loadFollowing(username, cursor, firstLoad) {
+    if (loadingFollowing) return;
+    loadingFollowing = true;
+
+    if (firstLoad) {
+      followingGrid.innerHTML = skeletonCards(4);
+      followingEmpty.classList.add('hidden');
+      followingMoreWrap.style.display = 'none';
+    } else {
+      followingMoreBtn.classList.add('loading');
+      followingMoreBtn.disabled = true;
+    }
+
+    try {
+      const data = await API.getFollowing(username, cursor);
+      const newFollowing = data.following || [];
+      followingCursor = data.hasMore ? data.nextCursor : null;
+
+      if (firstLoad) allFollowing = newFollowing;
+      else           allFollowing = [...allFollowing, ...newFollowing];
+
+      renderPeopleGrid('following', allFollowing);
+
+      followingStatus.textContent = `${allFollowing.length} following loaded`;
+      followingStatus.classList.remove('hidden');
+
+      if (data.hasMore && followingCursor) {
+        followingMoreWrap.style.display = 'block';
+      } else {
+        followingMoreWrap.style.display = 'none';
+      }
+    } catch (err) {
+      if (firstLoad) {
+        followingGrid.innerHTML = '';
+        followingEmpty.classList.remove('hidden');
+        followingStatus.classList.add('hidden');
+      } else {
+        showToast('Could not load more following. ' + friendlyError(err), 'warning');
+      }
+    } finally {
+      loadingFollowing = false;
+      followingMoreBtn.classList.remove('loading');
+      followingMoreBtn.disabled = false;
+    }
+  }
+
+  // ── Render a people grid ────────────────────────────────────
+  function renderPeopleGrid(type, people) {
+    const grid  = type === 'followers' ? followersGrid  : followingGrid;
+    const empty = type === 'followers' ? followersEmpty : followingEmpty;
+    const filterVal = (type === 'followers' ? followersFilter : followingFilter).value.toLowerCase();
+
+    const filtered = filterVal
+      ? people.filter(p =>
+          (p.username || '').toLowerCase().includes(filterVal) ||
+          (p.fullName  || '').toLowerCase().includes(filterVal)
+        )
+      : people;
+
+    grid.innerHTML = '';
+
+    if (!filtered.length) {
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+
+    filtered.forEach((person, i) => {
+      const card = document.createElement('div');
+      card.className = 'person-card';
+      card.style.animationDelay = `${Math.min(i * 0.03, 0.3)}s`;
+
+      const initials = getInitials(person.fullName || person.username || '?');
+      const hasAvatar = !!person.profilePicUrl;
+
+      const statusBadge = person.isVerified
+        ? '<span class="badge badge-blue badge-sm">✓ Verified</span>'
+        : person.isPrivate
+          ? '<span class="badge badge-orange badge-sm">🔒 Private</span>'
+          : '';
+
+      card.innerHTML = `
+        ${hasAvatar
+          ? `<img class="person-avatar" src="${person.profilePicUrl}" alt="@${person.username}" loading="lazy"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="person-avatar-fallback" style="display:none">${initials}</div>`
+          : `<div class="person-avatar-fallback">${initials}</div>`
+        }
+        <div class="person-info">
+          <div class="person-name">${escHtml(person.fullName || person.username || 'Unknown')}</div>
+          <div class="person-handle">@${escHtml(person.username || '—')}</div>
+          ${statusBadge ? `<div class="person-status">${statusBadge}</div>` : ''}
+        </div>
+        <div class="person-card-action">
+          <button class="btn btn-secondary btn-sm" style="font-size:12px" data-un="${escHtml(person.username || '')}">View Profile</button>
+        </div>
+      `;
+
+      card.querySelector('[data-un]')?.addEventListener('click', () => {
+        openGatheredProfile(person.username);
+      });
+
+      grid.appendChild(card);
+    });
+  }
+
+  // ── Filter handler ──────────────────────────────────────────
+  function filterPeople(type) {
+    const people = type === 'followers' ? allFollowers : allFollowing;
+    if (!people.length) return;
+    renderPeopleGrid(type, people);
+  }
+
+  // ── Open a gathered profile in Viewer mode ──────────────────
+  function openGatheredProfile(username) {
+    if (!username) return;
+
+    // Show breadcrumb
+    breadcrumb.classList.remove('hidden');
+    breadcrumbName.textContent = `@${username}`;
+    breadcrumbBackLink.onclick = (e) => {
+      e.preventDefault();
+      breadcrumb.classList.add('hidden');
+      // The gather content is already showing
+    };
+
+    // Switch to viewer mode and load the profile
+    switchMode('viewer');
+    usernameInput.value = username;
+    RecentSearches.add(username);
+
+    const p = new URLSearchParams(window.location.search);
+    p.set('u', username);
+    p.set('mode', 'viewer');
+    history.replaceState({}, '', `${window.location.pathname}?${p.toString()}`);
+
+    loadProfile(username);
+  }
+
+  // ── Skeleton cards ──────────────────────────────────────────
+  function skeletonCards(count) {
+    return Array.from({ length: count }, () => `
+      <div class="person-card-skeleton">
+        <div class="skeleton skeleton-circle" style="width:46px;height:46px;flex-shrink:0"></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+          <div class="skeleton skeleton-text" style="width:${120 + Math.random() * 60 | 0}px"></div>
+          <div class="skeleton skeleton-text-sm" style="width:${80 + Math.random() * 40 | 0}px"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ── Gather state machine ────────────────────────────────────
+  function setGatherState(state) {
+    gatherSkeleton.classList.toggle('hidden', state !== 'loading');
+    gatherContent.classList.toggle('hidden', state !== 'content');
+    gatherInitial.classList.toggle('hidden', state !== 'initial');
+    gatherErrorDiv.classList.toggle('hidden', state !== 'error');
+    gatherBtn.classList.toggle('loading', state === 'loading');
+    gatherBtn.disabled = state === 'loading';
+  }
+
+  // Init
+  setGatherState('initial');
+
+
+  // ═══════════════════════════════════════════════════════════════
+  // 4. SHARED UTILITIES
+  // ═══════════════════════════════════════════════════════════════
+
+  function friendlyError(err) {
+    if (!err) return 'Something went wrong. Please try again.';
+    const msg = (err.message || '').toLowerCase();
+    const status = err.status || 0;
+
+    if (status === 404 || msg.includes('not found'))
+      return "We couldn't find this public profile. Please check the username.";
+    if (status === 429 || msg.includes('rate limit') || msg.includes('too many'))
+      return 'Instagram temporarily limited this request. Please try again in a moment.';
+    if (status === 403 || msg.includes('private'))
+      return 'This profile is private. Only publicly available information can be displayed.';
+    if (msg.includes('network') || msg.includes('timeout') || msg.includes('timed out'))
+      return 'Something went wrong while reaching Instagram. Please check your connection and try again.';
+    if (msg.includes('valid') || msg.includes('username'))
+      return 'Please enter a valid Instagram username.';
+
+    return err.message || 'Something went wrong while gathering this profile. Please try again.';
+  }
+
+  function getInitials(name) {
+    return (name || '?')
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(w => w[0]?.toUpperCase() || '')
+      .join('') || '?';
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+});

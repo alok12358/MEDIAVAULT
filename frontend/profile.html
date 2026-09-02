@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile — MediaVault</title>
+  <meta name="description" content="View complete Instagram profile details, posts, reels, stories, highlights, and gather follower/following data." />
+
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/animations.css" />
+
+  <style>
+    /* ── Page-level mode switcher ─────────────────────────────── */
+    .mode-switcher {
+      display: flex;
+      gap: 0;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 4px;
+      width: fit-content;
+      margin: 0 auto var(--space-xl);
+    }
+
+    .mode-btn {
+      padding: 9px 22px;
+      border-radius: var(--radius-md);
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .mode-btn:hover:not(.active) {
+      color: var(--text-primary);
+      background: rgba(255,255,255,0.04);
+    }
+
+    .mode-btn.active {
+      background: var(--gradient-main);
+      color: #fff;
+      box-shadow: var(--shadow-btn);
+    }
+
+    /* ── Search area ──────────────────────────────────────────── */
+    .profile-search-wrap {
+      max-width: 520px;
+      margin: 0 auto var(--space-xl);
+    }
+
+    .profile-search-bar {
+      display: flex;
+      gap: var(--space-sm);
+    }
+
+    .helper-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    /* ── Skeleton loader ──────────────────────────────────────── */
+    #profile-skeleton { display: none; }
+    #profile-skeleton.show { display: block; }
+
+    .skeleton-profile {
+      display: flex;
+      gap: var(--space-xl);
+      align-items: flex-start;
+      margin-bottom: var(--space-2xl);
+    }
+
+    @media (max-width: 600px) {
+      .skeleton-profile { flex-direction: column; align-items: center; }
+    }
+
+    /* ── Profile Viewer styles ────────────────────────────────── */
+    .content-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+    }
+
+    @media (max-width: 600px) {
+      .content-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .media-thumb {
+      aspect-ratio: 1;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      background: var(--bg-card);
+    }
+
+    .media-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform var(--transition-slow);
+    }
+
+    .media-thumb:hover img { transform: scale(1.06); }
+
+    .media-thumb-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 50%);
+      opacity: 0;
+      transition: opacity var(--transition-normal);
+      display: flex;
+      align-items: flex-end;
+      padding: 10px;
+      gap: 12px;
+    }
+    .media-thumb:hover .media-thumb-overlay { opacity: 1; }
+
+    .media-type-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(6px);
+      border-radius: var(--radius-full);
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+    }
+
+    .profile-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-lg);
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+
+    .highlight-grid {
+      display: flex;
+      gap: var(--space-lg);
+      overflow-x: auto;
+      padding-bottom: var(--space-sm);
+    }
+
+    .highlight-grid::-webkit-scrollbar { height: 4px; }
+
+    @media (max-width: 600px) {
+      .profile-actions { justify-content: center; }
+    }
+
+    /* ── Profile Gather styles ────────────────────────────────── */
+    .gather-section {
+      margin-top: var(--space-xl);
+    }
+
+    .gather-section-header {
+      margin-bottom: var(--space-lg);
+    }
+
+    .gather-section-header h2 {
+      font-size: var(--font-size-xl);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .gather-section-header p {
+      font-size: var(--font-size-sm);
+      color: var(--text-muted);
+    }
+
+    /* Gather sub-tabs */
+    .gather-tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 4px;
+      margin-bottom: var(--space-xl);
+      width: fit-content;
+    }
+
+    .gather-tab-btn {
+      padding: 9px 20px;
+      border-radius: var(--radius-md);
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .gather-tab-btn:hover:not(.active) {
+      color: var(--text-primary);
+      background: rgba(255,255,255,0.04);
+    }
+
+    .gather-tab-btn.active {
+      background: var(--gradient-main);
+      color: #fff;
+      box-shadow: var(--shadow-btn);
+    }
+
+    .gather-tab-content { display: none; }
+    .gather-tab-content.active { display: block; animation: fadeIn 0.25s ease; }
+
+    /* Person filter search */
+    .gather-filter {
+      position: relative;
+      max-width: 300px;
+      margin-bottom: var(--space-lg);
+    }
+
+    .gather-filter input {
+      width: 100%;
+      padding: 9px 12px 9px 36px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: var(--font-size-sm);
+      transition: all var(--transition-fast);
+    }
+
+    .gather-filter input:focus {
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 0 2px rgba(124,58,237,0.15);
+      outline: none;
+    }
+
+    .gather-filter input::placeholder { color: var(--text-muted); }
+
+    .gather-filter-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+
+    /* Person cards grid */
+    .people-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: var(--space-md);
+    }
+
+    @media (max-width: 600px) {
+      .people-grid { grid-template-columns: 1fr; }
+      .gather-tabs { width: 100%; }
+      .gather-tab-btn { flex: 1; justify-content: center; }
+      .gather-filter { max-width: 100%; }
+    }
+
+    /* Individual person card */
+    .person-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: var(--shadow-card);
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .person-card:hover {
+      border-color: var(--border-accent);
+      box-shadow: var(--shadow-raised);
+      transform: translateY(-2px);
+    }
+
+    .person-avatar-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .person-avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--bg-secondary);
+      border: 2px solid var(--border-subtle);
+      display: block;
+    }
+
+    .person-avatar-fallback {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: var(--gradient-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      flex-shrink: 0;
+      border: 2px solid var(--border-subtle);
+    }
+
+    .person-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .person-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+
+    .person-handle {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .person-status {
+      margin-top: 5px;
+    }
+
+    .person-card-action {
+      flex-shrink: 0;
+    }
+
+    /* Skeleton person card */
+    .person-card-skeleton {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Load more */
+    .load-more-wrap {
+      text-align: center;
+      margin-top: var(--space-xl);
+      padding-bottom: var(--space-lg);
+    }
+
+    /* Gather status label */
+    .gather-status {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: var(--space-lg);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Profile summary for gather mode */
+    .gather-profile-summary {
+      background: var(--gradient-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: var(--space-xl);
+      box-shadow: var(--shadow-card);
+      margin-bottom: var(--space-xl);
+      display: flex;
+      align-items: center;
+      gap: var(--space-lg);
+      flex-wrap: wrap;
+      position: relative;
+    }
+
+    .gather-profile-summary::before {
+      content: '';
+      position: absolute;
+      top: -40%;
+      right: -10%;
+      width: 300px;
+      height: 300px;
+      background: var(--gradient-glow);
+      pointer-events: none;
+      border-radius: 50%;
+    }
+
+    .gather-profile-avatar {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid transparent;
+      outline: 3px solid rgba(124,58,237,0.4);
+      flex-shrink: 0;
+    }
+
+    .gather-profile-meta { flex: 1; min-width: 180px; }
+
+    .gather-profile-name {
+      font-size: var(--font-size-lg);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .gather-profile-handle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .gather-profile-stats {
+      display: flex;
+      gap: var(--space-lg);
+      flex-wrap: wrap;
+    }
+
+    .gather-stat {
+      text-align: center;
+    }
+
+    .gather-stat-num {
+      font-size: 15px;
+      font-weight: 700;
+      background: var(--gradient-main);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .gather-stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .gather-profile-actions {
+      display: flex;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* Breadcrumb for gathered profile view */
+    .gather-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: var(--space-lg);
+    }
+
+    .gather-breadcrumb a {
+      color: var(--accent-purple);
+      cursor: pointer;
+      text-decoration: none;
+      transition: color var(--transition-fast);
+    }
+
+    .gather-breadcrumb a:hover { color: var(--accent-pink); }
+
+    .gather-breadcrumb .sep { opacity: 0.4; }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════
+     NAVBAR
+════════════════════════════════════════════════════════════ -->
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo"><div class="logo-icon">⬇️</div><span class="logo-text">MediaVault</span></a>
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/profile.html" class="nav-link active">👤 Profile</a>
+      <a href="/stories.html" class="nav-link">📖 Stories</a>
+      <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+      <a href="/reels.html" class="nav-link">🎬 Reels</a>
+      <a href="/dashboard.html" class="nav-link" data-auth="show" style="display:none">📊 Dashboard</a>
+    </div>
+    <div class="navbar-actions">
+      <button class="theme-toggle" title="Toggle Theme">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu"><span></span><span></span><span></span></button>
+      <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
+      <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
+      <div data-auth="show" style="display:none; align-items:center; gap:8px;">
+        <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
+        <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
+      </div>
+    </div>
+  </div>
+</nav>
+<div class="nav-mobile-menu" id="nav-mobile-menu">
+  <a href="/" class="nav-link">🏠 Home</a>
+  <a href="/profile.html" class="nav-link active">👤 Profile</a>
+  <a href="/stories.html" class="nav-link">📖 Stories</a>
+  <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+  <a href="/reels.html" class="nav-link">🎬 Reels</a>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     MAIN
+════════════════════════════════════════════════════════════ -->
+<main class="page">
+  <div class="container">
+
+    <!-- ── Mode Switcher ─────────────────────────────────────── -->
+    <div class="mode-switcher" role="tablist" id="mode-switcher" aria-label="Profile mode">
+      <button class="mode-btn active" data-mode="viewer" role="tab" id="mode-viewer" aria-selected="true">
+        👤 Profile Viewer
+      </button>
+      <button class="mode-btn" data-mode="gather" role="tab" id="mode-gather" aria-selected="false">
+        🔍 Profile Gather
+      </button>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════
+         PROFILE VIEWER MODE
+    ════════════════════════════════════════════════════════ -->
+    <div id="viewer-mode">
+
+      <!-- Search Bar -->
+      <div class="profile-search-wrap">
+        <div class="profile-search-bar">
+          <div class="search-wrapper" style="flex:1">
+            <span class="search-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+              </svg>
+            </span>
+            <input type="text" id="username-input" class="input" placeholder="Enter Instagram username…" style="padding-left:40px" aria-label="Instagram username" />
+          </div>
+          <button class="btn btn-primary" id="load-profile-btn">
+            <span class="btn-text">View Profile</span>
+          </button>
+        </div>
+        <div class="search-helper">Enter a public Instagram username to explore their posts, stories, highlights and more.</div>
+      </div>
+
+      <!-- Skeleton Loader -->
+      <div id="profile-skeleton">
+        <div class="skeleton-profile">
+          <div class="skeleton skeleton-circle" style="width:100px;height:100px;flex-shrink:0"></div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:12px">
+            <div class="skeleton skeleton-text" style="width:200px"></div>
+            <div class="skeleton skeleton-text-sm" style="width:140px"></div>
+            <div class="skeleton skeleton-text" style="width:100%"></div>
+            <div class="skeleton skeleton-text" style="width:80%"></div>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:3px">
+          <div class="skeleton" style="aspect-ratio:1"></div>
+          <div class="skeleton" style="aspect-ratio:1"></div>
+          <div class="skeleton" style="aspect-ratio:1"></div>
+          <div class="skeleton" style="aspect-ratio:1"></div>
+          <div class="skeleton" style="aspect-ratio:1"></div>
+          <div class="skeleton" style="aspect-ratio:1"></div>
+          <div class="skeleton" style="aspect-ratio:1"></div>
+          <div class="skeleton" style="aspect-ratio:1"></div>
+          <div class="skeleton" style="aspect-ratio:1"></div>
+        </div>
+      </div>
+
+      <!-- Profile Content -->
+      <div id="profile-content" class="hidden">
+
+        <!-- Profile Card -->
+        <div class="profile-card animate-fadeInUp" id="profile-header">
+          <div style="display:flex; gap:var(--space-xl); align-items:flex-start; flex-wrap:wrap">
+            <!-- Avatar -->
+            <div class="profile-avatar-wrap animate-scaleIn">
+              <div class="profile-avatar-ring"></div>
+              <img id="profile-pic" class="profile-avatar" src="" alt="Profile picture" />
+            </div>
+
+            <!-- Info -->
+            <div style="flex:1; min-width:200px">
+              <div style="display:flex; align-items:center; gap:var(--space-sm); flex-wrap:wrap; margin-bottom:var(--space-sm)">
+                <h1 id="profile-username" style="font-size:var(--font-size-2xl)">@username</h1>
+                <span id="verified-badge" class="badge badge-blue hidden">✓ Verified</span>
+                <span id="business-badge" class="badge badge-orange hidden">🏢 Business</span>
+                <span class="badge badge-green">Public Profile</span>
+              </div>
+              <div id="profile-fullname" style="font-size:var(--font-size-md); color:var(--text-secondary); margin-bottom:var(--space-sm)"></div>
+              <div id="profile-bio" style="font-size:var(--font-size-sm); color:var(--text-secondary); white-space:pre-line; margin-bottom:var(--space-sm)"></div>
+              <div id="profile-website" style="margin-bottom:var(--space-md)"></div>
+              <div id="profile-category" style="margin-bottom:var(--space-md)"></div>
+
+              <!-- Actions -->
+              <div class="profile-actions">
+                <button class="btn btn-primary btn-sm" id="download-avatar-btn">⬇️ Download Profile Pic</button>
+                <a id="view-stories-btn" href="#" class="btn btn-secondary btn-sm">📖 View Stories</a>
+                <a id="view-highlights-btn" href="#" class="btn btn-secondary btn-sm">⭐ Highlights</a>
+                <button class="btn btn-ghost btn-sm" id="refresh-viewer-btn" title="Refresh">↻ Refresh</button>
+                <button class="btn btn-ghost btn-sm" id="save-profile-btn" data-auth="show" style="display:none">🔖 Save Profile</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stats -->
+          <div class="profile-stats" style="margin-top:var(--space-xl)">
+            <div class="stat-box">
+              <div class="stat-number" id="stat-posts">—</div>
+              <div class="stat-label">Posts</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-number" id="stat-followers">—</div>
+              <div class="stat-label">Followers</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-number" id="stat-following">—</div>
+              <div class="stat-label">Following</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Content Tabs -->
+        <div class="tabs" id="content-tabs" style="margin:var(--space-xl) 0 var(--space-lg)">
+          <button class="tab-btn active" data-tab="posts" id="tab-posts">🖼️ Posts</button>
+          <button class="tab-btn" data-tab="reels" id="tab-reels">🎬 Reels</button>
+          <button class="tab-btn" data-tab="stories" id="tab-stories">📖 Stories</button>
+          <button class="tab-btn" data-tab="highlights" id="tab-highlights">⭐ Highlights</button>
+        </div>
+
+        <!-- Tab: Posts -->
+        <div class="tab-content active" id="tab-content-posts">
+          <div id="posts-grid" class="content-grid"></div>
+          <div id="posts-empty" class="empty-state hidden">
+            <div class="empty-icon">🖼️</div>
+            <div class="empty-title">No Posts Found</div>
+            <div class="empty-subtitle">This profile may not have public posts</div>
+          </div>
+        </div>
+
+        <!-- Tab: Reels -->
+        <div class="tab-content" id="tab-content-reels">
+          <div id="reels-grid" class="content-grid"></div>
+          <div id="reels-empty" class="empty-state hidden">
+            <div class="empty-icon">🎬</div>
+            <div class="empty-title">No Reels Found</div>
+            <div class="empty-subtitle">This profile may not have public reels</div>
+          </div>
+        </div>
+
+        <!-- Tab: Stories -->
+        <div class="tab-content" id="tab-content-stories">
+          <div id="stories-grid" style="display:flex; flex-wrap:wrap; gap:var(--space-md)"></div>
+          <div id="stories-empty" class="empty-state hidden">
+            <div class="empty-icon">📖</div>
+            <div class="empty-title">No Active Stories</div>
+            <div class="empty-subtitle">This profile has no stories right now</div>
+          </div>
+        </div>
+
+        <!-- Tab: Highlights -->
+        <div class="tab-content" id="tab-content-highlights">
+          <div id="highlights-grid" class="highlight-grid"></div>
+          <div id="highlights-empty" class="empty-state hidden">
+            <div class="empty-icon">⭐</div>
+            <div class="empty-title">No Highlights</div>
+            <div class="empty-subtitle">This profile has no highlights</div>
+          </div>
+        </div>
+
+      </div><!-- /profile-content -->
+
+      <!-- Viewer: Error -->
+      <div id="profile-error" class="error-state hidden" style="max-width:480px; margin:var(--space-3xl) auto">
+        <div class="error-icon">⚠️</div>
+        <p id="error-message">Something went wrong</p>
+        <button class="btn btn-secondary btn-sm" style="margin-top:16px" onclick="document.getElementById('load-profile-btn').click()">Try Again</button>
+      </div>
+
+      <!-- Viewer: Initial state -->
+      <div id="profile-initial" class="empty-state">
+        <div class="empty-icon">👤</div>
+        <div class="empty-title">Search a Profile</div>
+        <div class="empty-subtitle">Enter an Instagram username above to view their public profile</div>
+      </div>
+
+    </div><!-- /viewer-mode -->
+
+
+    <!-- ════════════════════════════════════════════════════════
+         PROFILE GATHER MODE
+    ════════════════════════════════════════════════════════ -->
+    <div id="gather-mode" class="hidden">
+
+      <!-- Gather Search Bar -->
+      <div class="profile-search-wrap">
+        <div class="profile-search-bar">
+          <div class="search-wrapper" style="flex:1">
+            <span class="search-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+              </svg>
+            </span>
+            <input type="text" id="gather-username-input" class="input" placeholder="Enter Instagram username…" style="padding-left:40px" aria-label="Instagram username for gathering" />
+          </div>
+          <button class="btn btn-primary" id="gather-btn">
+            <span class="btn-text">Gather Profile</span>
+          </button>
+        </div>
+        <div class="search-helper">Enter a public username to explore publicly available followers &amp; following data.</div>
+      </div>
+
+      <!-- Gather Skeleton Loader -->
+      <div id="gather-skeleton" class="hidden">
+        <!-- Profile summary skeleton -->
+        <div style="background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-xl);padding:var(--space-xl);margin-bottom:var(--space-xl);display:flex;gap:var(--space-lg);align-items:center;flex-wrap:wrap">
+          <div class="skeleton skeleton-circle" style="width:72px;height:72px;flex-shrink:0"></div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+            <div class="skeleton skeleton-text" style="width:160px"></div>
+            <div class="skeleton skeleton-text-sm" style="width:100px"></div>
+            <div style="display:flex;gap:24px">
+              <div class="skeleton skeleton-text-sm" style="width:60px"></div>
+              <div class="skeleton skeleton-text-sm" style="width:60px"></div>
+              <div class="skeleton skeleton-text-sm" style="width:60px"></div>
+            </div>
+          </div>
+        </div>
+        <!-- People cards skeleton -->
+        <div id="gather-skeleton-status" style="font-size:12px;color:var(--text-muted);margin-bottom:var(--space-md)">Gathering profile…</div>
+        <div class="people-grid">
+          <div class="person-card-skeleton"><div class="skeleton skeleton-circle" style="width:46px;height:46px;flex-shrink:0"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="skeleton skeleton-text" style="width:130px"></div><div class="skeleton skeleton-text-sm" style="width:90px"></div></div></div>
+          <div class="person-card-skeleton"><div class="skeleton skeleton-circle" style="width:46px;height:46px;flex-shrink:0"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="skeleton skeleton-text" style="width:110px"></div><div class="skeleton skeleton-text-sm" style="width:80px"></div></div></div>
+          <div class="person-card-skeleton"><div class="skeleton skeleton-circle" style="width:46px;height:46px;flex-shrink:0"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="skeleton skeleton-text" style="width:150px"></div><div class="skeleton skeleton-text-sm" style="width:100px"></div></div></div>
+          <div class="person-card-skeleton"><div class="skeleton skeleton-circle" style="width:46px;height:46px;flex-shrink:0"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="skeleton skeleton-text" style="width:120px"></div><div class="skeleton skeleton-text-sm" style="width:88px"></div></div></div>
+        </div>
+      </div>
+
+      <!-- Gather Content -->
+      <div id="gather-content" class="hidden animate-fadeInUp">
+
+        <!-- Gather: Breadcrumb (shown when viewing sub-profile) -->
+        <div id="gather-breadcrumb" class="gather-breadcrumb hidden">
+          <a id="gather-back-link" href="#">← Back to gathered profiles</a>
+          <span class="sep">›</span>
+          <span id="gather-breadcrumb-name" style="color:var(--text-secondary)"></span>
+        </div>
+
+        <!-- Gather: Profile Summary Card -->
+        <div class="gather-profile-summary" id="gather-profile-summary">
+          <img id="gather-profile-pic" class="gather-profile-avatar" src="" alt="Profile" onerror="this.style.display='none'" />
+          <div class="gather-profile-meta">
+            <div class="gather-profile-name" id="gather-profile-name">—</div>
+            <div class="gather-profile-handle" id="gather-profile-handle">@—</div>
+            <div class="gather-profile-stats">
+              <div class="gather-stat">
+                <div class="gather-stat-num" id="gather-stat-posts">—</div>
+                <div class="gather-stat-label">Posts</div>
+              </div>
+              <div class="gather-stat">
+                <div class="gather-stat-num" id="gather-stat-followers">—</div>
+                <div class="gather-stat-label">Followers</div>
+              </div>
+              <div class="gather-stat">
+                <div class="gather-stat-num" id="gather-stat-following">—</div>
+                <div class="gather-stat-label">Following</div>
+              </div>
+            </div>
+          </div>
+          <div class="gather-profile-actions">
+            <span class="badge badge-green">Public Profile</span>
+            <button class="btn btn-secondary btn-sm" id="gather-view-full-btn">View Full Profile</button>
+            <button class="btn btn-ghost btn-sm" id="gather-refresh-btn" title="Refresh">↻ Refresh</button>
+          </div>
+        </div>
+
+        <!-- Gather Section Header -->
+        <div class="gather-section-header">
+          <h2>Profile Gather</h2>
+          <p>Explore recently gathered followers and following from this public profile.</p>
+        </div>
+
+        <!-- Gather Sub-Tabs -->
+        <div class="gather-tabs" role="tablist" id="gather-tabs">
+          <button class="gather-tab-btn active" data-gtab="followers" role="tab" id="gtab-followers" aria-selected="true">
+            👥 Recent Followers
+          </button>
+          <button class="gather-tab-btn" data-gtab="following" role="tab" id="gtab-following" aria-selected="false">
+            ➡️ Recent Following
+          </button>
+        </div>
+
+        <!-- Sub-Tab: Followers -->
+        <div class="gather-tab-content active" id="gtab-content-followers">
+          <div class="gather-filter">
+            <span class="gather-filter-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            </span>
+            <input type="text" id="followers-filter-input" placeholder="Search followers…" aria-label="Filter followers" />
+          </div>
+          <div id="followers-status" class="gather-status hidden"></div>
+          <div id="followers-grid" class="people-grid"></div>
+          <div id="followers-empty" class="empty-state hidden">
+            <div class="empty-icon">👥</div>
+            <div class="empty-title">Recent followers unavailable</div>
+            <div class="empty-subtitle">Instagram may limit publicly accessible follower data.</div>
+          </div>
+          <div class="load-more-wrap" id="followers-load-more-wrap" style="display:none">
+            <button class="btn btn-secondary" id="followers-load-more-btn">Load More Followers</button>
+          </div>
+        </div>
+
+        <!-- Sub-Tab: Following -->
+        <div class="gather-tab-content" id="gtab-content-following">
+          <div class="gather-filter">
+            <span class="gather-filter-icon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            </span>
+            <input type="text" id="following-filter-input" placeholder="Search following…" aria-label="Filter following" />
+          </div>
+          <div id="following-status" class="gather-status hidden"></div>
+          <div id="following-grid" class="people-grid"></div>
+          <div id="following-empty" class="empty-state hidden">
+            <div class="empty-icon">➡️</div>
+            <div class="empty-title">Recent following unavailable</div>
+            <div class="empty-subtitle">Instagram may limit publicly accessible following data.</div>
+          </div>
+          <div class="load-more-wrap" id="following-load-more-wrap" style="display:none">
+            <button class="btn btn-secondary" id="following-load-more-btn">Load More Following</button>
+          </div>
+        </div>
+
+      </div><!-- /gather-content -->
+
+      <!-- Gather: Error -->
+      <div id="gather-error" class="error-state hidden" style="max-width:480px; margin:var(--space-3xl) auto">
+        <div class="error-icon">⚠️</div>
+        <p id="gather-error-msg">Something went wrong</p>
+        <button class="btn btn-secondary btn-sm" style="margin-top:16px" id="gather-retry-btn">Try Again</button>
+      </div>
+
+      <!-- Gather: Initial state -->
+      <div id="gather-initial" class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-title">Gather a Public Profile</div>
+        <div class="empty-subtitle">Enter an Instagram username above to view public profile information and available follower / following data.</div>
+      </div>
+
+    </div><!-- /gather-mode -->
+
+  </div>
+</main>
+
+<!-- ── Download / Media Modal (unchanged) ────────────────────── -->
+<div class="modal-overlay" id="media-modal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h4 id="modal-title">Media Preview</h4>
+      <button class="btn btn-ghost btn-icon" id="close-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="modal-download-btn" style="flex:1">⬇️ Download</button>
+      <button class="btn btn-ghost" id="modal-close-btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/theme.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/download.js"></script>
+<script src="/js/profile.js"></script>
+<script>
+  const hamburger = document.getElementById('nav-hamburger');
+  const mobileMenu = document.getElementById('nav-mobile-menu');
+  hamburger?.addEventListener('click', () => {
+    const open = mobileMenu.classList.toggle('open');
+    hamburger.setAttribute('aria-expanded', open);
+  });
+</script>
+</body>
+</html>

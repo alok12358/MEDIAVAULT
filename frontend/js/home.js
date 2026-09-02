@@ -1,0 +1,216 @@
+/* ═══════════════════════════════════════════════════════════════
+   home.js — Landing page logic
+   ═══════════════════════════════════════════════════════════════ */
+
+document.addEventListener('DOMContentLoaded', () => {
+  const tabs        = document.querySelectorAll('.hero-tab');
+  const searchInput = document.getElementById('main-search-input');
+  const searchBtn   = document.getElementById('main-search-btn');
+  const recentWrap  = document.getElementById('recent-searches');
+  const quickInput  = document.getElementById('quick-reel-input');
+  const quickBtn    = document.getElementById('quick-reel-btn');
+  const quickResult = document.getElementById('quick-result');
+  const quickContent= document.getElementById('quick-result-content');
+
+  let searchMode = 'profile';
+
+  // ─── Tab Switching ──────────────────────────────────────────
+  const placeholders = {
+    profile:   'Enter Instagram username (e.g. cristiano)',
+    reel:      'Paste Instagram Reel URL...',
+    youtube:   'Paste YouTube video URL...',
+    facebook:  'Paste Facebook video URL...',
+    tiktok:    'Paste TikTok video URL (e.g. https://www.tiktok.com/@user/video/...)',
+    twitter:   'Paste Twitter or X video URL (e.g. https://x.com/user/status/...)',
+    pinterest: 'Paste Pinterest pin URL (e.g. https://pinterest.com/pin/...)',
+  };
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
+      searchMode = tab.dataset.mode;
+      searchInput.placeholder = placeholders[searchMode] || 'Paste URL or enter username...';
+      searchInput.focus();
+    });
+  });
+
+  // ─── Recent Searches ────────────────────────────────────────
+  function renderRecentSearches() {
+    const searches = RecentSearches.get();
+    recentWrap.innerHTML = '';
+    if (searches.length === 0) return;
+
+    const label = document.createElement('span');
+    label.style.cssText = 'font-size:11px;color:var(--text-muted);align-self:center;margin-right:4px';
+    label.textContent = 'Recent:';
+    recentWrap.appendChild(label);
+
+    searches.forEach(s => {
+      const chip = document.createElement('button');
+      chip.className = 'recent-chip';
+      chip.innerHTML = `<span>@${s}</span><span class="chip-remove" data-username="${s}" title="Remove">✕</span>`;
+      chip.addEventListener('click', (e) => {
+        if (e.target.classList.contains('chip-remove')) {
+          RecentSearches.remove(s);
+          renderRecentSearches();
+          return;
+        }
+        searchInput.value = s;
+        doSearch();
+      });
+      recentWrap.appendChild(chip);
+    });
+  }
+
+  // ─── Main Search ─────────────────────────────────────────────
+  function doSearch() {
+    const val = searchInput.value.trim().replace(/^@/, '');
+    if (!val) { searchInput.focus(); return; }
+
+    if (searchMode === 'profile') {
+      RecentSearches.add(val);
+      window.location.href = `/profile.html?u=${encodeURIComponent(val)}`;
+    } else if (searchMode === 'reel') {
+      window.location.href = `/reels.html?url=${encodeURIComponent(val)}`;
+    } else if (searchMode === 'youtube') {
+      window.location.href = `/youtube.html?url=${encodeURIComponent(val)}`;
+    } else if (searchMode === 'facebook') {
+      window.location.href = `/facebook.html?url=${encodeURIComponent(val)}`;
+    } else if (searchMode === 'tiktok') {
+      window.location.href = `/tiktok.html?url=${encodeURIComponent(val)}`;
+    } else if (searchMode === 'twitter') {
+      window.location.href = `/twitter.html?url=${encodeURIComponent(val)}`;
+    } else if (searchMode === 'pinterest') {
+      window.location.href = `/pinterest.html?url=${encodeURIComponent(val)}`;
+    } else if (searchMode === 'post') {
+      window.location.href = `/profile.html?posturl=${encodeURIComponent(val)}`;
+    }
+  }
+
+  searchBtn.addEventListener('click', doSearch);
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doSearch();
+  });
+
+  // ─── Quick Reel Downloader ───────────────────────────────────
+  quickBtn.addEventListener('click', async () => {
+    const url = quickInput.value.trim();
+    if (!url || !url.includes('instagram.com')) {
+      showToast('Please paste a valid Instagram Reel URL', 'error');
+      return;
+    }
+
+    quickBtn.classList.add('loading');
+    quickBtn.disabled = true;
+
+    try {
+      const data = await API.getReelByUrl(url);
+      const reel = data.reel;
+
+      quickContent.innerHTML = `
+        <div style="position:relative; background:#000; border-radius:var(--radius-md) var(--radius-md) 0 0; overflow:hidden; aspect-ratio:9/16; max-height:300px">
+          <img src="${reel.thumbnailUrl || ''}" alt="Reel thumbnail"
+            style="width:100%;height:100%;object-fit:cover; opacity:0.8"
+            onerror="this.style.display='none'"
+          />
+          <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.8),transparent);display:flex;align-items:flex-end;padding:12px">
+            <div>
+              <div style="font-size:12px;font-weight:600;color:white">@${reel.username || 'unknown'}</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.7)">${reel.duration ? formatDuration(reel.duration) : ''}</div>
+            </div>
+          </div>
+          <div style="position:absolute;top:8px;right:8px" class="media-card-badge">🎬 Reel</div>
+        </div>
+        <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm w-full" id="quick-dl-btn" style="flex:1" onclick="
+            DownloadManager.download('${reel.videoUrl}', 'instávault_reel_${reel.id}', {type:'reel',username:'${reel.username}'})
+          ">⬇️ Download HD</button>
+          <a href="/reels.html?url=${encodeURIComponent(url)}" class="btn btn-secondary btn-sm" style="flex:1">Full View</a>
+        </div>
+      `;
+      quickResult.classList.remove('hidden');
+
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      quickBtn.classList.remove('loading');
+      quickBtn.disabled = false;
+    }
+  });
+
+  quickInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickBtn.click(); });
+
+  // ─── Smart URL auto-detect on paste ──────────────────────────
+  searchInput.addEventListener('paste', (e) => {
+    setTimeout(() => {
+      const val = searchInput.value.trim();
+      if (!val) return;
+      if (/youtube\.com|youtu\.be/.test(val)) {
+        // Auto-switch to YouTube tab and search
+        const ytTab = document.getElementById('tab-youtube');
+        if (ytTab) { ytTab.click(); setTimeout(() => doSearch(), 50); }
+      } else if (/facebook\.com|fb\.com|fb\.watch/.test(val)) {
+        const fbTab = document.getElementById('tab-facebook');
+        if (fbTab) { fbTab.click(); setTimeout(() => doSearch(), 50); }
+      } else if (/tiktok\.com/.test(val)) {
+        const ttTab = document.getElementById('tab-tiktok');
+        if (ttTab) { ttTab.click(); setTimeout(() => doSearch(), 50); }
+      } else if (/twitter\.com|x\.com/.test(val)) {
+        const twTab = document.getElementById('tab-twitter');
+        if (twTab) { twTab.click(); setTimeout(() => doSearch(), 50); }
+      } else if (/pinterest\.com|pin\.it/.test(val)) {
+        const pinTab = document.getElementById('tab-pinterest');
+        if (pinTab) { pinTab.click(); setTimeout(() => doSearch(), 50); }
+      } else if (/instagram\.com\/reel/.test(val)) {
+        const reelTab = document.getElementById('tab-reel');
+        if (reelTab) { reelTab.click(); setTimeout(() => doSearch(), 50); }
+      }
+      // If looks like a username (no URL), keep profile mode
+    }, 100);
+  });
+
+  // ─── Particles ───────────────────────────────────────────────
+  function createParticles() {
+    const container = document.getElementById('particles');
+    if (!container) return;
+    for (let i = 0; i < 12; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const size = Math.random() * 6 + 3;
+      p.style.cssText = `
+        width:${size}px; height:${size}px;
+        left:${Math.random() * 100}%;
+        top:${Math.random() * 100}%;
+        animation-delay:${Math.random() * 4}s;
+        animation-duration:${3 + Math.random() * 4}s;
+        opacity:${0.05 + Math.random() * 0.1};
+        background:${Math.random() > 0.5 ? 'var(--accent-purple)' : 'var(--accent-pink)'};
+      `;
+      container.appendChild(p);
+    }
+  }
+
+  // ─── Init ────────────────────────────────────────────────────
+  createParticles();
+  renderRecentSearches();
+  searchInput.focus();
+
+  // Animate feature cards on scroll
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.opacity = '1';
+        entry.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.feature-card, .step-card').forEach(card => {
+    card.style.opacity = '0';
+    card.style.transform = 'translateY(20px)';
+    card.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+    observer.observe(card);
+  });
+});

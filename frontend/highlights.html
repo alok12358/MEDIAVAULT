@@ -1,0 +1,222 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Highlights Viewer — MediaVault</title>
+  <meta name="description" content="Browse and download Instagram Highlights and Highlight Stories." />
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/animations.css" />
+  <style>
+    .highlights-covers {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      gap: var(--space-lg);
+      justify-items: center;
+    }
+
+    .highlight-viewer-header {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      margin-bottom: var(--space-xl);
+      flex-wrap: wrap;
+    }
+
+    .hl-stories-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: var(--space-md);
+    }
+
+    .hl-story-thumb {
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: all var(--transition-normal);
+    }
+    .hl-story-thumb:hover { transform: translateY(-3px); border-color: var(--border-accent); box-shadow: var(--shadow-raised); }
+    .hl-story-thumb-img { width: 100%; aspect-ratio: 9/16; max-height: 210px; object-fit: cover; display: block; transition: transform var(--transition-slow); }
+    .hl-story-thumb:hover .hl-story-thumb-img { transform: scale(1.04); }
+    .hl-story-footer { padding: 8px 10px; display: flex; gap: 4px; }
+
+    /* Highlight skeleton */
+    .hl-covers-skeleton {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      gap: var(--space-lg);
+      justify-items: center;
+    }
+    .hl-cover-skeleton {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hl-stories-skeleton {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: var(--space-md);
+    }
+    .hl-story-skeleton {
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+    }
+    .hl-story-skeleton-img {
+      aspect-ratio: 9/16;
+      max-height: 210px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hl-story-skeleton-footer { padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+
+    @media (max-width: 600px) {
+      .hl-stories-grid, .hl-stories-skeleton { grid-template-columns: repeat(2, 1fr); }
+      .highlights-covers, .hl-covers-skeleton { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo"><div class="logo-icon">⬇️</div><span class="logo-text">MediaVault</span></a>
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/profile.html" class="nav-link">👤 Profile</a>
+      <a href="/stories.html" class="nav-link">📖 Stories</a>
+      <a href="/highlights.html" class="nav-link active">⭐ Highlights</a>
+      <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
+      <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+    </div>
+    <div class="navbar-actions">
+      <button class="theme-toggle">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu"><span></span><span></span><span></span></button>
+      <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
+      <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
+      <div data-auth="show" style="display:none; align-items:center; gap:8px">
+        <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
+        <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
+      </div>
+    </div>
+  </div>
+  <div class="nav-mobile-menu" id="nav-mobile-menu">
+    <a href="/" class="nav-link">🏠 Home</a>
+    <a href="/profile.html" class="nav-link">👤 Profile</a>
+    <a href="/stories.html" class="nav-link">📖 Stories</a>
+    <a href="/highlights.html" class="nav-link active">⭐ Highlights</a>
+    <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
+      <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="container">
+    <div class="page-header">
+      <h1>⭐ Highlights Explorer</h1>
+      <p>Browse Instagram Highlights and download individual story media</p>
+    </div>
+
+    <!-- Search Card -->
+    <div class="search-card">
+      <div class="search-row">
+        <div class="search-wrapper" style="flex:1">
+          <span class="search-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+          </span>
+          <input type="text" id="hl-username-input" class="input" placeholder="Instagram username..." aria-label="Instagram username" />
+        </div>
+        <button class="btn btn-primary" id="load-highlights-btn" style="flex-shrink:0">
+          <span class="btn-text">View Highlights</span>
+        </button>
+      </div>
+      <div class="search-helper">Enter a public Instagram username to browse their story highlights</div>
+    </div>
+
+    <!-- Loading -->
+    <div id="hl-loading" class="hidden">
+      <div style="text-align:center; margin-bottom:var(--space-xl); color:var(--text-muted); font-size:var(--font-size-sm)">
+        <div class="spinner spinner-lg" style="margin:0 auto var(--space-md)"></div>
+        Loading highlights…
+      </div>
+      <div class="hl-covers-skeleton">
+        <div class="hl-cover-skeleton"><div class="skeleton skeleton-circle" style="width:76px;height:76px"></div><div class="skeleton skeleton-text-sm" style="width:64px"></div></div>
+        <div class="hl-cover-skeleton"><div class="skeleton skeleton-circle" style="width:76px;height:76px"></div><div class="skeleton skeleton-text-sm" style="width:52px"></div></div>
+        <div class="hl-cover-skeleton"><div class="skeleton skeleton-circle" style="width:76px;height:76px"></div><div class="skeleton skeleton-text-sm" style="width:70px"></div></div>
+        <div class="hl-cover-skeleton"><div class="skeleton skeleton-circle" style="width:76px;height:76px"></div><div class="skeleton skeleton-text-sm" style="width:58px"></div></div>
+        <div class="hl-cover-skeleton"><div class="skeleton skeleton-circle" style="width:76px;height:76px"></div><div class="skeleton skeleton-text-sm" style="width:62px"></div></div>
+        <div class="hl-cover-skeleton"><div class="skeleton skeleton-circle" style="width:76px;height:76px"></div><div class="skeleton skeleton-text-sm" style="width:48px"></div></div>
+      </div>
+    </div>
+
+    <!-- Covers -->
+    <div id="hl-covers-wrap" class="hidden">
+      <h4 class="section-title" id="hl-profile-title">Highlights</h4>
+      <div id="hl-covers" class="highlights-covers stagger-children"></div>
+    </div>
+
+    <!-- Selected Highlight Stories -->
+    <div id="hl-viewer" class="hidden">
+      <div class="highlight-viewer-header">
+        <button class="btn btn-ghost btn-sm" id="hl-back-btn">← Back to Highlights</button>
+        <h4 id="hl-title" style="flex:1; letter-spacing:-0.02em"></h4>
+        <span id="hl-count" class="badge badge-purple"></span>
+      </div>
+      <div id="hl-stories-loading" class="hidden" style="margin-bottom:var(--space-lg)">
+        <div class="hl-stories-skeleton">
+          <div class="hl-story-skeleton"><div class="hl-story-skeleton-img"><div class="skeleton" style="position:absolute;inset:0"></div></div><div class="hl-story-skeleton-footer"><div class="skeleton skeleton-btn"></div></div></div>
+          <div class="hl-story-skeleton"><div class="hl-story-skeleton-img"><div class="skeleton" style="position:absolute;inset:0"></div></div><div class="hl-story-skeleton-footer"><div class="skeleton skeleton-btn"></div></div></div>
+          <div class="hl-story-skeleton"><div class="hl-story-skeleton-img"><div class="skeleton" style="position:absolute;inset:0"></div></div><div class="hl-story-skeleton-footer"><div class="skeleton skeleton-btn"></div></div></div>
+        </div>
+      </div>
+      <div id="hl-stories-list" class="hl-stories-grid"></div>
+    </div>
+
+    <!-- Error -->
+    <div id="hl-error" class="error-state hidden" style="max-width:480px;margin:0 auto">
+      <div class="error-icon">⚠️</div>
+      <p id="hl-error-msg">Could not load highlights</p>
+      <button class="btn btn-secondary btn-sm" style="margin-top:16px" onclick="document.getElementById('load-highlights-btn').click()">Try Again</button>
+    </div>
+
+    <!-- Initial -->
+    <div id="hl-initial" class="empty-state">
+      <div class="empty-icon">⭐</div>
+      <div class="empty-title">Highlights Explorer</div>
+      <div class="empty-subtitle">Enter an Instagram username above to browse their story highlights</div>
+    </div>
+  </div>
+</main>
+
+<!-- Story Fullscreen -->
+<div id="hl-story-fullscreen" style="position:fixed;inset:0;background:#000;z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column">
+  <button id="hl-sv-close" style="position:fixed;top:16px;right:16px;z-index:10001;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.12);color:white;font-size:18px;cursor:pointer;transition:background var(--transition-fast)">✕</button>
+  <img id="hl-sv-img" src="" alt="" style="max-width:400px;max-height:90vh;object-fit:contain;display:none" />
+  <video id="hl-sv-video" controls autoplay style="max-width:400px;max-height:90vh;display:none"></video>
+  <button class="btn btn-primary" id="hl-sv-download" style="position:fixed;bottom:24px;right:16px">⬇️ Download</button>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/theme.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/download.js"></script>
+<script src="/js/highlights.js"></script>
+<script>
+  const hamburger = document.getElementById('nav-hamburger');
+  const mobileMenu = document.getElementById('nav-mobile-menu');
+  hamburger?.addEventListener('click', () => {
+    const open = mobileMenu.classList.toggle('open');
+    hamburger.setAttribute('aria-expanded', open);
+  });
+</script>
+</body>
+</html>
+

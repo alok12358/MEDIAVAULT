@@ -1,0 +1,291 @@
+const axios = require('axios');
+const config = require('../config');
+
+// ─── Instagram API Pool (3 free APIs, auto-rotating fallback) ─────────────────
+//
+// Strategy: Try API[0] first. If quota exhausted (429/403), try API[1], then API[2].
+// Each API has its own confirmed-working endpoint names.
+//
+// All three use the SAME RapidAPI key (they share your subscription).
+//
+const API_POOL = [
+  {
+    // ① Fast & Reliable — currently working (profile, reels, stories, highlights)
+    host:    'instagram-api-fast-reliable-data-scraper.p.rapidapi.com',
+    name:    'FastReliable',
+    endpoints: {
+      profile:    { path: 'profile',    params: (u)  => ({ username: u }) },
+      reels:      { path: 'reels',      params: (id) => ({ user_id: id }), needsId: true },
+      stories:    { path: 'stories',    params: (id) => ({ user_id: id }), needsId: true },
+      highlights: { path: 'highlights', params: (id) => ({ user_id: id }), needsId: true },
+      highlightItems: { path: 'highlight_stories', params: (id) => ({ highlight_id: id }) },
+      followers:  { path: 'followers',  params: (id, cursor) => ({ user_id: id, ...(cursor ? { next_cursor: cursor } : {}) }), needsId: true },
+      following:  { path: 'following',  params: (id, cursor) => ({ user_id: id, ...(cursor ? { next_cursor: cursor } : {}) }), needsId: true },
+    },
+  },
+  {
+    // ② Instagram Scraper Stable API — primary (monthly quota may reset)
+    host:    config.RAPIDAPI_HOST, // instagram-scraper-stable-api.p.rapidapi.com
+    name:    'StableAPI',
+    endpoints: {
+      profile: { path: 'ig_get_fb_profile_hover.php', params: (u) => ({ username_or_url: u }) },
+      reels:   { path: 'ig_get_fb_profile_hover.php', params: (u) => ({ username_or_url: u }) },
+      // Stories/highlights not available on this API
+    },
+  },
+  {
+    // ③ Instagram28 — third fallback (different free quota)
+    host:    'instagram28.p.rapidapi.com',
+    name:    'Instagram28',
+    endpoints: {
+      profile: { path: 'user_info', params: (u) => ({ user_name: u }) },
+      reels:   { path: 'user_reels', params: (u) => ({ user_name: u }) },
+    },
+  },
+];
+
+// ─── Track which API is currently "healthy" per feature ──────────────────────
+// Key: feature name ('profile', 'reels', etc.)
+// Value: index into API_POOL
+const _apiHealthMap = new Map();
+
+// Reset health map every 6 hours (quota might refill)
+setInterval(() => {
+  console.log('[InstagramAPI] Resetting API health map (periodic refresh)');
+  _apiHealthMap.clear();
+}, 6 * 60 * 60 * 1000);
+
+// ─── Core Request Helper ──────────────────────────────────────────────────────
+async function apiGet(host, endpoint, params) {
+  try {
+    const r = await axios.get(`https://${host}/${endpoint}`, {
+      params,
+      headers: {
+        'x-rapidapi-key':  config.RAPIDAPI_KEY,
+        'x-rapidapi-host': host,
+      },
+      timeout: 20000,
+    });
+    return { success: true, data: r.data };
+  } catch (err) {
+    return handleApiError(err, `${host}/${endpoint}`);
+  }
+}
+
+/**
+ * Try each API in the pool until one succeeds.
+ * Records which API worked to avoid retrying failed ones.
+ *
+ * @param {string} feature - name of the feature (e.g. 'profile', 'reels')
+ * @param {string} username - Instagram username
+ * @param {string|null} userId - numeric user ID (if already resolved)
+ * @param {any[]} extraArgs - additional args (e.g. cursor for followers)
+ */
+async function withFallback(feature, username, userId = null, ...extraArgs) {
+  // Start from the last known healthy API for this feature
+  const startIdx = _apiHealthMap.get(feature) || 0;
+
+  for (let i = startIdx; i < API_POOL.length; i++) {
+    const api = API_POOL[i];
+    const epDef = api.endpoints[feature];
+
+    if (!epDef) continue; // This API doesn't support this feature
+
+    // Resolve user ID if needed
+    let effectiveId = userId;
+    if (epDef.needsId && !effectiveId) {
+      effectiveId = await resolveUserIdFromPool(username, i);
+      if (!effectiveId) continue; // Can't resolve ID from this API
+    }
+
+    const params = epDef.needsId
+      ? epDef.params(effectiveId, ...extraArgs)
+      : epDef.params(username, ...extraArgs);
+
+    const result = await apiGet(api.host, epDef.path, params);
+
+    if (result.success) {
+      if (i !== startIdx) {
+        console.log(`[InstagramAPI] ✅ ${feature} succeeded via ${api.name} (API #${i})`);
+        _apiHealthMap.set(feature, i); // Remember this API works
+      }
+      return { ...result, _apiIndex: i, _apiName: api.name };
+    }
+
+    // 429 or 403 = quota issue, try next API
+    if (result.code === 429 || result.code === 403 || result.code === 401) {
+      console.warn(`[InstagramAPI] ⚠️ ${feature} via ${api.name} rate-limited (code ${result.code}), trying next API...`);
+      continue;
+    }
+
+    // 404 = profile not found, no point trying other APIs
+    if (result.code === 404) {
+      return result;
+    }
+
+    // Other errors: try next API as well
+    continue;
+  }
+
+  return { success: false, error: 'All Instagram APIs are currently unavailable. Please try again later.', code: 503 };
+}
+
+// ─── User ID cache ────────────────────────────────────────────────────────────
+const _userIdCache = new Map();
+
+async function resolveUserId(username) {
+  if (_userIdCache.has(username)) return _userIdCache.get(username);
+
+  // Try each API pool entry that supports profile lookup
+  for (let i = 0; i < API_POOL.length; i++) {
+    const uid = await resolveUserIdFromPool(username, i);
+    if (uid) return uid;
+  }
+  return null;
+}
+
+async function resolveUserIdFromPool(username, apiIdx) {
+  if (_userIdCache.has(username)) return _userIdCache.get(username);
+
+  const api = API_POOL[apiIdx];
+  const epDef = api.endpoints.profile;
+  if (!epDef) return null;
+
+  const params = epDef.params(username);
+  const r = await apiGet(api.host, epDef.path, params);
+
+  if (!r.success) return null;
+
+  // Extract numeric user ID from various response shapes
+  const d = r.data;
+  const uid =
+    d?.pk ||
+    d?.user_data?.pk || d?.user_data?.id ||
+    d?.User?.pk || d?.User?.id ||
+    d?.user?.pk  || d?.user?.id  ||
+    d?.data?.user?.pk ||
+    d?.id ||
+    null;
+
+  if (uid) {
+    _userIdCache.set(username, String(uid));
+    return String(uid);
+  }
+  return null;
+}
+
+// ─── Public API Functions ─────────────────────────────────────────────────────
+
+/**
+ * Get profile info. Response is normalised to { user_data: {...} } shape.
+ */
+async function getProfile(username) {
+  const result = await withFallback('profile', username);
+  if (!result.success) return result;
+
+  // Normalise all possible shapes to { user_data: {...} }
+  const d = result.data;
+  const userData =
+    d?.user_data ?? d?.User ?? d?.user ?? d?.data?.user ?? d?.data ?? d ?? {};
+
+  return { success: true, data: { user_data: userData, _source: result._apiName } };
+}
+
+async function getPosts(username) {
+  return getProfile(username); // Posts are included in profile data
+}
+
+/**
+ * Get reels. Response normalised by the route handler.
+ */
+async function getReels(username) {
+  const userId = await resolveUserId(username);
+  return withFallback('reels', username, userId);
+}
+
+async function getMediaByUrl(url) {
+  // Single-reel-by-URL only works with the primary stable API
+  const api = API_POOL[1]; // StableAPI
+  const type = url.includes('/reel/') ? 'reel' : 'post';
+  return apiGet(api.host, 'get_media_data.php', { reel_post_code_or_url: url, type });
+}
+
+async function getMediaByCode(mediaCode) {
+  const api = API_POOL[1];
+  return apiGet(api.host, 'get_media_data_v2.php', { media_code: mediaCode });
+}
+
+async function getReelTitle(url, type = 'reel') {
+  const api = API_POOL[1];
+  return apiGet(api.host, 'get_reel_title.php', { reel_post_code_or_url: url, type });
+}
+
+async function getStories(username) {
+  const userId = await resolveUserId(username);
+  if (!userId) {
+    return { success: false, error: 'Could not resolve user ID for this username.', code: 404 };
+  }
+  return withFallback('stories', username, userId);
+}
+
+async function getHighlights(username) {
+  const userId = await resolveUserId(username);
+  if (!userId) {
+    return { success: false, error: 'Could not resolve user ID for this username.', code: 404 };
+  }
+  return withFallback('highlights', username, userId);
+}
+
+async function getHighlightItems(highlightId) {
+  const api = API_POOL[0]; // FastReliable
+  return apiGet(api.host, 'highlight_stories', { highlight_id: highlightId });
+}
+
+async function getFollowers(username, cursor = null) {
+  const userId = await resolveUserId(username);
+  if (!userId) {
+    return { success: false, error: 'Could not resolve user ID for this username.', code: 404 };
+  }
+  return withFallback('followers', username, userId, cursor);
+}
+
+async function getFollowing(username, cursor = null) {
+  const userId = await resolveUserId(username);
+  if (!userId) {
+    return { success: false, error: 'Could not resolve user ID for this username.', code: 404 };
+  }
+  return withFallback('following', username, userId, cursor);
+}
+
+// ─── Error Handler ─────────────────────────────────────────────────────────────
+function handleApiError(error, method) {
+  const status  = error.response?.status;
+  const message = error.response?.data?.message || error.response?.data?.error || error.message;
+
+  if (status !== 404) { // Don't log 404s as errors
+    console.error(`[InstagramAPI] ❌ ${method} failed:`, { status, message: message?.slice(0, 120) });
+  }
+
+  if (status === 404) return { success: false, error: 'Profile not found or account is private', code: 404 };
+  if (status === 429) return { success: false, error: 'Rate limit exceeded. Please wait a moment.', code: 429 };
+  if (status === 403) return { success: false, error: 'API quota exceeded.', code: 403 };
+  if (status === 401) return { success: false, error: 'Invalid API key.', code: 401 };
+  if (error.code === 'ECONNABORTED') return { success: false, error: 'Request timed out.', code: 408 };
+
+  return { success: false, error: 'Failed to fetch Instagram data. Please try again.', code: 500 };
+}
+
+module.exports = {
+  getProfile,
+  getPosts,
+  getReels,
+  getMediaByUrl,
+  getMediaByCode,
+  getReelTitle,
+  getStories,
+  getHighlights,
+  getHighlightItems,
+  getFollowers,
+  getFollowing,
+  resolveUserId,
+};
