@@ -156,6 +156,36 @@ async function getInfoViaYtdlCore(url) {
 }
 
 /**
+ * Generate alternative candidate URLs for ambiguous characters in YouTube video IDs
+ * (e.g. capital 'I' vs lowercase 'l', digit '0' vs uppercase 'O')
+ */
+function generateFuzzyCandidates(urlStr) {
+  if (!urlStr || typeof urlStr !== 'string') return [];
+  const m = urlStr.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
+  if (!m) return [];
+  const id = m[1];
+  const candidates = [];
+  
+  // Try swapping ambiguous characters at non-first positions
+  for (let i = 1; i < id.length; i++) {
+    if (id[i] === 'I') {
+      const alt = id.substring(0, i) + 'l' + id.substring(i + 1);
+      candidates.push(`https://www.youtube.com/watch?v=${alt}`);
+    } else if (id[i] === 'l') {
+      const alt = id.substring(0, i) + 'I' + id.substring(i + 1);
+      candidates.push(`https://www.youtube.com/watch?v=${alt}`);
+    } else if (id[i] === 'O') {
+      const alt = id.substring(0, i) + '0' + id.substring(i + 1);
+      candidates.push(`https://www.youtube.com/watch?v=${alt}`);
+    } else if (id[i] === '0') {
+      const alt = id.substring(0, i) + 'O' + id.substring(i + 1);
+      candidates.push(`https://www.youtube.com/watch?v=${alt}`);
+    }
+  }
+  return candidates;
+}
+
+/**
  * Fetches video metadata and available qualities from YouTube
  */
 async function getVideoInfo(url) {
@@ -163,8 +193,27 @@ async function getVideoInfo(url) {
     return { success: false, error: 'Invalid or restricted URL format' };
   }
 
+  // 1. Try original URL
+  let result = await fetchVideoInfoInternal(url);
+  if (result.success) return result;
+
+  // 2. Auto-correct ambiguous typos (e.g. capital 'I' vs lowercase 'l' in IEnCPUOI2UM -> IEnCPUOl2UM)
+  const candidates = generateFuzzyCandidates(url);
+  for (const altUrl of candidates) {
+    console.log(`[YouTube] Trying auto-corrected candidate URL: ${altUrl}`);
+    const altResult = await fetchVideoInfoInternal(altUrl);
+    if (altResult.success) {
+      console.log(`[YouTube] ✅ Auto-corrected successfully to: ${altResult.title}`);
+      return altResult;
+    }
+  }
+
+  return result;
+}
+
+function fetchVideoInfoInternal(url) {
   // Ensure yt-dlp binary is ready
-  const ytdlpBin = await ensureYtDlpReady();
+  const ytdlpBin = getYtDlpPathSync();
   const ffmpegBin = getFfmpegPath();
   const ffmpegDir = path.dirname(ffmpegBin);
 
@@ -330,7 +379,22 @@ function extractQualities(formats) {
  * Downloads a video or extracts genuine MP3 audio to a temporary file
  */
 async function downloadToTempFile(url, formatId = null, type = 'video') {
-  const ytdlpBin = await ensureYtDlpReady();
+  try {
+    return await downloadToTempFileInternal(url, formatId, type);
+  } catch (err) {
+    const candidates = generateFuzzyCandidates(url);
+    for (const altUrl of candidates) {
+      try {
+        console.log(`[YouTube Download] Retrying with candidate URL: ${altUrl}`);
+        return await downloadToTempFileInternal(altUrl, formatId, type);
+      } catch (_) {}
+    }
+    throw err;
+  }
+}
+
+function downloadToTempFileInternal(url, formatId = null, type = 'video') {
+  const ytdlpBin = getYtDlpPathSync();
   const ffmpegBin = getFfmpegPath();
   const ffmpegDir = path.dirname(ffmpegBin);
 
