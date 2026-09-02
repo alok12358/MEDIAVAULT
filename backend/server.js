@@ -13,14 +13,42 @@ if (!process.env.RAPIDAPI_KEY || process.env.RAPIDAPI_KEY === 'your_rapidapi_key
 
 const app = express();
 
+// Disable tech stack finger-printing
+app.disable('x-powered-by');
+
+// Trust reverse proxy for accurate IP rate limiting
+app.set('trust proxy', 1);
+
 // ─── Security Headers ─────────────────────────────────────────────────────────
 app.use(helmet({
-  contentSecurityPolicy: false, // Disable CSP so our frontend can load CDN resources
+  contentSecurityPolicy: false, // Allows CDN video/images loading
   crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  dnsPrefetchControl: { allow: true },
+  frameguard: { action: 'sameorigin' },
+  hidePoweredBy: true,
+  hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+  ieNoOpen: true,
+  noSniff: true,
+  originAgentCluster: true,
+  permittedCrossDomainPolicies: { permittedPolicies: 'none' },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  xssFilter: true,
 }));
+
+// Additional Security Headers
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+});
 
 // ─── Compression ─────────────────────────────────────────────────────────────
 app.use(compression());
+
+// ─── Global Rate Limiter for all API routes ──────────────────────────────────
+const { globalLimiter } = require('./middleware/rateLimit');
+app.use('/api', globalLimiter);
 
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 app.use(cors({
@@ -31,8 +59,8 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '500kb' }));
+app.use(express.urlencoded({ extended: true, limit: '500kb' }));
 
 // ─── Request Logger (dev only) ───────────────────────────────────────────────
 if (config.NODE_ENV === 'development') {
@@ -63,6 +91,7 @@ app.use('/api/auth',       require('./routes/auth'));
 app.use('/api/gather',     require('./routes/gather'));
 app.use('/api/youtube',    require('./routes/youtube'));
 app.use('/api/facebook',   require('./routes/facebook'));
+app.use('/api/social',     require('./routes/social'));
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
@@ -71,7 +100,7 @@ app.get('/api/health', (req, res) => {
     service:   'MediaVault API',
     version:   '2.0.0',
     timestamp: new Date().toISOString(),
-    features:  ['instagram', 'youtube', 'facebook'],
+    features:  ['instagram', 'youtube', 'facebook', 'tiktok', 'twitter', 'pinterest'],
     cache:     require('./middleware/cache').getCacheStats(),
   });
 });
@@ -90,6 +119,33 @@ app.use((err, req, res, next) => {
   console.error('[Server Error]', err.message);
   res.status(500).json({ error: 'Internal server error' });
 });
+
+// ─── Automatic Temp Files Cleanup (Runs every 15 minutes) ─────────────────────
+const TEMP_DIR = path.join(__dirname, 'temp_downloads');
+function cleanStaleTempFiles() {
+  try {
+    const fs = require('fs');
+    if (!fs.existsSync(TEMP_DIR)) return;
+    const now = Date.now();
+    const maxAge = 30 * 60 * 1000; // 30 minutes
+
+    fs.readdir(TEMP_DIR, (err, files) => {
+      if (err || !files) return;
+      files.forEach(file => {
+        const filePath = path.join(TEMP_DIR, file);
+        fs.stat(filePath, (sErr, stats) => {
+          if (!sErr && stats && (now - stats.mtimeMs > maxAge)) {
+            fs.unlink(filePath, () => {});
+          }
+        });
+      });
+    });
+  } catch (_) {}
+}
+
+// Initial clean and periodic schedule
+cleanStaleTempFiles();
+setInterval(cleanStaleTempFiles, 15 * 60 * 1000);
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
 const server = app.listen(config.PORT, () => {

@@ -1,286 +1,247 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reel Downloader — MediaVault</title>
-  <meta name="description" content="Download Instagram Reels in HD without watermarks. Paste any reel URL and download instantly." />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Instagram Reel Downloader with Sound — Free HD MP4 Video Download</title>
+  <meta name="description" content="Download Instagram Reels with 100% audio and music in Full HD (1080p). Fast, free, no watermark, no login required. Works on Android, iPhone & PC." />
+  <meta name="keywords" content="instagram reel download with sound, instagram reel downloader with audio, download insta reel hd, instagram video downloader mp4, save instagram reel online free" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.app/reels.html" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.app/reels.html" />
+  <meta property="og:title" content="Instagram Reel Downloader with Sound — Free HD MP4" />
+  <meta property="og:description" content="Download Instagram Reels with original audio and music in HD quality without watermark online." />
+  <meta property="og:image" content="https://mediavault.app/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Instagram Reel Downloader with Sound — Free HD MP4" />
+  <meta name="twitter:description" content="Download Instagram Reels with audio in HD quality without watermark. Fast and 100% free." />
+  <meta name="twitter:image" content="https://mediavault.app/assets/banner.jpg" />
+
+  <!-- Schema.org -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Instagram Reel Downloader with Audio",
+    "url": "https://mediavault.app/reels.html",
+    "description": "Download Instagram Reels with audio and music in Full HD MP4 format.",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "All"
+  }
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>" />
   <link rel="stylesheet" href="/css/main.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/animations.css" />
+
   <style>
     .reel-main-card {
-      max-width: 700px;
+      max-width: 720px;
       margin: 0 auto;
       background: var(--bg-card);
-      border: 1px solid var(--border-accent);
+      border: 1.5px solid var(--border-subtle);
       border-radius: var(--radius-2xl);
-      padding: var(--space-2xl);
-      box-shadow: var(--shadow-glow), var(--shadow-raised);
+      padding: var(--space-xl);
+      box-shadow: var(--shadow-card);
       position: relative;
       overflow: hidden;
     }
-    .reel-main-card::before {
-      content: '';
-      position: absolute;
-      top: -30%; right: -5%;
-      width: 280px; height: 280px;
-      background: var(--gradient-glow);
-      border-radius: 50%;
-      pointer-events: none;
-    }
 
     .reel-result-card {
-      background: var(--bg-secondary);
+      background: var(--bg-primary);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-xl);
       overflow: hidden;
-      max-width: 400px;
-      margin: var(--space-xl) auto 0;
+      max-width: 420px;
+      margin: var(--space-lg) auto 0;
       box-shadow: var(--shadow-raised);
-      animation: fadeInUp 0.4s ease;
+      animation: fadeInUp 0.35s ease;
     }
+
     .reel-video-wrap {
-      position: relative; background: #000;
-      aspect-ratio: 9/16; max-height: 400px; overflow: hidden;
+      position: relative;
+      background: #000;
+      aspect-ratio: 9/16;
+      max-height: 480px;
+      overflow: hidden;
     }
-    .reel-video-wrap video { width: 100%; height: 100%; object-fit: contain; }
-    .reel-info { padding: var(--space-lg); }
+
+    .reel-video-wrap video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .reel-info { padding: var(--space-md) var(--space-lg); }
     .reel-user-row {
       display: flex; align-items: center; gap: 10px;
-      margin-bottom: var(--space-md);
-      padding-bottom: var(--space-md);
+      margin-bottom: var(--space-sm);
+      padding-bottom: var(--space-sm);
       border-bottom: 1px solid var(--border-subtle);
     }
-    .speed-bar { display: flex; gap: 4px; margin: var(--space-sm) 0; align-items: center; flex-wrap: wrap; }
+
     .reel-stats {
       display: flex; gap: var(--space-md);
       font-size: 12px; color: var(--text-muted);
       margin: var(--space-sm) 0;
       flex-wrap: wrap;
     }
-    .reel-stat-item { display: flex; align-items: center; gap: 4px; }
+
     .reel-caption {
       font-size: 13px; color: var(--text-secondary);
-      margin: var(--space-sm) 0; line-height: 1.6;
+      margin: var(--space-sm) 0; line-height: 1.5;
       max-height: 60px; overflow: hidden;
     }
-    .reel-caption.expanded { max-height: none; }
 
-    /* Action row */
-    .reel-action-row {
-      display: flex; gap: var(--space-sm);
-      margin-top: var(--space-md);
+    @media (max-width: 600px) {
+      .reel-main-card { padding: var(--space-md); }
+      .reel-video-wrap { max-height: 380px; }
     }
-
-    /* URL input loading skeleton */
-    .reel-skeleton {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-xl);
-      overflow: hidden;
-      max-width: 400px;
-      margin: var(--space-xl) auto 0;
-    }
-    .reel-skeleton-vid { aspect-ratio: 9/16; max-height: 400px; position: relative; overflow: hidden; }
-    .reel-skeleton-body { padding: var(--space-lg); display: flex; flex-direction: column; gap: 10px; }
-
-    /* Recent history */
-    .recent-reel-item {
-      display: flex;
-      align-items: center;
-      gap: var(--space-md);
-      padding: 10px var(--space-md);
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      cursor: pointer;
-      transition: all var(--transition-fast);
-      margin-bottom: var(--space-sm);
-    }
-    .recent-reel-item:hover { border-color: var(--border-accent); background: var(--bg-card-hover); }
   </style>
 </head>
 <body>
-<nav class="navbar">
+
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
   <div class="container navbar-inner">
-    <a href="/" class="navbar-logo"><div class="logo-icon">⬇️</div><span class="logo-text">MediaVault</span></a>
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
     <div class="navbar-nav">
       <a href="/" class="nav-link">🏠 Home</a>
-      <a href="/profile.html" class="nav-link">👤 Profile</a>
+      <a href="/reels.html" class="nav-link active">🎬 Reels</a>
       <a href="/stories.html" class="nav-link">📖 Stories</a>
       <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
-      <a href="/reels.html" class="nav-link active">🎬 Reels</a>
-    <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
-    <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
-    <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+      <a href="/profile.html" class="nav-link">📸 Instagram</a>
+      <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
+      <a href="/facebook.html" class="nav-link">📘 Facebook</a>
       <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
       <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
       <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
     </div>
+
     <div class="navbar-actions">
-      <button class="theme-toggle">🌙</button>
-      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu"><span></span><span></span><span></span></button>
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
       <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
       <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
-      <div data-auth="show" style="display:none; align-items:center; gap:8px">
+      <div data-auth="show" style="display:none; align-items:center; gap:8px;" id="nav-user-info">
         <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
         <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
       </div>
     </div>
   </div>
+
+  <!-- Mobile Drawer -->
   <div class="nav-mobile-menu" id="nav-mobile-menu">
     <a href="/" class="nav-link">🏠 Home</a>
-    <a href="/profile.html" class="nav-link">👤 Profile</a>
-    <a href="/stories.html" class="nav-link">📖 Stories</a>
+    <a href="/reels.html" class="nav-link active">🎬 Instagram Reels (With Sound)</a>
+    <a href="/stories.html" class="nav-link">📖 Instagram Stories</a>
     <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
-    <a href="/reels.html" class="nav-link active">🎬 Reels</a>
+    <a href="/profile.html" class="nav-link">📸 Instagram Profile</a>
+    <a href="/youtube.html" class="nav-link">▶️ YouTube HD &amp; MP3</a>
+    <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
     <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
     <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
     <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
-      <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
-      <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
-      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
   </div>
 </nav>
 
+<!-- ═══════════ MAIN CONTENT ═══════════ -->
 <main class="page">
-  <div class="container">
-    <div class="page-header">
-      <h1>🎬 Reel Downloader</h1>
-      <p>Paste any public Instagram Reel link — download in HD without watermarks instantly</p>
-    </div>
+  <div class="container container-sm">
+    <header class="page-header">
+      <h1>🎬 Instagram Reel Downloader</h1>
+      <p>Download Instagram Reels in Full HD MP4 with original sound and audio tracks. 100% free with no watermark.</p>
+    </header>
 
     <div class="reel-main-card">
-      <!-- URL Input -->
-      <div style="margin-bottom:var(--space-lg); position:relative; z-index:1">
-        <label class="input-label" for="reel-url-input" style="display:block; margin-bottom:var(--space-sm)">Instagram Reel URL</label>
-        <div style="display:flex; gap:var(--space-sm)">
-          <div class="search-wrapper" style="flex:1">
-            <span class="search-icon" style="font-size:14px">🔗</span>
-            <input
-              type="url"
-              id="reel-url-input"
-              class="input"
-              placeholder="https://www.instagram.com/reel/..."
-              aria-label="Paste Instagram reel URL"
-              autocomplete="off"
-              style="padding-left: 40px"
-            />
+      <div class="search-row">
+        <input
+          type="url"
+          id="reel-url-input"
+          class="input"
+          placeholder="Paste Instagram Reel link (e.g. https://instagram.com/reel/...)"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-label="Instagram Reel URL"
+        />
+        <button class="btn btn-primary" id="get-reel-btn">
+          <span class="btn-text">Get Reel</span>
+        </button>
+      </div>
+      <p class="search-helper">💡 Sound is automatically merged &amp; verified in the highest available bitrate.</p>
+    </div>
+
+    <!-- Loading State -->
+    <div id="reel-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
+      <div class="spinner" style="margin:0 auto var(--space-md)"></div>
+      <p style="font-size:14px; font-weight:600; color:var(--text-primary)">Extracting Reel &amp; Audio track…</p>
+      <p style="font-size:12px; color:var(--text-muted)">Please wait a moment</p>
+    </div>
+
+    <!-- Error State -->
+    <div id="reel-error" class="hidden error-state" style="margin-top:var(--space-lg)">
+      <div class="error-icon">❌</div>
+      <p id="reel-error-msg">Failed to load Reel. Please make sure the account is public.</p>
+    </div>
+
+    <!-- Result Card -->
+    <div id="reel-result" class="hidden">
+      <div class="reel-result-card">
+        <div class="reel-video-wrap">
+          <video id="reel-video" controls playsinline preload="metadata"></video>
+        </div>
+
+        <div class="reel-info">
+          <div class="reel-user-row">
+            <img id="reel-user-pic" class="avatar avatar-sm" src="" alt="Profile Picture" onerror="this.style.display='none'" />
+            <div>
+              <div id="reel-username" style="font-weight:700; font-size:14px"></div>
+              <div id="reel-duration" style="font-size:11px; color:var(--text-muted)"></div>
+            </div>
           </div>
-          <button class="btn btn-primary" id="get-reel-btn" style="flex-shrink:0">
-            <span class="btn-text">⚡ Get Reel</span>
+
+          <p id="reel-caption" class="reel-caption"></p>
+          <div id="reel-stats" class="reel-stats"></div>
+
+          <div style="margin:10px 0;">
+            <div id="speed-bar" class="speed-bar"></div>
+          </div>
+
+          <button id="download-reel-btn" class="btn btn-primary w-full" style="margin-top:10px;">
+            ⬇️ Download Full HD Video (With Audio)
           </button>
-        </div>
-        <div style="font-size:12px; color:var(--text-muted); margin-top:8px">
-          💡 On Instagram: Tap a Reel → Share icon → Copy Link, then paste it here
-        </div>
-      </div>
-
-      <!-- Loading skeleton -->
-      <div id="reel-loading" class="hidden">
-        <div class="reel-skeleton">
-          <div class="reel-skeleton-vid"><div class="skeleton" style="position:absolute;inset:0"></div></div>
-          <div class="reel-skeleton-body">
-            <div style="display:flex;gap:10px;align-items:center">
-              <div class="skeleton skeleton-circle" style="width:36px;height:36px;flex-shrink:0"></div>
-              <div style="flex:1;display:flex;flex-direction:column;gap:6px">
-                <div class="skeleton skeleton-text" style="width:130px"></div>
-                <div class="skeleton skeleton-text-sm" style="width:80px"></div>
-              </div>
-            </div>
-            <div class="skeleton skeleton-text" style="width:90%"></div>
-            <div class="skeleton skeleton-text" style="width:70%"></div>
-            <div class="skeleton skeleton-btn"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Error -->
-      <div id="reel-error" class="error-state hidden" style="margin-top:var(--space-xl)">
-        <div class="error-icon">⚠️</div>
-        <p id="reel-error-msg">Failed to fetch reel. Please check the URL and try again.</p>
-        <button class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="document.getElementById('get-reel-btn').click()">Try Again</button>
-      </div>
-
-      <!-- Result -->
-      <div id="reel-result" class="hidden">
-        <div class="reel-result-card">
-          <!-- Video Player -->
-          <div class="reel-video-wrap">
-            <video id="reel-video" controls muted playsinline preload="metadata"></video>
-            <div id="reel-type-badge" class="media-card-badge">🎬 Reel</div>
-          </div>
-
-          <!-- Info -->
-          <div class="reel-info">
-            <!-- User -->
-            <div class="reel-user-row">
-              <img id="reel-user-pic" src="" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--border-accent);flex-shrink:0" onerror="this.style.display='none'" />
-              <div>
-                <div style="font-size:13px;font-weight:700" id="reel-username"></div>
-                <div style="font-size:11px;color:var(--text-muted)" id="reel-duration"></div>
-              </div>
-            </div>
-
-            <!-- Caption -->
-            <div class="reel-caption" id="reel-caption"></div>
-
-            <!-- Stats -->
-            <div class="reel-stats" id="reel-stats"></div>
-
-            <!-- Speed Controls -->
-            <div class="speed-bar" id="speed-bar">
-              <span style="font-size:11px;color:var(--text-muted);margin-right:4px">Speed:</span>
-            </div>
-
-            <!-- Actions -->
-            <div class="reel-action-row">
-              <button class="btn btn-primary" id="download-reel-btn" style="flex:1">
-                ⬇️ Download HD
-              </button>
-              <button class="btn btn-ghost btn-icon" id="copy-reel-link-btn" title="Copy video link" style="flex-shrink:0">🔗</button>
-            </div>
-            <div style="font-size:11px;color:var(--text-muted);text-align:center;margin-top:6px">
-              Free · HD · No watermark · No sign-in needed
-            </div>
-          </div>
         </div>
       </div>
     </div>
 
-    <!-- Recent Reels history -->
-    <div id="recent-reels-section" style="max-width:700px; margin: var(--space-2xl) auto 0">
-      <h4 class="section-title">🕐 Recent Downloads</h4>
+    <!-- Recent Reels -->
+    <div id="recent-reels-section" style="margin-top:var(--space-2xl); display:none;">
+      <h3 class="section-title">🕐 Recent Reels Downloaded</h3>
       <div id="recent-reels-list"></div>
     </div>
   </div>
 </main>
 
-<script src="/js/api.js"></script>
-<script src="/js/theme.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/download.js"></script>
-<script src="/js/reels.js"></script>
-<script>
-  const hamburger = document.getElementById('nav-hamburger');
-  const mobileMenu = document.getElementById('nav-mobile-menu');
-  hamburger?.addEventListener('click', () => {
-    const open = mobileMenu.classList.toggle('open');
-    hamburger.setAttribute('aria-expanded', open);
-  });
-
-  // Copy reel link
-  document.getElementById('copy-reel-link-btn')?.addEventListener('click', () => {
-    const video = document.getElementById('reel-video');
-    if (video?.src) {
-      navigator.clipboard.writeText(video.src).then(() => {
-        const btn = document.getElementById('copy-reel-link-btn');
-        btn.textContent = '✓';
-        setTimeout(() => btn.textContent = '🔗', 2000);
-      });
-    }
-  });
-</script>
+<script src="/js/api.js?v=13.0"></script>
+<script src="/js/theme.js?v=13.0"></script>
+<script src="/js/auth.js?v=13.0"></script>
+<script src="/js/download.js?v=13.0"></script>
+<script src="/js/reels.js?v=13.0"></script>
 </body>
 </html>
-

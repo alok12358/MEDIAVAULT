@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary btn-sm w-full" id="quick-dl-btn" style="flex:1" onclick="
-            DownloadManager.download('${reel.videoUrl}', 'instávault_reel_${reel.id}', {type:'reel',username:'${reel.username}'})
+            DownloadManager.download('${reel.videoUrl}', 'mediavault_reel_${reel.id}', {type:'reel',username:'${reel.username}'})
           ">⬇️ Download HD</button>
           <a href="/reels.html?url=${encodeURIComponent(url)}" class="btn btn-secondary btn-sm" style="flex:1">Full View</a>
         </div>

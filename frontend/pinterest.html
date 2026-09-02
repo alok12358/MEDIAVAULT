@@ -1,48 +1,78 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pinterest Video & Image Downloader — MediaVault | Save Pins Free</title>
-  <meta name="description" content="Download Pinterest videos and images in HD for free. Save Pinterest pins, boards content and videos instantly. No login required." />
-  <meta name="keywords" content="pinterest downloader, pinterest video download, save pinterest pin, pinterest image download, download pinterest video" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Pinterest Video &amp; Image Downloader HD — Save Pins Free</title>
+  <meta name="description" content="Download Pinterest videos, GIFs, and high resolution images for free. Fast online pin saver for Android, iPhone & PC with no watermark." />
+  <meta name="keywords" content="pinterest video downloader, download pinterest image hd, save pinterest pin mp4, online pinterest downloader, pinterest gif download" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.app/pinterest.html" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.app/pinterest.html" />
+  <meta property="og:title" content="Pinterest Video &amp; Image Downloader HD — Save Pins Free" />
+  <meta property="og:description" content="Download Pinterest videos and high-res images in Full HD." />
+  <meta property="og:image" content="https://mediavault.app/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Pinterest Video &amp; Image Downloader HD" />
+  <meta name="twitter:description" content="Download Pinterest videos, pins, and images in Full HD." />
+  <meta name="twitter:image" content="https://mediavault.app/assets/banner.jpg" />
+
+  <!-- Schema.org -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Pinterest Video & Image Downloader",
+    "url": "https://mediavault.app/pinterest.html",
+    "description": "Download Pinterest videos, images, and GIFs in HD.",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "All"
+  }
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📌</text></svg>" />
   <link rel="stylesheet" href="/css/main.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/animations.css" />
+
   <style>
     .pin-card {
-      max-width: 700px; margin: 0 auto;
+      max-width: 720px; margin: 0 auto;
       background: var(--bg-card);
-      border: 1.5px solid rgba(230,0,35,0.22);
+      border: 1.5px solid var(--border-subtle);
       border-radius: var(--radius-2xl);
-      padding: var(--space-2xl);
-      box-shadow: 0 4px 32px rgba(230,0,35,0.10), var(--shadow-raised);
+      padding: var(--space-xl);
+      box-shadow: var(--shadow-card);
       position: relative; overflow: hidden;
     }
-    .pin-card::before {
-      content: '';
-      position: absolute; top: -40%; right: -8%;
-      width: 300px; height: 300px;
-      background: radial-gradient(circle, rgba(230,0,35,0.10) 0%, transparent 70%);
-      border-radius: 50%; pointer-events: none;
-    }
+
     .pin-brand-btn {
       background: linear-gradient(135deg, #e60023, #ad0a21);
       color: white; border: none;
       padding: 0 20px; border-radius: var(--radius-md);
       font-weight: 700; cursor: pointer;
       transition: all 0.2s; font-size: 14px;
-      height: 44px; flex-shrink: 0;
+      min-height: 44px; flex-shrink: 0;
     }
-    .pin-brand-btn:hover { background: linear-gradient(135deg, #c8001f, #960918); transform: translateY(-1px); }
+    .pin-brand-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(230,0,35,0.4); }
+
     .pin-result {
       background: var(--bg-secondary);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-xl); overflow: hidden;
-      margin-top: var(--space-xl); animation: fadeInUp 0.4s ease;
+      margin-top: var(--space-xl); animation: fadeInUp 0.35s ease;
     }
     .pin-media-wrap {
       position: relative; aspect-ratio: 3/4; max-height: 300px;
-      background: #f0f0f0; overflow: hidden;
+      background: #000; overflow: hidden;
       display: flex; align-items: center; justify-content: center;
     }
     .pin-media-wrap img { width: 100%; height: 100%; object-fit: cover; }
@@ -60,57 +90,43 @@
     .pin-dl-options { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-lg); }
     .pin-dl-opt {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 14px 16px; background: var(--bg-card);
+      padding: 12px 16px; background: var(--bg-card);
       border: 1.5px solid var(--border-subtle); border-radius: var(--radius-md);
       transition: all var(--transition-fast);
+      cursor: pointer;
     }
     .pin-dl-opt:hover { border-color: rgba(230,0,35,0.4); transform: translateX(2px); }
-    .pin-dl-opt .opt-label { font-size: 14px; font-weight: 700; }
-    .pin-dl-opt .opt-sub { font-size: 11px; color: var(--text-muted); }
-    .pin-guide { margin-top: var(--space-lg); }
-    .guide-step { display: flex; gap: 12px; align-items: flex-start; padding: var(--space-sm) 0; }
+
+    .pin-guide { margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: 1px solid var(--border-subtle); }
+    .guide-step { display: flex; gap: 12px; align-items: flex-start; padding: 6px 0; }
     .guide-num {
-      width: 26px; height: 26px; min-width: 26px;
+      width: 24px; height: 24px; min-width: 24px;
       background: rgba(230,0,35,0.12); border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
       font-size: 12px; font-weight: 700; color: #e60023;
     }
-    .guide-text { font-size: 13px; color: var(--text-secondary); line-height: 1.5; padding-top: 4px; }
-    .pin-feat-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 14px;
-      background: rgba(230,0,35,0.07);
-      border: 1px solid rgba(230,0,35,0.18);
-      border-radius: var(--radius-full);
-      font-size: 12px; font-weight: 600; color: #e60023;
+    .guide-text { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+
+    @media (max-width: 600px) {
+      .pin-card { padding: var(--space-md); }
     }
-    .pin-tabs {
-      display: flex; gap: 4px;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-lg);
-      padding: 4px;
-      margin-bottom: var(--space-md);
-    }
-    .pin-tab {
-      flex: 1; padding: 8px 14px;
-      border-radius: var(--radius-md);
-      font-size: 13px; font-weight: 600;
-      color: var(--text-muted);
-      cursor: pointer; text-align: center;
-      transition: all var(--transition-fast);
-    }
-    .pin-tab.active { background: #e60023; color: white; }
-    .pin-tab:hover:not(.active) { color: #e60023; background: rgba(230,0,35,0.07); }
   </style>
 </head>
 <body>
 
-<nav class="navbar">
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
   <div class="container navbar-inner">
-    <a href="/" class="navbar-logo"><div class="logo-icon">⬇️</div><span class="logo-text">MediaVault</span></a>
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
     <div class="navbar-nav">
       <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/reels.html" class="nav-link">🎬 Reels</a>
+      <a href="/stories.html" class="nav-link">📖 Stories</a>
+      <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
       <a href="/profile.html" class="nav-link">📸 Instagram</a>
       <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
       <a href="/facebook.html" class="nav-link">📘 Facebook</a>
@@ -118,180 +134,106 @@
       <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
       <a href="/pinterest.html" class="nav-link active">📌 Pinterest</a>
     </div>
+
     <div class="navbar-actions">
-      <button class="theme-toggle" id="theme-btn" title="Toggle Theme">🌙</button>
+      <button class="theme-toggle" id="theme-btn" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
       <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false">
         <span></span><span></span><span></span>
       </button>
       <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
       <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
-      <div data-auth="show" style="display:none; align-items:center; gap:8px">
+      <div data-auth="show" style="display:none; align-items:center; gap:8px;" id="nav-user-info">
         <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
         <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
       </div>
     </div>
   </div>
+
+  <!-- Mobile Drawer -->
   <div class="nav-mobile-menu" id="nav-mobile-menu">
     <a href="/" class="nav-link">🏠 Home</a>
-    <a href="/profile.html" class="nav-link">📸 Instagram</a>
-    <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
-    <a href="/facebook.html" class="nav-link">📘 Facebook</a>
+    <a href="/pinterest.html" class="nav-link active">📌 Pinterest Downloader</a>
+    <a href="/reels.html" class="nav-link">🎬 Instagram Reels</a>
+    <a href="/stories.html" class="nav-link">📖 Instagram Stories</a>
+    <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+    <a href="/profile.html" class="nav-link">📸 Instagram Profile</a>
+    <a href="/youtube.html" class="nav-link">▶️ YouTube HD &amp; MP3</a>
+    <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
     <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
     <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
-    <a href="/pinterest.html" class="nav-link active">📌 Pinterest</a>
   </div>
 </nav>
 
+<!-- ═══════════ MAIN CONTENT ═══════════ -->
 <main class="page">
-  <div class="container">
-    <div class="page-header">
+  <div class="container container-sm">
+    <header class="page-header">
       <h1>📌 Pinterest Video &amp; Image Downloader</h1>
-      <p>Save Pinterest pins, videos and images in HD — free, no login required</p>
-    </div>
-
-    <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:var(--space-xl)">
-      <span class="pin-feat-pill">🎬 Videos</span>
-      <span class="pin-feat-pill">🖼️ HD Images</span>
-      <span class="pin-feat-pill">📌 Any Pin</span>
-      <span class="pin-feat-pill">⚡ Fast</span>
-      <span class="pin-feat-pill">🔒 No Login</span>
-    </div>
+      <p>Download Pinterest videos, GIFs and high resolution images — free, fast, no login required.</p>
+    </header>
 
     <div class="pin-card">
-      <!-- Type tabs -->
-      <div class="pin-tabs">
-        <div class="pin-tab active" id="tab-pin-video" onclick="switchPinTab('video')">🎬 Video Pin</div>
-        <div class="pin-tab" id="tab-pin-image" onclick="switchPinTab('image')">🖼️ Image Pin</div>
+      <div class="search-card-title">Paste Pinterest Link</div>
+      <div class="search-row">
+        <input
+          type="url"
+          id="pin-url-input"
+          class="input"
+          placeholder="https://pin.it/... or https://pinterest.com/pin/..."
+          aria-label="Paste Pinterest pin URL"
+          autocomplete="off"
+        />
+        <button class="pin-brand-btn" id="get-pin-btn">⚡ Download</button>
       </div>
+      <p class="search-helper">💡 Supports pin.it short links and standard Pinterest pin URLs.</p>
 
-      <div style="margin-bottom:var(--space-lg); position:relative; z-index:1">
-        <label class="input-label" for="pin-url-input" style="display:block; margin-bottom:var(--space-sm)">Pinterest Pin URL</label>
-        <div style="display:flex; gap:var(--space-sm)">
-          <div class="search-wrapper" style="flex:1">
-            <span class="search-icon" style="font-size:14px">🔗</span>
-            <input type="url" id="pin-url-input" class="input"
-              placeholder="https://pinterest.com/pin/..."
-              aria-label="Paste Pinterest pin URL" autocomplete="off" style="padding-left:40px" />
-          </div>
-          <button class="pin-brand-btn" id="get-pin-btn">⚡ Save Pin</button>
-        </div>
-        <div style="font-size:12px; color:var(--text-muted); margin-top:8px">
-          💡 Supports pinterest.com and pin.it short links
-        </div>
-      </div>
-
-      <div id="pin-loading" class="hidden" style="text-align:center; padding:var(--space-2xl)">
+      <!-- Loading -->
+      <div id="pin-loading" class="hidden" style="text-align:center; padding:var(--space-xl) 0;">
         <div class="spinner" style="margin:0 auto var(--space-md)"></div>
-        <p style="color:var(--text-muted); font-size:13px">Fetching Pinterest pin…</p>
+        <p style="color:var(--text-muted); font-size:13px">Fetching Pinterest media…</p>
       </div>
 
-      <div id="pin-error" class="error-state hidden" style="margin-top:var(--space-xl)">
+      <!-- Error -->
+      <div id="pin-error" class="error-state hidden" style="margin-top:var(--space-lg)">
         <div class="error-icon">⚠️</div>
-        <p id="pin-error-msg">Failed to fetch pin. Make sure it is a valid public Pinterest URL.</p>
-        <button class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="document.getElementById('get-pin-btn').click()">Try Again</button>
+        <p id="pin-error-msg">Failed to fetch pin. Check the link and try again.</p>
+        <button class="btn btn-secondary btn-sm" style="margin-top:10px" onclick="document.getElementById('get-pin-btn').click()">Try Again</button>
       </div>
 
+      <!-- Result -->
       <div id="pin-result" class="hidden">
         <div class="pin-result">
           <div class="pin-media-wrap">
-            <img id="pin-thumb" src="" alt="Pinterest pin preview" onerror="this.parentElement.style.display='none'" />
-            <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.5),transparent);display:flex;align-items:flex-end;padding:16px">
-              <div class="media-card-badge" style="background:linear-gradient(135deg,#e60023,#ad0a21)">📌 Pinterest</div>
-            </div>
+            <img id="pin-thumb" src="" alt="Pinterest media" onerror="this.parentElement.style.display='none'" />
           </div>
           <div class="pin-info">
-            <div class="pin-title" id="pin-title">Pin Title</div>
+            <div class="pin-title" id="pin-title"></div>
             <div class="pin-desc" id="pin-desc"></div>
-            <div style="font-size:13px; font-weight:600; margin-bottom:var(--space-sm); color:var(--text-secondary)">📥 Download Options</div>
+            <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-secondary); text-transform:uppercase">
+              📥 Available Downloads:
+            </div>
             <div class="pin-dl-options" id="pin-dl-options"></div>
-            <div style="font-size:11px; color:var(--text-muted); text-align:center">Free · HD Quality · No sign-in</div>
           </div>
         </div>
       </div>
 
-      <div class="pin-guide" id="pin-guide">
-        <div style="font-size:13px; font-weight:600; color:var(--text-secondary); margin-bottom:var(--space-sm)">📖 How to save a Pinterest pin?</div>
-        <div class="guide-step"><div class="guide-num">1</div><div class="guide-text">Open Pinterest and find the pin (image or video) you want to save</div></div>
-        <div class="guide-step"><div class="guide-num">2</div><div class="guide-text">Click the pin to open it, then copy the URL from your browser</div></div>
-        <div class="guide-step"><div class="guide-num">3</div><div class="guide-text">Paste the pin URL above and click <strong>Save Pin</strong></div></div>
-        <div class="guide-step"><div class="guide-num">4</div><div class="guide-text">Download your image in original quality or video in HD!</div></div>
-      </div>
-    </div>
-
-    <div style="max-width:700px; margin:var(--space-3xl) auto 0; text-align:center">
-      <h2 style="font-size:var(--font-size-xl); font-weight:800; margin-bottom:var(--space-lg); letter-spacing:-0.02em">What can you save?</h2>
-      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:var(--space-md)">
-        <div class="card" style="padding:var(--space-lg); text-align:center">
-          <div style="font-size:28px; margin-bottom:8px">🖼️</div>
-          <div style="font-weight:700; margin-bottom:4px; font-size:14px">Pin Images</div>
-          <div style="font-size:12px; color:var(--text-muted)">Full resolution, original quality</div>
+      <!-- Guide -->
+      <div class="pin-guide">
+        <div style="font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:var(--space-sm)">
+          📖 How to copy Pinterest link:
         </div>
-        <div class="card" style="padding:var(--space-lg); text-align:center">
-          <div style="font-size:28px; margin-bottom:8px">🎬</div>
-          <div style="font-weight:700; margin-bottom:4px; font-size:14px">Video Pins</div>
-          <div style="font-size:12px; color:var(--text-muted)">Pinterest videos in HD MP4</div>
-        </div>
-        <div class="card" style="padding:var(--space-lg); text-align:center">
-          <div style="font-size:28px; margin-bottom:8px">🎨</div>
-          <div style="font-weight:700; margin-bottom:4px; font-size:14px">Ideas & Boards</div>
-          <div style="font-size:12px; color:var(--text-muted)">Inspiration saved offline</div>
-        </div>
+        <div class="guide-step"><div class="guide-num">1</div><div class="guide-text">Open the pin on Pinterest.</div></div>
+        <div class="guide-step"><div class="guide-num">2</div><div class="guide-text">Tap the <strong>Share</strong> or <strong>three dots (⋯)</strong> icon and tap <strong>Copy link</strong>.</div></div>
+        <div class="guide-step"><div class="guide-num">3</div><div class="guide-text">Paste the link above and click Download.</div></div>
       </div>
     </div>
   </div>
 </main>
 
-<script src="/js/api.js"></script>
-<script src="/js/theme.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/download.js"></script>
-<script>
-  const hamburger = document.getElementById('nav-hamburger');
-  const mobileMenu = document.getElementById('nav-mobile-menu');
-  hamburger?.addEventListener('click', () => {
-    const open = mobileMenu.classList.toggle('open');
-    hamburger.setAttribute('aria-expanded', open);
-  });
-
-  function switchPinTab(type) {
-    document.querySelectorAll('.pin-tab').forEach(t => t.classList.remove('active'));
-    document.getElementById('tab-pin-' + type).classList.add('active');
-    const input = document.getElementById('pin-url-input');
-    input.placeholder = type === 'video'
-      ? 'https://pinterest.com/pin/... (video pin)'
-      : 'https://pinterest.com/pin/... (image pin)';
-  }
-
-  const pinInput = document.getElementById('pin-url-input');
-  const pinBtn   = document.getElementById('get-pin-btn');
-
-  function fetchPinterest() {
-    const url = pinInput.value.trim();
-    if (!url) { alert('Please paste a Pinterest URL'); return; }
-    if (!url.includes('pinterest.com') && !url.includes('pin.it')) {
-      alert('Please enter a valid Pinterest URL'); return;
-    }
-    document.getElementById('pin-loading').classList.remove('hidden');
-    document.getElementById('pin-error').classList.add('hidden');
-    document.getElementById('pin-result').classList.add('hidden');
-    document.getElementById('pin-guide').classList.add('hidden');
-    setTimeout(() => {
-      document.getElementById('pin-loading').classList.add('hidden');
-      document.getElementById('pin-error-msg').textContent = 'Pinterest download service is launching soon! Check back later.';
-      document.getElementById('pin-error').classList.remove('hidden');
-      document.getElementById('pin-guide').classList.remove('hidden');
-    }, 1200);
-  }
-
-  pinBtn.addEventListener('click', fetchPinterest);
-  pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') fetchPinterest(); });
-
-  const urlParams = new URLSearchParams(window.location.search);
-  const initialUrl = urlParams.get('url');
-  if (initialUrl) {
-    pinInput.value = initialUrl;
-    fetchPinterest();
-  }
-</script>
+<script src="/js/api.js?v=13.0"></script>
+<script src="/js/theme.js?v=13.0"></script>
+<script src="/js/auth.js?v=13.0"></script>
+<script src="/js/download.js?v=13.0"></script>
+<script src="/js/pinterest.js?v=13.0"></script>
 </body>
 </html>

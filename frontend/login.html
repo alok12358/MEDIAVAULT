@@ -1,16 +1,21 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Sign In — MediaVault</title>
+  <meta name="description" content="Sign in to your MediaVault account to access your download history and saved profiles." />
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔑</text></svg>" />
   <link rel="stylesheet" href="/css/main.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/animations.css" />
   <style>
-    .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-lg); position: relative; overflow: hidden; }
-    .auth-card { background: var(--bg-card); border: 1px solid var(--border-normal); border-radius: var(--radius-2xl); padding: var(--space-2xl); width: 100%; max-width: 420px; box-shadow: var(--shadow-raised), var(--shadow-glow); position: relative; z-index: 1; animation: scaleIn 0.4s ease; }
-    .auth-logo { text-align: center; margin-bottom: var(--space-xl); }
-    .auth-logo .logo-wrap { width: 56px; height: 56px; background: var(--gradient-main); border-radius: var(--radius-lg); display: inline-flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: var(--shadow-btn); margin-bottom: var(--space-sm); }
+    .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-md); position: relative; overflow: hidden; }
+    .auth-card { background: var(--bg-card); border: 1.5px solid var(--border-subtle); border-radius: var(--radius-2xl); padding: var(--space-xl); width: 100%; max-width: 420px; box-shadow: var(--shadow-raised); position: relative; z-index: 1; animation: scaleIn 0.35s ease; }
+    .auth-logo { text-align: center; margin-bottom: var(--space-lg); }
+    .auth-logo .logo-wrap { width: 52px; height: 52px; background: var(--gradient-main); border-radius: var(--radius-lg); display: inline-flex; align-items: center; justify-content: center; font-size: 24px; box-shadow: var(--shadow-btn); margin-bottom: var(--space-xs); color: white; }
     .auth-form { display: flex; flex-direction: column; gap: var(--space-md); }
   </style>
 </head>
@@ -21,7 +26,7 @@
   <div class="auth-card">
     <div class="auth-logo">
       <div class="logo-wrap">⬇️</div>
-      <h2 style="font-size:var(--font-size-xl);margin-bottom:4px">Welcome Back</h2>
+      <h2 style="font-size:var(--font-size-xl); margin-bottom:4px">Welcome Back</h2>
       <p style="font-size:var(--font-size-sm)">Sign in to your MediaVault account</p>
     </div>
 
@@ -35,8 +40,8 @@
         <input type="password" id="login-password" class="input" placeholder="••••••••" required autocomplete="current-password" />
       </div>
 
-      <div id="login-error" class="error-state hidden" style="padding:12px">
-        <p id="login-error-msg" style="font-size:13px;margin:0"></p>
+      <div id="login-error" class="error-state hidden" style="padding:10px">
+        <p id="login-error-msg" style="font-size:13px; margin:0"></p>
       </div>
 
       <button type="submit" class="btn btn-primary btn-lg w-full" id="login-submit-btn">
@@ -44,37 +49,26 @@
       </button>
     </form>
 
-    <div class="divider-text" style="margin:var(--space-lg) 0">or</div>
+    <div class="divider-text" style="margin:var(--space-md) 0">or</div>
 
     <a href="/signup.html" class="btn btn-secondary w-full" style="justify-content:center">
       Create a new account
     </a>
 
-    <div style="text-align:center;margin-top:var(--space-lg)">
-      <a href="/" style="font-size:13px;color:var(--text-muted)">← Back to Home</a>
+    <div style="text-align:center; margin-top:var(--space-md)">
+      <a href="/" style="font-size:13px; color:var(--primary); font-weight:600">← Back to Home</a>
     </div>
   </div>
 </div>
 
-<script src="/js/api.js"></script>
-<script src="/js/theme.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/download.js"></script>
+<script src="/js/api.js?v=13.0"></script>
+<script src="/js/theme.js?v=13.0"></script>
+<script src="/js/auth.js?v=13.0"></script>
+<script src="/js/download.js?v=13.0"></script>
 <script>
-  // Redirect if already logged in
   if (Auth.isLoggedIn()) {
     const next = new URLSearchParams(window.location.search).get('next') || '/dashboard.html';
     window.location.href = next;
-  }
-
-  // Particles
-  const pc = document.getElementById('particles');
-  for (let i = 0; i < 10; i++) {
-    const p = document.createElement('div');
-    p.className = 'particle';
-    const s = Math.random() * 6 + 3;
-    p.style.cssText = `width:${s}px;height:${s}px;left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*4}s;animation-duration:${3+Math.random()*4}s;opacity:0.08;background:${Math.random()>0.5?'var(--accent-purple)':'var(--accent-pink)'}`;
-    pc.appendChild(p);
   }
 
   document.getElementById('login-form').addEventListener('submit', async (e) => {
@@ -96,10 +90,11 @@
       Auth.login(data.token, data.user);
       showToast('Welcome back! 👋', 'success');
       const next = new URLSearchParams(window.location.search).get('next') || '/dashboard.html';
-      setTimeout(() => window.location.href = next, 500);
+      setTimeout(() => window.location.href = next, 400);
     } catch (err) {
-      errorMsg.textContent = err.message || 'Login failed';
+      errorMsg.textContent = err.message || 'Invalid email or password';
       errorDiv.classList.remove('hidden');
+    } finally {
       btn.classList.remove('loading');
       btn.disabled = false;
     }

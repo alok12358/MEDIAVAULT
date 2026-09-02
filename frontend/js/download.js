@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════
    MediaVault — download.js
-   Download manager with progress, toast feedback, and history
+   Download manager with mobile streaming support, toast feedback, and history
    ═══════════════════════════════════════════════════════════════ */
 
 // ─── Toast System ──────────────────────────────────────────────
@@ -41,22 +41,35 @@ const DownloadManager = {
       return;
     }
 
-    // Show downloading toast
-    showToast('Downloading... Please wait', 'download', 8000);
+    const cleanFilename = (filename || `mediavault_${Date.now()}`).replace(/[^\w.-]/g, '_');
+    showToast('Download started! 🚀', 'download', 5000);
     this.active++;
 
-    try {
-      const { blob, filename: finalName } = await API.download(mediaUrl, filename);
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
 
-      // Create a blob URL and trigger download
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = finalName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
+    try {
+      if (isMobile) {
+        // Mobile-optimized direct stream download (prevents high RAM usage)
+        const downloadEndpoint = `/api/download?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(cleanFilename)}`;
+        const a = document.createElement('a');
+        a.href = downloadEndpoint;
+        a.download = cleanFilename.endsWith('.mp4') ? cleanFilename : `${cleanFilename}.mp4`;
+        a.target = '_blank';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } else {
+        // Desktop fetch & blob download
+        const { blob, filename: finalName } = await API.download(mediaUrl, cleanFilename);
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = finalName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+      }
 
       showToast('Download complete! 🎉', 'success');
 
@@ -65,18 +78,26 @@ const DownloadManager = {
         try {
           await API.addToHistory({
             ...historyData,
-            filename: finalName,
+            filename: cleanFilename,
             mediaUrl,
           });
         } catch { /* Non-critical */ }
       }
 
-      // Also save to localStorage for quick history
-      this.saveToLocalHistory({ ...historyData, filename: finalName, mediaUrl, downloadedAt: new Date().toISOString() });
+      // Save to local storage history
+      this.saveToLocalHistory({
+        ...historyData,
+        filename: cleanFilename,
+        mediaUrl,
+        downloadedAt: new Date().toISOString()
+      });
 
     } catch (error) {
-      showToast(error.message || 'Download failed. Try again.', 'error');
-      console.error('[Download]', error);
+      showToast(error.message || 'Download failed. Retrying direct stream…', 'warning');
+      console.error('[Download fallback]', error);
+      // Fallback: direct anchor link
+      const fallbackUrl = `/api/download?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(cleanFilename)}`;
+      window.open(fallbackUrl, '_blank');
     } finally {
       this.active--;
     }

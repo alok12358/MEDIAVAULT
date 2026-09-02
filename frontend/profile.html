@@ -2,10 +2,43 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Profile — MediaVault</title>
-  <meta name="description" content="View complete Instagram profile details, posts, reels, stories, highlights, and gather follower/following data." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Instagram Profile Viewer &amp; DP Downloader HD — MediaVault</title>
+  <meta name="description" content="View complete Instagram profile info, posts, reels, stories, full-size HD profile picture (DP), and analyze followers data online without login." />
+  <meta name="keywords" content="instagram profile viewer, insta dp downloader hd, view instagram without account, full size instagram profile picture, instagram follower gather" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.app/profile.html" />
 
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.app/profile.html" />
+  <meta property="og:title" content="Instagram Profile Viewer &amp; DP Downloader HD" />
+  <meta property="og:description" content="View Instagram profiles, posts, reels, and full-resolution profile pictures." />
+  <meta property="og:image" content="https://mediavault.app/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Instagram Profile Viewer &amp; DP Downloader HD" />
+  <meta name="twitter:description" content="View Instagram profiles, posts, reels, and download full-resolution profile pictures." />
+  <meta name="twitter:image" content="https://mediavault.app/assets/banner.jpg" />
+
+  <!-- Schema.org -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Instagram Profile Viewer & DP Downloader",
+    "url": "https://mediavault.app/profile.html",
+    "description": "View Instagram profiles and download full HD profile pictures.",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "All"
+  }
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👤</text></svg>" />
   <link rel="stylesheet" href="/css/main.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/animations.css" />
@@ -85,11 +118,11 @@
     .content-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 3px;
+      gap: 4px;
     }
 
     @media (max-width: 600px) {
-      .content-grid { grid-template-columns: repeat(2, 1fr); }
+      .content-grid { grid-template-columns: repeat(2, 1fr); gap: 3px; }
     }
 
     .media-thumb {
@@ -118,7 +151,9 @@
       display: flex;
       align-items: flex-end;
       padding: 10px;
-      gap: 12px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
     }
     .media-thumb:hover .media-thumb-overlay { opacity: 1; }
 
@@ -127,60 +162,142 @@
       top: 8px;
       right: 8px;
       background: rgba(0,0,0,0.65);
-      backdrop-filter: blur(6px);
-      border-radius: var(--radius-full);
-      width: 28px;
-      height: 28px;
+      backdrop-filter: blur(4px);
+      border-radius: var(--radius-sm);
+      padding: 2px 7px;
+      font-size: 11px;
+      color: #fff;
+    }
+
+    /* Profile header layout */
+    .profile-header-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: var(--space-2xl);
+      margin-bottom: var(--space-xl);
+      box-shadow: var(--shadow-card);
+    }
+
+    .profile-top-row {
+      display: flex;
+      gap: var(--space-2xl);
+      align-items: flex-start;
+    }
+
+    @media (max-width: 640px) {
+      .profile-top-row { flex-direction: column; align-items: center; text-align: center; }
+      .profile-meta { align-items: center; }
+      .profile-action-btns { justify-content: center; }
+    }
+
+    .profile-pic-container {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .profile-pic-lg {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 16px rgba(0,87,217,0.2);
+    }
+
+    .profile-pic-ring {
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: var(--gradient-main);
+      z-index: 0;
+    }
+
+    .profile-meta {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .profile-name-row {
       display: flex;
       align-items: center;
-      justify-content: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+
+    .profile-handle {
+      font-size: var(--font-size-xl);
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .profile-counts {
+      display: flex;
+      gap: var(--space-xl);
+      flex-wrap: wrap;
+    }
+
+    .count-item strong {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .count-item span {
+      color: var(--text-muted);
       font-size: 13px;
     }
 
-    .profile-actions {
+    .profile-bio {
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      white-space: pre-line;
+    }
+
+    .profile-action-btns {
       display: flex;
-      flex-wrap: wrap;
       gap: var(--space-sm);
-      margin-top: var(--space-lg);
+      flex-wrap: wrap;
+      margin-top: 4px;
     }
 
-    .tab-content { display: none; }
-    .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
-
-    .highlight-grid {
+    /* Content sub-tabs */
+    .profile-content-tabs {
       display: flex;
-      gap: var(--space-lg);
-      overflow-x: auto;
-      padding-bottom: var(--space-sm);
-    }
-
-    .highlight-grid::-webkit-scrollbar { height: 4px; }
-
-    @media (max-width: 600px) {
-      .profile-actions { justify-content: center; }
-    }
-
-    /* ── Profile Gather styles ────────────────────────────────── */
-    .gather-section {
-      margin-top: var(--space-xl);
-    }
-
-    .gather-section-header {
+      border-bottom: 1px solid var(--border-subtle);
       margin-bottom: var(--space-lg);
+      gap: var(--space-md);
+      overflow-x: auto;
     }
 
-    .gather-section-header h2 {
-      font-size: var(--font-size-xl);
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-
-    .gather-section-header p {
-      font-size: var(--font-size-sm);
+    .profile-subtab {
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
       color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
     }
 
-    /* Gather sub-tabs */
+    .profile-subtab:hover { color: var(--primary); }
+    .profile-subtab.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    /* ── Profile Gather Mode styles ───────────────────────────── */
+    .gather-panel { display: none; }
+    .gather-panel.active { display: block; animation: fadeIn 0.3s ease; }
+
     .gather-tabs {
       display: flex;
       gap: 4px;
@@ -193,7 +310,7 @@
     }
 
     .gather-tab-btn {
-      padding: 9px 20px;
+      padding: 8px 18px;
       border-radius: var(--radius-md);
       font-size: var(--font-size-sm);
       font-weight: 600;
@@ -219,7 +336,6 @@
     .gather-tab-content { display: none; }
     .gather-tab-content.active { display: block; animation: fadeIn 0.25s ease; }
 
-    /* Person filter search */
     .gather-filter {
       position: relative;
       max-width: 300px;
@@ -256,7 +372,6 @@
       align-items: center;
     }
 
-    /* Person cards grid */
     .people-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -270,7 +385,6 @@
       .gather-filter { max-width: 100%; }
     }
 
-    /* Individual person card */
     .person-card {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
@@ -289,34 +403,12 @@
       transform: translateY(-2px);
     }
 
-    .person-avatar-wrap {
-      position: relative;
-      flex-shrink: 0;
-    }
-
     .person-avatar {
       width: 46px;
       height: 46px;
       border-radius: 50%;
       object-fit: cover;
       background: var(--bg-secondary);
-      border: 2px solid var(--border-subtle);
-      display: block;
-    }
-
-    .person-avatar-fallback {
-      width: 46px;
-      height: 46px;
-      border-radius: 50%;
-      background: var(--gradient-main);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-      font-weight: 700;
-      color: #fff;
-      flex-shrink: 0;
-      border: 2px solid var(--border-subtle);
     }
 
     .person-info {
@@ -325,60 +417,49 @@
     }
 
     .person-name {
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 13.5px;
+      font-weight: 700;
       color: var(--text-primary);
-      white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      margin-bottom: 2px;
+      white-space: nowrap;
     }
 
     .person-handle {
       font-size: 12px;
       color: var(--text-muted);
-      white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .person-status {
-      margin-top: 5px;
-    }
-
-    .person-card-action {
-      flex-shrink: 0;
-    }
-
-    /* Skeleton person card */
-    .person-card-skeleton {
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-lg);
-      padding: 14px 16px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    /* Load more */
-    .load-more-wrap {
-      text-align: center;
-      margin-top: var(--space-xl);
-      padding-bottom: var(--space-lg);
-    }
-
-    /* Gather status label */
-    .gather-status {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: var(--space-lg);
+    .person-actions {
       display: flex;
       align-items: center;
       gap: 6px;
     }
 
-    /* Profile summary for gather mode */
+    .btn-person-inspect {
+      padding: 5px 10px;
+      font-size: 11.5px;
+      border-radius: var(--radius-sm);
+    }
+
+    .gather-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--space-md);
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .gather-export-btns {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
     .gather-profile-summary {
       background: var(--gradient-card);
       border: 1px solid var(--border-subtle);
@@ -393,18 +474,6 @@
       position: relative;
     }
 
-    .gather-profile-summary::before {
-      content: '';
-      position: absolute;
-      top: -40%;
-      right: -10%;
-      width: 300px;
-      height: 300px;
-      background: var(--gradient-glow);
-      pointer-events: none;
-      border-radius: 50%;
-    }
-
     .gather-profile-avatar {
       width: 72px;
       height: 72px;
@@ -416,71 +485,16 @@
     }
 
     .gather-profile-meta { flex: 1; min-width: 180px; }
-
-    .gather-profile-name {
-      font-size: var(--font-size-lg);
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
-
-    .gather-profile-handle {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-    }
-
-    .gather-profile-stats {
-      display: flex;
-      gap: var(--space-lg);
-      flex-wrap: wrap;
-    }
-
-    .gather-stat {
-      text-align: center;
-    }
-
-    .gather-stat-num {
-      font-size: 15px;
-      font-weight: 700;
-      background: var(--gradient-main);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-
-    .gather-stat-label {
-      font-size: 11px;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .gather-profile-actions {
-      display: flex;
-      gap: var(--space-sm);
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    /* Breadcrumb for gathered profile view */
-    .gather-breadcrumb {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-bottom: var(--space-lg);
-    }
-
-    .gather-breadcrumb a {
-      color: var(--accent-purple);
-      cursor: pointer;
-      text-decoration: none;
-      transition: color var(--transition-fast);
-    }
-
-    .gather-breadcrumb a:hover { color: var(--accent-pink); }
-
+    .gather-profile-name { font-size: var(--font-size-lg); font-weight: 700; margin-bottom: 2px; }
+    .gather-profile-handle { font-size: 13px; color: var(--text-muted); margin-bottom: 8px; }
+    .gather-profile-stats { display: flex; gap: var(--space-lg); flex-wrap: wrap; }
+    .gather-stat { text-align: center; }
+    .gather-stat-num { font-size: 15px; font-weight: 700; color: var(--primary); }
+    .gather-stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .gather-profile-actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center; }
+    .gather-breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); margin-bottom: var(--space-lg); }
+    .gather-breadcrumb a { color: var(--primary); cursor: pointer; text-decoration: none; }
+    .gather-breadcrumb a:hover { text-decoration: underline; }
     .gather-breadcrumb .sep { opacity: 0.4; }
   </style>
 </head>
@@ -489,36 +503,55 @@
 <!-- ════════════════════════════════════════════════════════════
      NAVBAR
 ════════════════════════════════════════════════════════════ -->
-<nav class="navbar">
+<nav class="navbar" id="main-navbar">
   <div class="container navbar-inner">
-    <a href="/" class="navbar-logo"><div class="logo-icon">⬇️</div><span class="logo-text">MediaVault</span></a>
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
     <div class="navbar-nav">
       <a href="/" class="nav-link">🏠 Home</a>
-      <a href="/profile.html" class="nav-link active">👤 Profile</a>
+      <a href="/reels.html" class="nav-link">🎬 Reels</a>
       <a href="/stories.html" class="nav-link">📖 Stories</a>
       <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
-      <a href="/reels.html" class="nav-link">🎬 Reels</a>
+      <a href="/profile.html" class="nav-link active">📸 Instagram</a>
+      <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
+      <a href="/facebook.html" class="nav-link">📘 Facebook</a>
+      <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
+      <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
       <a href="/dashboard.html" class="nav-link" data-auth="show" style="display:none">📊 Dashboard</a>
     </div>
+
     <div class="navbar-actions">
-      <button class="theme-toggle" title="Toggle Theme">🌙</button>
-      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu"><span></span><span></span><span></span></button>
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
       <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
       <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
-      <div data-auth="show" style="display:none; align-items:center; gap:8px;">
+      <div data-auth="show" style="display:none; align-items:center; gap:8px;" id="nav-user-info">
         <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
         <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
       </div>
     </div>
   </div>
+
+  <!-- Mobile Drawer -->
+  <div class="nav-mobile-menu" id="nav-mobile-menu">
+    <a href="/" class="nav-link">🏠 Home</a>
+    <a href="/profile.html" class="nav-link active">📸 Instagram Profile &amp; DP</a>
+    <a href="/reels.html" class="nav-link">🎬 Instagram Reels</a>
+    <a href="/stories.html" class="nav-link">📖 Instagram Stories</a>
+    <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+    <a href="/youtube.html" class="nav-link">▶️ YouTube HD &amp; MP3</a>
+    <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
+    <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
+    <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+    <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+  </div>
 </nav>
-<div class="nav-mobile-menu" id="nav-mobile-menu">
-  <a href="/" class="nav-link">🏠 Home</a>
-  <a href="/profile.html" class="nav-link active">👤 Profile</a>
-  <a href="/stories.html" class="nav-link">📖 Stories</a>
-  <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
-  <a href="/reels.html" class="nav-link">🎬 Reels</a>
-</div>
 
 <!-- ════════════════════════════════════════════════════════════
      MAIN

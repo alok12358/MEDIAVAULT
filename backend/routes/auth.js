@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const config = require('../config');
+const { authBruteForceLimiter } = require('../middleware/rateLimit');
 
 // In-memory user store (replace with DB in production)
 // For production, use MongoDB Atlas or PostgreSQL
@@ -13,31 +14,40 @@ const users = new Map();
 const downloadHistory = new Map(); // userId -> [{...}]
 const savedProfiles = new Map();   // userId -> [{username, ...}]
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
  * POST /api/auth/register
- * Register a new user
+ * Register a new user with brute-force rate limit protection
  */
-router.post('/register', async (req, res) => {
+router.post('/register', authBruteForceLimiter, async (req, res) => {
   const { username, email, password } = req.body;
 
   if (!username || !email || !password) {
     return res.status(400).json({ error: 'Username, email, and password are required' });
   }
 
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  const cleanEmail = String(email).trim().toLowerCase();
+  const cleanUsername = String(username).trim().toLowerCase();
+
+  if (!EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 100) {
+    return res.status(400).json({ error: 'Please provide a valid email address' });
   }
 
-  if (!/^[a-zA-Z0-9._]{3,20}$/.test(username)) {
+  if (password.length < 6 || password.length > 128) {
+    return res.status(400).json({ error: 'Password must be between 6 and 128 characters' });
+  }
+
+  if (!/^[a-zA-Z0-9._]{3,20}$/.test(cleanUsername)) {
     return res.status(400).json({ error: 'Username must be 3-20 characters, alphanumeric, dots or underscores only' });
   }
 
   // Check if user already exists
   for (const [, user] of users) {
-    if (user.email === email.toLowerCase()) {
+    if (user.email === cleanEmail) {
       return res.status(409).json({ error: 'Email already registered' });
     }
-    if (user.username === username.toLowerCase()) {
+    if (user.username === cleanUsername) {
       return res.status(409).json({ error: 'Username already taken' });
     }
   }
@@ -47,8 +57,8 @@ router.post('/register', async (req, res) => {
 
   const user = {
     id: userId,
-    username: username.toLowerCase(),
-    email: email.toLowerCase(),
+    username: cleanUsername,
+    email: cleanEmail,
     password: hashedPassword,
     createdAt: new Date().toISOString(),
     downloadCount: 0,
@@ -73,18 +83,24 @@ router.post('/register', async (req, res) => {
 
 /**
  * POST /api/auth/login
- * Login existing user
+ * Login existing user with brute-force rate limit protection
  */
-router.post('/login', async (req, res) => {
+router.post('/login', authBruteForceLimiter, async (req, res) => {
   const { email, password } = req.body;
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
   }
 
+  const cleanEmail = String(email).trim().toLowerCase();
+
+  if (!EMAIL_REGEX.test(cleanEmail) || password.length > 128) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
   let foundUser = null;
   for (const [, user] of users) {
-    if (user.email === email.toLowerCase()) {
+    if (user.email === cleanEmail) {
       foundUser = user;
       break;
     }

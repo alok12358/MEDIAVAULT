@@ -3,6 +3,12 @@ const router  = express.Router();
 const fbService = require('../services/facebookService');
 const { proxyDownload } = require('../services/downloader');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
+const { isSafeUrl, isAllowedHost, sanitizeFilename } = require('../utils/security');
+
+const allowedFBHosts = [
+  'video.xx.fbcdn.net', 'fbcdn.net', 'fbsbx.com',
+  'scontent.xx.fbcdn.net', 'scontent', 'facebook.com',
+];
 
 /**
  * GET /api/facebook/info?url=…
@@ -11,8 +17,8 @@ const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 router.get('/info', anonLimiter, async (req, res) => {
   const { url } = req.query;
 
-  if (!url) {
-    return res.status(400).json({ error: 'Facebook URL is required' });
+  if (!url || !isSafeUrl(url)) {
+    return res.status(400).json({ error: 'Valid Facebook URL is required' });
   }
 
   if (!fbService.isFBUrl(url)) {
@@ -36,29 +42,16 @@ router.get('/info', anonLimiter, async (req, res) => {
 router.post('/download', downloadLimiter, async (req, res) => {
   const { url, filename } = req.body;
 
-  if (!url) {
-    return res.status(400).json({ error: 'Media URL is required' });
+  if (!url || !isSafeUrl(url)) {
+    return res.status(400).json({ error: 'Valid media URL is required' });
   }
 
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(url);
-  } catch {
-    return res.status(400).json({ error: 'Invalid URL format' });
+  if (!isAllowedHost(url, allowedFBHosts)) {
+    return res.status(403).json({ error: 'Access to this host is not permitted' });
   }
 
-  // Only allow Facebook CDN URLs
-  const allowedHosts = [
-    'video.xx.fbcdn.net', 'video-', 'fbcdn.net', 'fbsbx.com',
-    'scontent.xx.fbcdn.net', 'scontent', 'facebook.com',
-  ];
-  const isAllowed = allowedHosts.some(h => parsedUrl.hostname.includes(h));
-
-  if (!isAllowed) {
-    return res.status(403).json({ error: 'Only Facebook media URLs are allowed' });
-  }
-
-  await proxyDownload(res, url, filename || `mediavault_fb_${Date.now()}`);
+  const safeFilename = sanitizeFilename(filename, `mediavault_fb_${Date.now()}`);
+  await proxyDownload(res, url, safeFilename);
 });
 
 module.exports = router;

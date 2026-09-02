@@ -1,4 +1,8 @@
-/* reels.js — Reel downloader page logic */
+/* ═══════════════════════════════════════════════════════════════
+   MediaVault — reels.js
+   Instagram Reels Downloader & Mobile HD Player
+   ═══════════════════════════════════════════════════════════════ */
+
 document.addEventListener('DOMContentLoaded', () => {
   const urlInput    = document.getElementById('reel-url-input');
   const getBtn      = document.getElementById('get-reel-btn');
@@ -10,7 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const speedBar    = document.getElementById('speed-bar');
   const dlBtn       = document.getElementById('download-reel-btn');
 
-  const speeds = [0.5, 1, 1.5, 2];
+  const speeds = [0.5, 1, 1.25, 1.5, 2];
   let currentReel = null;
 
   // ─── Auto-fill from URL param ───────────────────────────────
@@ -22,9 +26,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   getBtn.addEventListener('click', () => {
     const url = urlInput.value.trim();
-    if (!url) return;
+    if (!url) { urlInput.focus(); return; }
     if (!url.includes('instagram.com')) {
-      showToast('Please paste a valid Instagram URL', 'error');
+      showToast('Please paste a valid Instagram Reel URL', 'error');
       return;
     }
     history.replaceState({}, '', `/reels.html?url=${encodeURIComponent(url)}`);
@@ -33,13 +37,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') getBtn.click(); });
 
-  // ─── Paste handler ───────────────────────────────────────────
   urlInput.addEventListener('paste', () => {
     setTimeout(() => {
       if (urlInput.value.includes('instagram.com')) {
         getBtn.click();
       }
-    }, 100);
+    }, 120);
   });
 
   async function fetchReel(url) {
@@ -47,6 +50,9 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await API.getReelByUrl(url);
       currentReel = data.reel;
+      if (!currentReel || !currentReel.videoUrl) {
+        throw new Error('Video stream not found or reel is from a private account');
+      }
       populateReel(currentReel);
       setState('result');
     } catch (err) {
@@ -56,9 +62,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function populateReel(reel) {
-    // Video
+    // Video preview with sound support
     if (reel.videoUrl) {
       reelVideo.src = reel.videoUrl;
+      reelVideo.setAttribute('playsinline', 'true');
+      reelVideo.setAttribute('controls', 'true');
+      reelVideo.muted = false; // ensure sound is enabled on user playback
       reelVideo.load();
     }
 
@@ -69,41 +78,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const caption  = document.getElementById('reel-caption');
     const statsEl  = document.getElementById('reel-stats');
 
-    userPic.src = reel.userProfilePic || '';
-    username.textContent = reel.username ? `@${reel.username}` : '';
-    duration.textContent = reel.duration ? `⏱️ ${formatDuration(reel.duration)}` : '';
-    caption.textContent  = reel.caption ? reel.caption.substring(0, 200) + (reel.caption.length > 200 ? '…' : '') : '';
+    if (userPic) userPic.src = reel.userProfilePic || '';
+    if (username) username.textContent = reel.username ? `@${reel.username}` : '@instagram_user';
+    if (duration) duration.textContent = reel.duration ? `⏱️ ${formatDuration(reel.duration)}` : '';
+    if (caption) caption.textContent  = reel.caption ? (reel.caption.substring(0, 200) + (reel.caption.length > 200 ? '…' : '')) : '';
 
-    const stats = [];
-    if (reel.likeCount)    stats.push(`❤️ ${formatNumber(reel.likeCount)} likes`);
-    if (reel.commentCount) stats.push(`💬 ${formatNumber(reel.commentCount)} comments`);
-    if (reel.viewCount)    stats.push(`▶️ ${formatNumber(reel.viewCount)} views`);
-    statsEl.textContent = stats.join('  ·  ');
+    if (statsEl) {
+      const stats = [];
+      if (reel.likeCount)    stats.push(`❤️ ${formatNumber(reel.likeCount)} likes`);
+      if (reel.commentCount) stats.push(`💬 ${formatNumber(reel.commentCount)} comments`);
+      if (reel.viewCount)    stats.push(`▶️ ${formatNumber(reel.viewCount)} views`);
+      statsEl.textContent = stats.length ? stats.join('  ·  ') : 'HD Instagram Reel with Audio';
+    }
 
     // Speed controls
-    speedBar.innerHTML = '<span style="font-size:11px;color:var(--text-muted);margin-right:4px">Speed:</span>';
-    speeds.forEach(s => {
-      const btn = document.createElement('button');
-      btn.className = `speed-btn${s === 1 ? ' active' : ''}`;
-      btn.textContent = `${s}x`;
-      btn.addEventListener('click', () => {
-        reelVideo.playbackRate = s;
-        speedBar.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+    if (speedBar) {
+      speedBar.innerHTML = '<span style="font-size:11px;color:var(--text-muted);margin-right:4px">Speed:</span>';
+      speeds.forEach(s => {
+        const btn = document.createElement('button');
+        btn.className = `speed-btn${s === 1 ? ' active' : ''}`;
+        btn.textContent = `${s}x`;
+        btn.addEventListener('click', () => {
+          reelVideo.playbackRate = s;
+          speedBar.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+        speedBar.appendChild(btn);
       });
-      speedBar.appendChild(btn);
-    });
+    }
 
-    // Download
-    dlBtn.onclick = () => {
-      DownloadManager.download(reel.videoUrl, `${reel.username || 'reel'}_${reel.id || 'video'}`, {
-        type: 'reel',
-        username: reel.username,
-        thumbnailUrl: reel.thumbnailUrl,
-      });
-    };
+    // Download button with high quality audio stream
+    if (dlBtn) {
+      dlBtn.onclick = () => {
+        const safeName = `${reel.username || 'reel'}_${reel.id || Date.now()}`;
+        DownloadManager.download(reel.videoUrl, safeName, {
+          type: 'reel',
+          username: reel.username,
+          thumbnailUrl: reel.thumbnailUrl,
+        });
+      };
+    }
 
-    // Save to recent
     loadRecentDownloads();
   }
 
@@ -113,27 +128,30 @@ document.addEventListener('DOMContentLoaded', () => {
     const list    = document.getElementById('recent-reels-list');
     const section = document.getElementById('recent-reels-section');
 
+    if (!section || !list) return;
     if (!history.length) { section.style.display = 'none'; return; }
     section.style.display = 'block';
 
     list.innerHTML = history.map(h => `
-      <div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:8px">
-        <img src="${h.thumbnailUrl || ''}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--bg-secondary)" onerror="this.style.display='none'" />
+      <div class="card" style="display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:8px">
+        <img src="${h.thumbnailUrl || ''}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;background:var(--bg-secondary);flex-shrink:0" onerror="this.style.display='none'" />
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@${h.username || 'unknown'}</div>
-          <div style="font-size:11px;color:var(--text-muted)">${formatDate(h.downloadedAt)}</div>
+          <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@${h.username || 'user'}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${formatDate(h.downloadedAt)} · HD MP4 with Audio</div>
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="DownloadManager.download('${h.mediaUrl}', '${h.filename}')">⬇️</button>
+        <button class="btn btn-ghost btn-sm" onclick="DownloadManager.download('${h.mediaUrl}', '${h.filename}')" title="Download again">⬇️</button>
       </div>
     `).join('');
   }
 
   function setState(state) {
-    loadingDiv.classList.toggle('hidden', state !== 'loading');
-    errorDiv.classList.toggle('hidden', state !== 'error');
-    resultDiv.classList.toggle('hidden', state !== 'result');
-    getBtn.classList.toggle('loading', state === 'loading');
-    getBtn.disabled = state === 'loading';
+    if (loadingDiv) loadingDiv.classList.toggle('hidden', state !== 'loading');
+    if (errorDiv)   errorDiv.classList.toggle('hidden', state !== 'error');
+    if (resultDiv)  resultDiv.classList.toggle('hidden', state !== 'result');
+    if (getBtn) {
+      getBtn.classList.toggle('loading', state === 'loading');
+      getBtn.disabled = state === 'loading';
+    }
   }
 
   loadRecentDownloads();

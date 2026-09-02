@@ -1,65 +1,88 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard — MediaVault</title>
-  <meta name="description" content="Your MediaVault dashboard — download history, saved profiles, and analytics." />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>User Dashboard — MediaVault</title>
+  <meta name="description" content="Manage your MediaVault download history, saved profiles, and favorites." />
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>" />
   <link rel="stylesheet" href="/css/main.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/animations.css" />
   <style>
-    body[data-require-auth="true"] {}
-    .dash-grid { display: grid; grid-template-columns: 280px 1fr; gap: var(--space-xl); }
-    @media (max-width:900px) { .dash-grid { grid-template-columns: 1fr; } }
+    .dash-grid { display: grid; grid-template-columns: 260px 1fr; gap: var(--space-lg); }
+    @media (max-width:860px) { .dash-grid { grid-template-columns: 1fr; } }
     .dash-sidebar { display: flex; flex-direction: column; gap: var(--space-sm); }
     .dash-nav-btn {
       display: flex; align-items: center; gap: 10px;
       padding: 12px 16px; border-radius: var(--radius-md);
-      font-size: var(--font-size-sm); font-weight: 500;
+      font-size: var(--font-size-sm); font-weight: 600;
       color: var(--text-secondary); transition: all var(--transition-fast);
-      text-align: left; cursor: pointer;
+      text-align: left; cursor: pointer; width: 100%;
     }
-    .dash-nav-btn:hover { background: var(--bg-card); color: var(--text-primary); }
-    .dash-nav-btn.active { background: rgba(124,58,237,0.12); color: var(--accent-purple); }
+    .dash-nav-btn:hover { background: var(--bg-secondary); color: var(--primary); }
+    .dash-nav-btn.active { background: var(--primary-light); color: var(--primary); }
     .dash-panel { display: none; }
     .dash-panel.active { display: block; animation: fadeIn 0.3s ease; }
-    .history-item {
-      display: flex; align-items: center; gap: var(--space-md);
-      padding: var(--space-md); border-radius: var(--radius-md);
-      background: var(--bg-card); border: 1px solid var(--border-subtle);
-      margin-bottom: var(--space-sm); transition: all var(--transition-fast);
-    }
-    .history-item:hover { border-color: var(--border-accent); }
-    .saved-profile-card {
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
-      padding: var(--space-lg); border-radius: var(--radius-xl);
-      background: var(--bg-card); border: 1px solid var(--border-subtle);
-      cursor: pointer; transition: all var(--transition-normal); text-align: center;
-    }
-    .saved-profile-card:hover { transform: translateY(-3px); border-color: var(--border-accent); box-shadow: var(--shadow-raised); }
-    .stat-summary-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: var(--space-md); margin-bottom: var(--space-xl); }
+    .stat-summary-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: var(--space-md); margin-bottom: var(--space-lg); }
+    @media (max-width:540px) { .stat-summary-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body data-require-auth="true">
-<nav class="navbar">
+
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
   <div class="container navbar-inner">
-    <a href="/" class="navbar-logo"><div class="logo-icon">⬇️</div><span class="logo-text">MediaVault</span></a>
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
     <div class="navbar-nav">
       <a href="/" class="nav-link">🏠 Home</a>
-      <a href="/profile.html" class="nav-link">👤 Profile</a>
       <a href="/reels.html" class="nav-link">🎬 Reels</a>
-      <a href="/dashboard.html" class="nav-link active">📊 Dashboard</a>
+      <a href="/stories.html" class="nav-link">📖 Stories</a>
+      <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+      <a href="/profile.html" class="nav-link">📸 Instagram</a>
+      <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
+      <a href="/facebook.html" class="nav-link">📘 Facebook</a>
+      <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
+      <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+      <a href="/dashboard.html" class="nav-link active" data-auth="show">📊 Dashboard</a>
     </div>
+
     <div class="navbar-actions">
-      <button class="theme-toggle">🌙</button>
-      <div style="display:flex;align-items:center;gap:8px">
-        <span style="font-size:13px;color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div data-auth="show" style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
         <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
       </div>
     </div>
   </div>
+
+  <!-- Mobile Drawer -->
+  <div class="nav-mobile-menu" id="nav-mobile-menu">
+    <a href="/" class="nav-link">🏠 Home</a>
+    <a href="/dashboard.html" class="nav-link active">📊 Dashboard</a>
+    <a href="/reels.html" class="nav-link">🎬 Instagram Reels</a>
+    <a href="/stories.html" class="nav-link">📖 Instagram Stories</a>
+    <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+    <a href="/profile.html" class="nav-link">📸 Instagram Profile</a>
+    <a href="/youtube.html" class="nav-link">▶️ YouTube HD &amp; MP3</a>
+    <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
+    <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
+    <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+    <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+  </div>
 </nav>
 
+<!-- ═══════════ MAIN CONTENT ═══════════ -->
 <main class="page">
   <div class="container">
     <div style="margin-bottom:var(--space-xl)">
@@ -68,7 +91,6 @@
     </div>
 
     <div class="dash-grid">
-      <!-- Sidebar -->
       <aside class="dash-sidebar">
         <div class="card card-body" style="padding:var(--space-md)">
           <button class="dash-nav-btn active" data-panel="overview" id="nav-overview">📈 Overview</button>
@@ -80,7 +102,6 @@
         </div>
       </aside>
 
-      <!-- Main Content -->
       <div>
         <!-- Overview Panel -->
         <div class="dash-panel active" id="panel-overview">
@@ -99,68 +120,44 @@
             </div>
           </div>
           <div class="card card-body">
-            <h4 style="margin-bottom:var(--space-md)">Quick Actions</h4>
-            <div style="display:flex;flex-wrap:wrap;gap:var(--space-sm)">
-              <a href="/profile.html" class="btn btn-secondary btn-sm">👤 View a Profile</a>
-              <a href="/stories.html" class="btn btn-secondary btn-sm">📖 View Stories</a>
-              <a href="/reels.html" class="btn btn-secondary btn-sm">🎬 Download Reel</a>
-              <a href="/highlights.html" class="btn btn-secondary btn-sm">⭐ Highlights</a>
-            </div>
+            <h3 style="font-size:16px; margin-bottom:var(--space-md)">Recent Activity</h3>
+            <div id="overview-recent-list"></div>
           </div>
         </div>
 
-        <!-- Download History Panel -->
+        <!-- History Panel -->
         <div class="dash-panel" id="panel-history">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-lg)">
-            <h4>🕐 Download History</h4>
+          <div class="flex-between" style="margin-bottom:var(--space-md)">
+            <h3>Account Download History</h3>
           </div>
-          <div id="history-loading" style="text-align:center;padding:var(--space-xl)">
-            <div class="spinner" style="margin:0 auto"></div>
-          </div>
-          <div id="history-list"></div>
-          <div id="history-empty" class="empty-state hidden">
-            <div class="empty-icon">📭</div>
-            <div class="empty-title">No Downloads Yet</div>
-            <div class="empty-subtitle">Your download history will appear here</div>
-          </div>
+          <div id="account-history-list"></div>
         </div>
 
         <!-- Saved Profiles Panel -->
         <div class="dash-panel" id="panel-saved">
-          <h4 style="margin-bottom:var(--space-lg)">🔖 Saved Profiles</h4>
-          <div id="saved-loading" style="text-align:center;padding:var(--space-xl)">
-            <div class="spinner" style="margin:0 auto"></div>
+          <div class="flex-between" style="margin-bottom:var(--space-md)">
+            <h3>Saved Profiles</h3>
           </div>
-          <div id="saved-grid" class="grid-4"></div>
-          <div id="saved-empty" class="empty-state hidden">
-            <div class="empty-icon">🔖</div>
-            <div class="empty-title">No Saved Profiles</div>
-            <div class="empty-subtitle">Save profiles from the Profile Viewer page</div>
-          </div>
+          <div id="saved-profiles-grid" class="grid-3"></div>
         </div>
 
         <!-- Local History Panel -->
         <div class="dash-panel" id="panel-local">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-lg)">
-            <h4>💾 Local History</h4>
-            <button class="btn btn-danger btn-sm" id="clear-local-btn">🗑️ Clear</button>
+          <div class="flex-between" style="margin-bottom:var(--space-md)">
+            <h3>Browser Local History</h3>
+            <button class="btn btn-ghost btn-sm" id="clear-local-history-btn">Clear Local</button>
           </div>
           <div id="local-history-list"></div>
-          <div id="local-empty" class="empty-state hidden">
-            <div class="empty-icon">💾</div>
-            <div class="empty-title">No Local History</div>
-            <div class="empty-subtitle">Downloads this session will appear here</div>
-          </div>
         </div>
       </div>
     </div>
   </div>
 </main>
 
-<script src="/js/api.js"></script>
-<script src="/js/theme.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/download.js"></script>
-<script src="/js/dashboard.js"></script>
+<script src="/js/api.js?v=13.0"></script>
+<script src="/js/theme.js?v=13.0"></script>
+<script src="/js/auth.js?v=13.0"></script>
+<script src="/js/download.js?v=13.0"></script>
+<script src="/js/dashboard.js?v=13.0"></script>
 </body>
 </html>

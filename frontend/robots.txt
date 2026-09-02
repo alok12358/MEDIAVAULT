@@ -1,0 +1,8 @@
+# robots.txt for MediaVault
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /temp_downloads/
+
+# Sitemaps
+Sitemap: https://mediavault.app/sitemap.xml

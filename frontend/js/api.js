@@ -110,7 +110,7 @@ const API = {
 
     const blob = await response.blob();
     const contentDisposition = response.headers.get('Content-Disposition');
-    let finalName = filename || 'instávault_download';
+    let finalName = filename || 'mediavault_download';
     if (contentDisposition) {
       const match = contentDisposition.match(/filename="(.+)"/);
       if (match) finalName = match[1];
@@ -132,45 +132,22 @@ const API = {
   unsaveProfile:(username)   => apiFetch(`/auth/saved/${encodeURIComponent(username)}`, { method: 'DELETE' }),
 
   // ─── Profile Gather ────────────────────────────────────────────
-  /**
-   * Get recent followers for a public profile.
-   * @param {string} username
-   * @param {string|null} cursor - Pagination cursor (next page)
-   */
   getFollowers: (username, cursor = null) => {
     const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
     return apiFetch(`/gather/followers/${encodeURIComponent(username)}${q}`);
   },
 
-  /**
-   * Get recent following for a public profile.
-   * @param {string} username
-   * @param {string|null} cursor - Pagination cursor (next page)
-   */
   getFollowing: (username, cursor = null) => {
     const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
     return apiFetch(`/gather/following/${encodeURIComponent(username)}${q}`);
   },
 
   // ─── YouTube ───────────────────────────────────────────────────
-  /**
-   * Get YouTube video info + quality options
-   * @param {string} url - YouTube video URL
-   */
   getYouTubeInfo: (url) => apiFetch(`/youtube/info?url=${encodeURIComponent(url)}`),
 
   // ─── Facebook ──────────────────────────────────────────────────
-  /**
-   * Get Facebook video info + download links
-   * @param {string} url - Facebook video URL
-   */
   getFacebookInfo: (url) => apiFetch(`/facebook/info?url=${encodeURIComponent(url)}`),
 
-  /**
-   * Proxy-download a Facebook video
-   * @param {string} mediaUrl - Facebook CDN URL
-   * @param {string} filename - filename without extension
-   */
   downloadFacebook: async (mediaUrl, filename) => {
     const token = localStorage.getItem('mv_token');
     const headers = {
@@ -198,6 +175,13 @@ const API = {
     }
 
     return { blob, filename: finalName };
+  },
+
+  // ─── Universal Social Media (TikTok, Twitter/X, Pinterest, etc.) ───
+  getSocialInfo: (url) => apiFetch(`/social/info?url=${encodeURIComponent(url)}`),
+
+  getSocialDownloadUrl: (url, formatId, type = 'video', title = 'Social_Media') => {
+    return `/api/social/download?url=${encodeURIComponent(url)}&formatId=${encodeURIComponent(formatId || '')}&type=${encodeURIComponent(type)}&title=${encodeURIComponent(title)}`;
   },
 };
 

@@ -3,10 +3,38 @@ const router = express.Router();
 const { proxyDownload, getMediaInfo } = require('../services/downloader');
 const { downloadLimiter } = require('../middleware/rateLimit');
 const { optionalAuth } = require('../middleware/auth');
+const { isAllowedHost, sanitizeFilename } = require('../utils/security');
+
+const allowedHosts = [
+  'instagram.com', 'cdninstagram.com', 'scontent.cdninstagram.com',
+  'video.cdninstagram.com', 'scontent', 'instagram', 'fbcdn.net',
+  'fbsbx.com', 'lookaside.fbsbx.com', 'tiktokcdn.com', 'twimg.com',
+  'pinimg.com', 'googlevideo.com', 'rapidapi.com', 'akamaized.net',
+  'cloudfront.net', 'byteoversea.com', 'ibytedtos.com'
+];
+
+/**
+ * GET /api/download?url=...&filename=...
+ * Direct stream download for mobile browsers and native link triggers
+ */
+router.get('/', downloadLimiter, optionalAuth, async (req, res) => {
+  const { url, filename } = req.query;
+
+  if (!url) {
+    return res.status(400).json({ error: 'Media URL is required' });
+  }
+
+  if (!isAllowedHost(url, allowedHosts)) {
+    return res.status(403).json({ error: 'Access to this host is not permitted' });
+  }
+
+  const cleanFilename = sanitizeFilename(filename, `mediavault_${Date.now()}`);
+  await proxyDownload(res, url, cleanFilename);
+});
 
 /**
  * POST /api/download
- * Proxy download a media file from Instagram CDN
+ * Proxy download a media file from CDN
  * Body: { url: string, filename?: string }
  */
 router.post('/', downloadLimiter, optionalAuth, async (req, res) => {
@@ -16,26 +44,12 @@ router.post('/', downloadLimiter, optionalAuth, async (req, res) => {
     return res.status(400).json({ error: 'Media URL is required' });
   }
 
-  // Basic validation — must be a valid URL from Instagram CDN
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(url);
-  } catch {
-    return res.status(400).json({ error: 'Invalid URL format' });
+  if (!isAllowedHost(url, allowedHosts)) {
+    return res.status(403).json({ error: 'Access to this host is not permitted' });
   }
 
-  const allowedHosts = [
-    'instagram.com', 'cdninstagram.com', 'scontent.cdninstagram.com',
-    'video.cdninstagram.com', 'scontent-', 'instagram', 'fbcdn.net',
-    'fbsbx.com', 'lookaside.fbsbx.com'
-  ];
-
-  const isAllowed = allowedHosts.some(host => parsedUrl.hostname.includes(host));
-  if (!isAllowed) {
-    return res.status(403).json({ error: 'Only Instagram media URLs are allowed' });
-  }
-
-  await proxyDownload(res, url, filename || `instávault_${Date.now()}`);
+  const cleanFilename = sanitizeFilename(filename, `mediavault_${Date.now()}`);
+  await proxyDownload(res, url, cleanFilename);
 });
 
 /**
@@ -48,6 +62,10 @@ router.post('/info', downloadLimiter, async (req, res) => {
 
   if (!url) {
     return res.status(400).json({ error: 'URL is required' });
+  }
+
+  if (!isAllowedHost(url, allowedHosts)) {
+    return res.status(403).json({ error: 'Access to this host is not permitted' });
   }
 
   const info = await getMediaInfo(url);

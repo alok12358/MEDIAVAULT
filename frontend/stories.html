@@ -1,233 +1,171 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Story Viewer — MediaVault</title>
-  <meta name="description" content="View and download Instagram stories anonymously without them knowing." />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Instagram Story Viewer &amp; Downloader Anonymous — Free HD</title>
+  <meta name="description" content="View and download Instagram Stories anonymously without login. Watch insta stories in Full HD quality without leaving any trace or seen mark." />
+  <meta name="keywords" content="instagram story viewer anonymous, watch insta story without login, anonymous story downloader, download instagram stories online, save insta story hd" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.app/stories.html" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.app/stories.html" />
+  <meta property="og:title" content="Instagram Story Viewer &amp; Downloader Anonymous — Free HD" />
+  <meta property="og:description" content="View and download Instagram Stories anonymously without login or account." />
+  <meta property="og:image" content="https://mediavault.app/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Instagram Story Viewer Anonymous — Free HD" />
+  <meta name="twitter:description" content="Watch and download Instagram stories anonymously in HD." />
+  <meta name="twitter:image" content="https://mediavault.app/assets/banner.jpg" />
+
+  <!-- Schema.org -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Anonymous Instagram Story Viewer",
+    "url": "https://mediavault.app/stories.html",
+    "description": "View and download public Instagram stories anonymously.",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "All"
+  }
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>" />
   <link rel="stylesheet" href="/css/main.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/animations.css" />
+
   <style>
-    /* Story fullscreen viewer */
-    .story-fullscreen {
-      position: fixed; inset: 0; background: #000;
-      z-index: 9999; display: none;
-      flex-direction: column; align-items: center; justify-content: center;
-    }
-    .story-fullscreen.open { display: flex; }
-    .story-media-container {
-      position: relative;
-      width: 100%; max-width: 400px; height: 100vh; max-height: 720px;
-    }
-    .story-media-img, .story-media-video {
-      width: 100%; height: 100%; object-fit: contain;
-    }
-    .story-close-btn {
-      position: fixed; top: 16px; right: 16px; z-index: 10001;
-      width: 40px; height: 40px; border-radius: 50%;
-      background: rgba(0,0,0,0.65); backdrop-filter: blur(8px);
-      color: white; font-size: 18px; display: flex; align-items: center; justify-content: center;
-      cursor: pointer; border: 1px solid rgba(255,255,255,0.12);
-      transition: background var(--transition-fast);
-    }
-    .story-close-btn:hover { background: rgba(255,255,255,0.15); }
-    .story-download-btn {
-      position: fixed; bottom: 24px; right: 16px; z-index: 10001;
-    }
-
-    /* Stories grid */
-    .stories-list {
+    .stories-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: var(--space-md);
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 12px;
+      margin-top: var(--space-lg);
     }
-    .story-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-xl);
-      overflow: hidden; cursor: pointer;
-      transition: all var(--transition-normal);
-    }
-    .story-card:hover { transform: translateY(-4px); border-color: var(--border-accent); box-shadow: var(--shadow-raised); }
-    .story-card:focus-visible { outline: 2px solid var(--accent-purple); outline-offset: 2px; }
-    .story-thumb { position: relative; aspect-ratio: 9/16; overflow: hidden; background: var(--bg-secondary); }
-    .story-thumb img, .story-thumb video { width: 100%; height: 100%; object-fit: cover; transition: transform var(--transition-slow); }
-    .story-card:hover .story-thumb img { transform: scale(1.05); }
-    .story-thumb-badge {
-      position: absolute; top: 8px; right: 8px;
-      background: rgba(0,0,0,0.72); border-radius: var(--radius-full);
-      padding: 2px 8px; font-size:11px; font-weight:600; color: white;
-      backdrop-filter: blur(6px);
-    }
-    .story-card-footer { padding: 10px 12px; display: flex; gap: 6px; flex-direction: column; }
-    .story-card-meta { font-size: 11px; color: var(--text-muted); }
-
-    /* Loading skeleton */
-    .stories-skeleton-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: var(--space-md);
-    }
-    .story-skeleton-card {
-      border-radius: var(--radius-xl);
-      overflow: hidden;
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-    }
-    .story-skeleton-thumb {
-      aspect-ratio: 9/16;
-      position: relative;
-      overflow: hidden;
-    }
-    .story-skeleton-footer { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-
-    @media (max-width: 600px) {
-      .stories-list, .stories-skeleton-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-    @media (max-width: 360px) {
-      .stories-list, .stories-skeleton-grid {
-        grid-template-columns: 1fr;
-      }
+    @media (max-width: 480px) {
+      .stories-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
     }
   </style>
 </head>
 <body>
-<nav class="navbar">
+
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
   <div class="container navbar-inner">
-    <a href="/" class="navbar-logo"><div class="logo-icon">⬇️</div><span class="logo-text">MediaVault</span></a>
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
     <div class="navbar-nav">
       <a href="/" class="nav-link">🏠 Home</a>
-      <a href="/profile.html" class="nav-link">👤 Profile</a>
+      <a href="/reels.html" class="nav-link">🎬 Reels</a>
       <a href="/stories.html" class="nav-link active">📖 Stories</a>
       <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+      <a href="/profile.html" class="nav-link">📸 Instagram</a>
+      <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
+      <a href="/facebook.html" class="nav-link">📘 Facebook</a>
       <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
       <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
       <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
     </div>
+
     <div class="navbar-actions">
-      <button class="theme-toggle">🌙</button>
-      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu"><span></span><span></span><span></span></button>
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
       <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
       <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
-      <div data-auth="show" style="display:none; align-items:center; gap:8px">
+      <div data-auth="show" style="display:none; align-items:center; gap:8px;" id="nav-user-info">
         <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
         <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
       </div>
     </div>
   </div>
+
+  <!-- Mobile Drawer -->
   <div class="nav-mobile-menu" id="nav-mobile-menu">
     <a href="/" class="nav-link">🏠 Home</a>
-    <a href="/profile.html" class="nav-link">👤 Profile</a>
-    <a href="/stories.html" class="nav-link active">📖 Stories</a>
+    <a href="/stories.html" class="nav-link active">📖 Instagram Stories (Anonymous)</a>
+    <a href="/reels.html" class="nav-link">🎬 Instagram Reels</a>
     <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+    <a href="/profile.html" class="nav-link">📸 Instagram Profile</a>
+    <a href="/youtube.html" class="nav-link">▶️ YouTube HD &amp; MP3</a>
+    <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
     <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
-      <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
-      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+    <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+    <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
   </div>
 </nav>
 
+<!-- ═══════════ MAIN CONTENT ═══════════ -->
 <main class="page">
-  <div class="container">
-    <div class="page-header">
-      <h1>📖 Story Viewer</h1>
-      <p>View and download Instagram stories anonymously — they'll never see your name</p>
-    </div>
+  <div class="container container-sm">
+    <header class="page-header">
+      <h1>📖 Anonymous Instagram Story Viewer</h1>
+      <p>Watch and download active Instagram stories anonymously in high quality. No login required.</p>
+    </header>
 
-    <!-- Search Card -->
     <div class="search-card">
+      <div class="search-card-title">Enter Username</div>
       <div class="search-row">
-        <div class="search-wrapper" style="flex:1">
-          <span class="search-icon">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
-            </svg>
-          </span>
-          <input type="text" id="story-username-input" class="input" placeholder="Instagram username..." aria-label="Instagram username" />
-        </div>
-        <button class="btn btn-primary" id="load-stories-btn" style="flex-shrink:0">
+        <input
+          type="text"
+          id="stories-username-input"
+          class="input"
+          placeholder="Enter Instagram username (e.g. cristiano or @username)"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-label="Instagram Username"
+        />
+        <button class="btn btn-primary" id="get-stories-btn">
           <span class="btn-text">View Stories</span>
         </button>
       </div>
-      <div class="search-helper">🕵️ 100% anonymous — the account will never know you viewed their stories</div>
+      <p class="search-helper">🔒 100% Anonymous · The creator will NOT see your name in the story viewers list.</p>
     </div>
 
-    <!-- Loading Skeleton -->
-    <div id="stories-loading" class="hidden">
-      <div style="text-align:center; margin-bottom:var(--space-lg); color:var(--text-muted); font-size:var(--font-size-sm)">
-        <div class="spinner spinner-lg" style="margin:0 auto var(--space-md)"></div>
-        Fetching stories anonymously…
-      </div>
-      <div class="stories-skeleton-grid">
-        <div class="story-skeleton-card"><div class="story-skeleton-thumb"><div class="skeleton" style="position:absolute;inset:0"></div></div><div class="story-skeleton-footer"><div class="skeleton skeleton-text" style="width:70%"></div><div class="skeleton skeleton-btn" style="width:100%"></div></div></div>
-        <div class="story-skeleton-card"><div class="story-skeleton-thumb"><div class="skeleton" style="position:absolute;inset:0"></div></div><div class="story-skeleton-footer"><div class="skeleton skeleton-text" style="width:55%"></div><div class="skeleton skeleton-btn" style="width:100%"></div></div></div>
-        <div class="story-skeleton-card"><div class="story-skeleton-thumb"><div class="skeleton" style="position:absolute;inset:0"></div></div><div class="story-skeleton-footer"><div class="skeleton skeleton-text" style="width:65%"></div><div class="skeleton skeleton-btn" style="width:100%"></div></div></div>
-        <div class="story-skeleton-card"><div class="story-skeleton-thumb"><div class="skeleton" style="position:absolute;inset:0"></div></div><div class="story-skeleton-footer"><div class="skeleton skeleton-text" style="width:75%"></div><div class="skeleton skeleton-btn" style="width:100%"></div></div></div>
-      </div>
-    </div>
-
-    <!-- Stories Grid -->
-    <div id="stories-wrap" class="hidden">
-      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:var(--space-lg); flex-wrap:wrap; gap:var(--space-sm)">
-        <div id="stories-count" style="font-size:var(--font-size-sm); color:var(--text-muted); font-weight:500"></div>
-        <span class="badge badge-green">👁 Anonymous View</span>
-      </div>
-      <div id="stories-list" class="stories-list"></div>
+    <!-- Loading -->
+    <div id="stories-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
+      <div class="spinner" style="margin:0 auto var(--space-md)"></div>
+      <p style="font-size:14px; font-weight:700; color:var(--text-primary)">Loading active stories…</p>
     </div>
 
     <!-- Error -->
-    <div id="stories-error" class="error-state hidden" style="max-width:480px;margin:0 auto">
-      <div class="error-icon">⚠️</div>
-      <p id="stories-error-msg">Stories not found</p>
-      <button class="btn btn-secondary btn-sm" style="margin-top:16px" onclick="document.getElementById('load-stories-btn').click()">Try Again</button>
+    <div id="stories-error" class="hidden error-state">
+      <div class="error-icon">❌</div>
+      <p id="stories-error-msg">No active stories found or account is private.</p>
     </div>
 
-    <!-- Initial -->
-    <div id="stories-initial" class="empty-state">
-      <div class="empty-icon">📖</div>
-      <div class="empty-title">Anonymous Story Viewer</div>
-      <div class="empty-subtitle">Enter any public Instagram username above to view their stories secretly — no account needed</div>
+    <!-- Result -->
+    <div id="stories-result" class="hidden">
+      <div id="stories-user-header" style="display:flex; align-items:center; gap:12px; margin-bottom:var(--space-md); padding:10px 14px; background:var(--bg-card); border-radius:var(--radius-lg); border:1px solid var(--border-subtle);">
+        <img id="stories-avatar" class="avatar avatar-sm" src="" alt="" onerror="this.style.display='none'" />
+        <div>
+          <div id="stories-profile-username" style="font-weight:700; font-size:14px"></div>
+          <div id="stories-count" style="font-size:11px; color:var(--text-muted)"></div>
+        </div>
+      </div>
+
+      <div id="stories-container" class="stories-grid"></div>
     </div>
   </div>
 </main>
 
-<!-- Fullscreen Story Viewer -->
-<div id="story-fullscreen" class="story-fullscreen" role="dialog" aria-modal="true" aria-label="Story viewer">
-  <div class="story-progress-bar" id="story-progress-bar"></div>
-  <div class="story-header" id="story-header">
-    <div style="width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--bg-card);flex-shrink:0">
-      <img id="sv-avatar" src="" alt="" style="width:100%;height:100%;object-fit:cover" />
-    </div>
-    <div>
-      <div style="font-size:13px;font-weight:700;color:white" id="sv-username">@username</div>
-      <div style="font-size:11px;color:rgba(255,255,255,0.6)" id="sv-time"></div>
-    </div>
-    <span class="badge badge-green" style="margin-left:auto">Anonymous</span>
-  </div>
-  <div class="story-media-container" id="story-media-container">
-    <div id="sv-prev" style="position:absolute;left:0;top:0;width:40%;height:100%;z-index:5;cursor:pointer"></div>
-    <div id="sv-next" style="position:absolute;right:0;top:0;width:40%;height:100%;z-index:5;cursor:pointer"></div>
-    <img id="sv-img" class="story-media-img hidden" alt="Story" />
-    <video id="sv-video" class="story-media-video hidden" autoplay muted playsinline></video>
-  </div>
-  <button class="story-close-btn" id="sv-close" aria-label="Close story viewer">✕</button>
-  <button class="btn btn-primary story-download-btn" id="sv-download">⬇️ Download</button>
-</div>
-
-<script src="/js/api.js"></script>
-<script src="/js/theme.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/download.js"></script>
-<script src="/js/stories.js"></script>
-<script>
-  const hamburger = document.getElementById('nav-hamburger');
-  const mobileMenu = document.getElementById('nav-mobile-menu');
-  hamburger?.addEventListener('click', () => {
-    const open = mobileMenu.classList.toggle('open');
-    hamburger.setAttribute('aria-expanded', open);
-  });
-</script>
+<script src="/js/api.js?v=13.0"></script>
+<script src="/js/theme.js?v=13.0"></script>
+<script src="/js/auth.js?v=13.0"></script>
+<script src="/js/download.js?v=13.0"></script>
+<script src="/js/stories.js?v=13.0"></script>
 </body>
 </html>
-

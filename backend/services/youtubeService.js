@@ -3,9 +3,14 @@ const path = require('path');
 const fs   = require('fs');
 const crypto = require('crypto');
 
+const isWindows = process.platform === 'win32';
 const BIN_DIR    = path.join(__dirname, '..', 'bin');
-const YTDLP_BIN  = path.join(BIN_DIR, 'yt-dlp.exe');
-const FFMPEG_BIN = path.join(BIN_DIR, 'ffmpeg.exe');
+const YTDLP_BIN  = isWindows 
+  ? path.join(BIN_DIR, 'yt-dlp.exe') 
+  : (fs.existsSync(path.join(BIN_DIR, 'yt-dlp')) ? path.join(BIN_DIR, 'yt-dlp') : 'yt-dlp');
+const FFMPEG_BIN = isWindows 
+  ? path.join(BIN_DIR, 'ffmpeg.exe') 
+  : (fs.existsSync(path.join(BIN_DIR, 'ffmpeg')) ? path.join(BIN_DIR, 'ffmpeg') : 'ffmpeg');
 const TEMP_DIR   = path.join(__dirname, '..', 'temp_downloads');
 const COOKIES_FILE = path.join(BIN_DIR, 'youtube_cookies.txt');
 
@@ -14,8 +19,7 @@ if (!fs.existsSync(TEMP_DIR)) {
   fs.mkdirSync(TEMP_DIR, { recursive: true });
 }
 
-console.log(`[YouTube Service] yt-dlp binary: ${YTDLP_BIN} exists: ${fs.existsSync(YTDLP_BIN)}`);
-console.log(`[YouTube Service] ffmpeg binary: ${FFMPEG_BIN} exists: ${fs.existsSync(FFMPEG_BIN)}`);
+console.log(`[YouTube Service] OS: ${process.platform}, yt-dlp binary: ${YTDLP_BIN}, ffmpeg: ${FFMPEG_BIN}`);
 
 /**
  * Format bytes to readable string (MB/GB)
@@ -58,13 +62,18 @@ function cleanupTempFiles(tempId) {
   } catch (_) {}
 }
 
+const { isSafeUrl } = require('../utils/security');
+
 /**
  * Fetches video metadata and available qualities from YouTube
  */
 async function getVideoInfo(url) {
+  if (!isSafeUrl(url)) {
+    return { success: false, error: 'Invalid or restricted URL format' };
+  }
+
   return new Promise((resolve) => {
     const args = [
-      url,
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
@@ -74,6 +83,8 @@ async function getVideoInfo(url) {
       // tv_embedded gives all DASH formats (1080p,720p,...) without bot-check
       '--extractor-args', 'youtube:player_client=tv_embedded',
       '--extractor-retries', '5',
+      '--',
+      url,
     ];
 
     const proc = spawn(YTDLP_BIN, args);
@@ -253,7 +264,6 @@ function downloadToTempFile(url, formatId = null, type = 'video') {
     }
 
     let args = [
-      url,
       '--ffmpeg-location', BIN_DIR,
       '--no-playlist',
       '--no-warnings',
@@ -276,6 +286,8 @@ function downloadToTempFile(url, formatId = null, type = 'video') {
     } else {
       args.push('-f', formatSelector, '--merge-output-format', 'mp4');
     }
+
+    args.push('--', url);
 
     console.log(`[YouTube] Starting ${isAudio ? 'MP3 Audio' : 'MP4 Video'} download: ${url} -> ${expectedPath}`);
 
