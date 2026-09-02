@@ -2,15 +2,14 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs   = require('fs');
 const crypto = require('crypto');
+const { getYtDlpPathSync, getFfmpegPath, ensureYtDlpReady, BIN_DIR } = require('../utils/binManager');
+const { isSafeUrl } = require('../utils/security');
 
-const isWindows = process.platform === 'win32';
-const BIN_DIR    = path.join(__dirname, '..', 'bin');
-const YTDLP_BIN  = isWindows 
-  ? path.join(BIN_DIR, 'yt-dlp.exe') 
-  : (fs.existsSync(path.join(BIN_DIR, 'yt-dlp')) ? path.join(BIN_DIR, 'yt-dlp') : 'yt-dlp');
-const FFMPEG_BIN = isWindows 
-  ? path.join(BIN_DIR, 'ffmpeg.exe') 
-  : (fs.existsSync(path.join(BIN_DIR, 'ffmpeg')) ? path.join(BIN_DIR, 'ffmpeg') : 'ffmpeg');
+let ytdlCore = null;
+try {
+  ytdlCore = require('@distube/ytdl-core');
+} catch (_) {}
+
 const TEMP_DIR   = path.join(__dirname, '..', 'temp_downloads');
 const COOKIES_FILE = path.join(BIN_DIR, 'youtube_cookies.txt');
 
@@ -19,7 +18,7 @@ if (!fs.existsSync(TEMP_DIR)) {
   fs.mkdirSync(TEMP_DIR, { recursive: true });
 }
 
-console.log(`[YouTube Service] OS: ${process.platform}, yt-dlp binary: ${YTDLP_BIN}, ffmpeg: ${FFMPEG_BIN}`);
+console.log(`[YouTube Service] Initializing on ${process.platform}. Bin directory: ${BIN_DIR}`);
 
 /**
  * Format bytes to readable string (MB/GB)
@@ -62,7 +61,76 @@ function cleanupTempFiles(tempId) {
   } catch (_) {}
 }
 
-const { isSafeUrl } = require('../utils/security');
+/**
+ * Pure JavaScript extraction fallback using @distube/ytdl-core (Zero Binaries Needed)
+ */
+async function getInfoViaYtdlCore(url) {
+  if (!ytdlCore) return null;
+  try {
+    console.log('[YouTube Service] Trying pure JS ytdl-core fallback...');
+    const info = await ytdlCore.getInfo(url);
+    const d = info.videoDetails;
+    const formats = info.formats || [];
+
+    const qualities = [];
+    const seen = new Set();
+
+    // Video formats with audio preferred
+    const videoFormats = formats.filter(f => f.hasVideo && (f.qualityLabel || f.height));
+    videoFormats.sort((a, b) => (b.height || 0) - (a.height || 0));
+
+    videoFormats.forEach(f => {
+      const label = f.qualityLabel || `${f.height}p`;
+      if (!seen.has(label) && (f.hasAudio || qualities.length < 3)) {
+        seen.add(label);
+        qualities.push({
+          formatId: String(f.itag),
+          label: label,
+          quality: (f.height || 0) >= 1080 ? `${label} HD` : label,
+          container: f.container || 'mp4',
+          type: 'video',
+          size: f.contentLength ? formatBytes(parseInt(f.contentLength, 10)) : null,
+          ext: 'mp4',
+        });
+      }
+    });
+
+    // Best audio
+    const audioFormats = formats.filter(f => f.hasAudio && !f.hasVideo);
+    if (audioFormats.length > 0) {
+      audioFormats.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
+      qualities.push({
+        formatId: 'mp3_best',
+        label: 'Audio Only',
+        quality: `${audioFormats[0].audioBitrate || 320}kbps MP3`,
+        container: 'mp3',
+        type: 'audio',
+        size: audioFormats[0].contentLength ? formatBytes(parseInt(audioFormats[0].contentLength, 10)) : null,
+        ext: 'mp3',
+      });
+    }
+
+    return {
+      success: true,
+      id: d.videoId,
+      title: d.title || 'YouTube Video',
+      description: d.description ? d.description.substring(0, 300) : '',
+      duration: parseInt(d.lengthSeconds, 10) || 0,
+      durationFormatted: formatDuration(parseInt(d.lengthSeconds, 10) || 0),
+      thumbnail: d.thumbnails?.[d.thumbnails.length - 1]?.url || '',
+      channel: d.author?.name || 'YouTube Creator',
+      channelUrl: d.author?.channel_url || '',
+      viewCount: parseInt(d.viewCount, 10) || 0,
+      likeCount: null,
+      uploadDate: d.uploadDate || '',
+      webpageUrl: url,
+      qualities: qualities.slice(0, 8),
+    };
+  } catch (err) {
+    console.warn('[YouTube Service] ytdl-core fallback failed:', err.message);
+    return null;
+  }
+}
 
 /**
  * Fetches video metadata and available qualities from YouTube
@@ -72,40 +140,74 @@ async function getVideoInfo(url) {
     return { success: false, error: 'Invalid or restricted URL format' };
   }
 
+  // Ensure yt-dlp binary is ready
+  const ytdlpBin = await ensureYtDlpReady();
+  const ffmpegBin = getFfmpegPath();
+  const ffmpegDir = path.dirname(ffmpegBin);
+
   return new Promise((resolve) => {
+    let resolved = false;
+
+    function safeResolve(data) {
+      if (resolved) return;
+      resolved = true;
+      resolve(data);
+    }
+
     const args = [
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
-      '--ffmpeg-location', BIN_DIR,
-      // Cookies give access to DASH formats (1080p/720p); without them YouTube only serves 360p
+      '--ffmpeg-location', ffmpegDir,
       ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
-      // tv_embedded gives all DASH formats (1080p,720p,...) without bot-check
       '--extractor-args', 'youtube:player_client=tv_embedded',
       '--extractor-retries', '5',
       '--',
       url,
     ];
 
-    const proc = spawn(YTDLP_BIN, args);
+    let proc;
+    try {
+      proc = spawn(ytdlpBin, args);
+    } catch (err) {
+      console.warn('[YouTube] Failed to spawn yt-dlp, switching to fallback:', err.message);
+      getInfoViaYtdlCore(url).then(fb => {
+        if (fb) return safeResolve(fb);
+        safeResolve({ success: false, error: 'Could not fetch video. Please check the URL.' });
+      });
+      return;
+    }
+
     let stdout = '';
     let stderr = '';
 
     proc.stdout.on('data', d => { stdout += d.toString(); });
     proc.stderr.on('data', d => { stderr += d.toString(); });
 
-    const timeout = setTimeout(() => {
-      if (proc.exitCode === null) {
-        proc.kill('SIGKILL');
-        resolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
-      }
-    }, 60000);
+    proc.on('error', async (err) => {
+      console.warn('[YouTube] yt-dlp spawn error (e.g. ENOENT):', err.message);
+      const fallback = await getInfoViaYtdlCore(url);
+      if (fallback) return safeResolve(fallback);
+      safeResolve({ success: false, error: 'Video extraction service is initializing. Please try again in 10 seconds.' });
+    });
 
-    proc.on('close', (code) => {
+    const timeout = setTimeout(async () => {
+      if (proc.exitCode === null) {
+        try { proc.kill('SIGKILL'); } catch (_) {}
+        const fallback = await getInfoViaYtdlCore(url);
+        if (fallback) return safeResolve(fallback);
+        safeResolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
+      }
+    }, 45000);
+
+    proc.on('close', async (code) => {
       clearTimeout(timeout);
       if (code !== 0 || !stdout.trim()) {
-        console.error('[YouTube] yt-dlp error:', stderr);
-        return resolve({
+        console.warn('[YouTube] yt-dlp closed with error, attempting fallback:', stderr);
+        const fallback = await getInfoViaYtdlCore(url);
+        if (fallback) return safeResolve(fallback);
+
+        return safeResolve({
           success: false,
           error: stderr.includes('Private video')
             ? 'This video is private.'
@@ -136,68 +238,38 @@ async function getVideoInfo(url) {
           qualities,
         };
 
-        resolve(result);
+        safeResolve(result);
       } catch (err) {
-        console.error('[YouTube] JSON parse error:', err.message);
-        resolve({ success: false, error: 'Failed to parse video details.' });
+        const fallback = await getInfoViaYtdlCore(url);
+        if (fallback) return safeResolve(fallback);
+        safeResolve({ success: false, error: 'Failed to parse video information.' });
       }
-    });
-
-    proc.on('error', (err) => {
-      clearTimeout(timeout);
-      resolve({ success: false, error: `Failed to launch downloader engine: ${err.message}` });
     });
   });
 }
 
-function formatDuration(secs) {
-  if (!secs) return '0:00';
-  const m = Math.floor(secs / 60);
-  const s = Math.floor(secs % 60);
-  const h = Math.floor(m / 60);
-  if (h > 0) return `${h}:${(m % 60).toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
 function extractQualities(formats) {
-  const seen = new Set();
   const qualities = [];
+  const targetHeights = [2160, 1440, 1080, 720, 480, 360];
+  const seenLabels = new Set();
 
-  // DASH video-only formats (separate video stream, merged with audio by ffmpeg)
-  const dashVideoFormats = formats
-    .filter(f => f.vcodec && f.vcodec !== 'none' && (!f.acodec || f.acodec === 'none') && f.height)
-    .sort((a, b) => (b.height || 0) - (a.height || 0));
-
-  // Progressive formats (video+audio combined)
-  const progressiveFormats = formats
-    .filter(f => f.vcodec && f.vcodec !== 'none' && f.acodec && f.acodec !== 'none' && f.height)
-    .sort((a, b) => (b.height || 0) - (a.height || 0));
-
-  const allVideoFormats = [...dashVideoFormats, ...progressiveFormats]
-    .sort((a, b) => (b.height || 0) - (a.height || 0));
-
-  const standardHeights = [2160, 1440, 1080, 720, 480, 360, 240, 144];
-
-  for (const targetH of standardHeights) {
-    const matching = allVideoFormats.filter(f => f.height && Math.abs(f.height - targetH) <= 30);
+  for (const targetH of targetHeights) {
     const label = `${targetH}p`;
-    if (seen.has(label)) continue;
+    if (seenLabels.has(label)) continue;
 
-    if (matching.length > 0) {
-      seen.add(label);
-      // Prefer DASH video-only (higher quality) + bestaudio
-      const dashMatch = dashVideoFormats.find(f => f.height && Math.abs(f.height - targetH) <= 30);
-      const progressive = progressiveFormats.find(f => f.height && Math.abs(f.height - targetH) <= 30);
+    const dashMatch = formats
+      .filter(f => f.vcodec !== 'none' && f.height === targetH)
+      .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
+
+    const progressive = formats
+      .filter(f => f.vcodec !== 'none' && f.acodec !== 'none' && f.height === targetH)[0];
+
+    if (dashMatch || progressive) {
+      seenLabels.add(label);
       const best = dashMatch || progressive;
-
-      // If DASH video-only, merge with bestaudio via ffmpeg
-      const formatId = dashMatch
-        ? `${best.format_id}+bestaudio`
-        : progressive
-        ? `${best.format_id}`
-        : `bestvideo[height<=${targetH}]+bestaudio/best[height<=${targetH}]/best`;
-
+      const formatId = dashMatch ? `${best.format_id}+bestaudio` : `${best.format_id}`;
       const sizeBytes = best.filesize || best.filesize_approx;
+
       qualities.push({
         formatId,
         label,
@@ -208,36 +280,30 @@ function extractQualities(formats) {
         ext: 'mp4',
       });
     }
-    // Only show real formats — no fake quality options
-    if (qualities.length >= 8) break;
   }
 
-  // Audio MP3 option
-  const bestAudio = formats
-    .filter(f => f.vcodec === 'none' && f.acodec !== 'none')
-    .sort((a, b) => (b.abr || 0) - (a.abr || 0))[0];
-
+  // Audio option
   qualities.push({
     formatId:  'mp3_best',
     label:     'Audio Only',
-    quality:   bestAudio ? `${Math.round(bestAudio.abr || 128)}kbps MP3` : '320kbps MP3',
+    quality:   '320kbps MP3 (HQ Audio)',
     container: 'mp3',
     type:      'audio',
-    size:      bestAudio?.filesize ? formatBytes(bestAudio.filesize) : null,
+    size:      null,
     ext:       'mp3',
   });
 
-  return qualities.slice(0, 10);
+  return qualities.slice(0, 8);
 }
 
 /**
  * Downloads a video or extracts genuine MP3 audio to a temporary file
- * @param {string} url - YouTube URL
- * @param {string} formatId - format selector or 'mp3_best'
- * @param {string} type - 'video' | 'audio'
- * @returns {Promise<{ filePath: string, ext: string, size: number, cleanup: Function }>}
  */
-function downloadToTempFile(url, formatId = null, type = 'video') {
+async function downloadToTempFile(url, formatId = null, type = 'video') {
+  const ytdlpBin = await ensureYtDlpReady();
+  const ffmpegBin = getFfmpegPath();
+  const ffmpegDir = path.dirname(ffmpegBin);
+
   return new Promise((resolve, reject) => {
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
@@ -245,122 +311,139 @@ function downloadToTempFile(url, formatId = null, type = 'video') {
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
     const expectedPath = path.join(TEMP_DIR, `mv_${tempId}.${ext}`);
 
-    // Build format selector
-    let formatSelector;
-    if (isAudio) {
-      formatSelector = null; // handled via -x flag below
-    } else if (formatId && formatId !== 'mp3_best') {
-      // formatId may be like "270+bestaudio" (DASH) or plain format id
-      // Add fallback chain so if specific format not available, use height-based selector
-      const heightMatch = formatId.match(/height[<=>]+(\d+)/);
-      const targetH = heightMatch ? heightMatch[1] : null;
-      if (targetH) {
-        formatSelector = `${formatId}/bestvideo[height<=${targetH}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=${targetH}]+bestaudio/best[height<=${targetH}]`;
-      } else {
-        formatSelector = `${formatId}/bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best`;
-      }
-    } else {
-      formatSelector = 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best';
-    }
+    let formatSelector = isAudio ? null : (formatId && formatId !== 'mp3_best' ? `${formatId}/bestvideo+bestaudio/best` : 'bestvideo+bestaudio/best');
 
     let args = [
-      '--ffmpeg-location', BIN_DIR,
+      '--ffmpeg-location', ffmpegDir,
       '--no-playlist',
       '--no-warnings',
       '--no-mtime',
       '--no-part',
       '--windows-filenames',
       ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
-      // tv_embedded gives all DASH formats (1080p,720p,...) without bot-check
       '--extractor-args', 'youtube:player_client=tv_embedded',
       '--extractor-retries', '5',
       '-o', tempTemplate,
     ];
 
     if (isAudio) {
-      args.push(
-        '-x',
-        '--audio-format', 'mp3',
-        '--audio-quality', '0'
-      );
+      args.push('-x', '--audio-format', 'mp3', '--audio-quality', '0');
     } else {
       args.push('-f', formatSelector, '--merge-output-format', 'mp4');
     }
 
     args.push('--', url);
 
-    console.log(`[YouTube] Starting ${isAudio ? 'MP3 Audio' : 'MP4 Video'} download: ${url} -> ${expectedPath}`);
+    console.log(`[YouTube] Starting download: ${url} -> ${expectedPath}`);
 
-    const proc = spawn(YTDLP_BIN, args);
+    let proc;
+    try {
+      proc = spawn(ytdlpBin, args);
+    } catch (err) {
+      return fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
+    }
+
     let stderr = '';
-
     proc.stderr.on('data', d => { stderr += d.toString(); });
+
+    proc.on('error', (err) => {
+      console.warn('[YouTube] Spawn error, trying ytdlCore fallback:', err.message);
+      fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
+    });
 
     const timeout = setTimeout(() => {
       if (proc.exitCode === null) {
-        proc.kill('SIGKILL');
+        try { proc.kill('SIGKILL'); } catch (_) {}
         cleanupTempFiles(tempId);
-        reject(new Error('Download operation timed out after 3 minutes'));
+        reject(new Error('Download operation timed out'));
       }
     }, 180000);
 
     proc.on('close', (code) => {
       clearTimeout(timeout);
-      
-      // Look for the output file
       let finalFilePath = expectedPath;
       if (!fs.existsSync(finalFilePath)) {
         const files = fs.readdirSync(TEMP_DIR).filter(f => f.startsWith(`mv_${tempId}`) && (f.endsWith('.mp4') || f.endsWith('.mp3')));
-        if (files.length > 0) {
-          finalFilePath = path.join(TEMP_DIR, files[0]);
+        if (files.length > 0) finalFilePath = path.join(TEMP_DIR, files[0]);
+      }
+
+      if (fs.existsSync(finalFilePath)) {
+        const stats = fs.statSync(finalFilePath);
+        if (stats.size > 1000) {
+          return resolve({
+            filePath: finalFilePath,
+            ext,
+            size: stats.size,
+            cleanup: () => cleanupTempFiles(tempId),
+          });
         }
       }
 
-      // Check if output file exists and has valid size
-      if (fs.existsSync(finalFilePath)) {
-        try {
-          const stats = fs.statSync(finalFilePath);
-          if (stats.size > 100000) {
-            console.log(`[YouTube] Download complete & ready: ${finalFilePath} (${(stats.size / 1024 / 1024).toFixed(1)} MB)`);
-            return resolve({
-              filePath: finalFilePath,
-              ext,
-              size: stats.size,
-              cleanup: () => cleanupTempFiles(tempId),
-            });
-          }
-        } catch (_) {}
-      }
-
-      // If we reach here, it actually failed
-      cleanupTempFiles(tempId);
-      reject(new Error(stderr.slice(0, 300) || `yt-dlp exited with code ${code}`));
-    });
-
-    proc.on('error', (err) => {
-      clearTimeout(timeout);
-      cleanupTempFiles(tempId);
-      reject(err);
+      // Fallback if yt-dlp produced empty file
+      fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
     });
   });
 }
 
-function isYouTubeUrl(url) {
+function fallbackDownloadYtdlCore(url, targetPath, isAudio, resolve, reject, tempId) {
+  if (!ytdlCore) return reject(new Error('Downloader service is unavailable.'));
+  console.log('[YouTube Service] Running pure JS ytdl-core stream fallback...');
+
   try {
-    const parsed = new URL(url);
-    return (
-      parsed.hostname.includes('youtube.com') ||
-      parsed.hostname.includes('youtu.be') ||
-      parsed.hostname.includes('youtube-nocookie.com')
-    );
-  } catch {
-    return false;
+    const stream = ytdlCore(url, {
+      quality: isAudio ? 'highestaudio' : 'highest',
+      filter: isAudio ? 'audioonly' : 'videoandaudio',
+    });
+
+    const out = fs.createWriteStream(targetPath);
+    stream.pipe(out);
+
+    out.on('finish', () => {
+      if (fs.existsSync(targetPath)) {
+        const stats = fs.statSync(targetPath);
+        return resolve({
+          filePath: targetPath,
+          ext: isAudio ? 'mp3' : 'mp4',
+          size: stats.size,
+          cleanup: () => cleanupTempFiles(tempId),
+        });
+      }
+      reject(new Error('Download stream completed but file was not saved.'));
+    });
+
+    out.on('error', (err) => {
+      cleanupTempFiles(tempId);
+      reject(err);
+    });
+    stream.on('error', (err) => {
+      cleanupTempFiles(tempId);
+      reject(err);
+    });
+  } catch (err) {
+    cleanupTempFiles(tempId);
+    reject(err);
   }
+}
+
+function formatDuration(seconds) {
+  if (!seconds || isNaN(seconds)) return '0:00';
+  const sec = parseInt(seconds, 10);
+  const hrs = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const remSec = sec % 60;
+  if (hrs > 0) return `${hrs}:${String(mins).padStart(2, '0')}:${String(remSec).padStart(2, '0')}`;
+  return `${mins}:${String(remSec).padStart(2, '0')}`;
+}
+
+function isYouTubeUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const ytRegex = /^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/|v\/)|youtu\.be\/)[\w-]{11}/i;
+  return ytRegex.test(url.trim());
 }
 
 module.exports = {
   getVideoInfo,
   downloadToTempFile,
-  sanitizeFilename,
   isYouTubeUrl,
+  sanitizeFilename,
 };

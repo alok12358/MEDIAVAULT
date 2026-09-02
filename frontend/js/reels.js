@@ -107,15 +107,28 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Download button with high quality audio stream
+    // Download button with guaranteed audio track
     if (dlBtn) {
       dlBtn.onclick = () => {
         const safeName = `${reel.username || 'reel'}_${reel.id || Date.now()}`;
-        DownloadManager.download(reel.videoUrl, safeName, {
-          type: 'reel',
-          username: reel.username,
-          thumbnailUrl: reel.thumbnailUrl,
-        });
+        const inputUrl = document.getElementById('reel-url-input')?.value?.trim() || '';
+
+        if (inputUrl && inputUrl.includes('instagram.com')) {
+          const audioDownloadEndpoint = `/api/reels/download?url=${encodeURIComponent(inputUrl)}&title=${encodeURIComponent(safeName)}`;
+          const a = document.createElement('a');
+          a.href = audioDownloadEndpoint;
+          a.download = `${safeName}.mp4`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          if (window.showToast) window.showToast('Downloading HD Reel with sound... 🚀', 'download', 5000);
+        } else {
+          DownloadManager.download(reel.videoUrl, safeName, {
+            type: 'reel',
+            username: reel.username,
+            thumbnailUrl: reel.thumbnailUrl,
+          });
+        }
       };
     }
 

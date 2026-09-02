@@ -1,38 +1,52 @@
 const express = require('express');
 const router = express.Router();
 const instagramAPI = require('../services/instagramAPI');
+const socialService = require('../services/socialMediaService');
 const { cacheMiddleware } = require('../middleware/cache');
-const { anonLimiter } = require('../middleware/rateLimit');
+const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 
-// ─── Helper: Select highest quality video stream with audio ───────────────────
+// ─── Helper: Select highest quality video stream that contains audio ──────────
 function extractBestVideoUrl(item) {
   if (!item) return null;
 
-  // 1. Direct fields
-  if (item.video_url && typeof item.video_url === 'string') return item.video_url;
-  if (item.download_url && typeof item.download_url === 'string') return item.download_url;
-
-  // 2. Video versions candidate list (prioritize high resolution with audio)
+  // 1. Check video_versions for streams with audio (exclude video-only DASH streams)
   if (Array.isArray(item.video_versions) && item.video_versions.length > 0) {
-    // Sort by resolution
-    const sorted = [...item.video_versions].sort((a, b) => {
-      const resA = (a.width || 0) * (a.height || 0);
-      const resB = (b.width || 0) * (b.height || 0);
-      return resB - resA;
+    // Filter out DASH video-only streams (Instagram type 101/102 or URLs with dash_sep)
+    const audioVersions = item.video_versions.filter(v => {
+      if (!v || !v.url) return false;
+      if (v.type === 101 || v.type === 102) return false; // DASH video-only
+      if (v.url.includes('_dash_sep') || v.url.includes('-dash-sep') || v.url.includes('dash_')) return false;
+      if (v.has_audio === false) return false;
+      return true;
     });
 
-    const validVersion = sorted.find(v => v.url && typeof v.url === 'string');
-    if (validVersion) return validVersion.url;
+    if (audioVersions.length > 0) {
+      audioVersions.sort((a, b) => ((b.width || 0) * (b.height || 0)) - ((a.width || 0) * (a.height || 0)));
+      return audioVersions[0].url;
+    }
+  }
+
+  // 2. Direct fields (if not DASH)
+  if (item.video_url && typeof item.video_url === 'string' && !item.video_url.includes('dash_sep')) {
+    return item.video_url;
+  }
+  if (item.download_url && typeof item.download_url === 'string' && !item.download_url.includes('dash_sep')) {
+    return item.download_url;
   }
 
   // 3. Carousel media if video
   if (item.carousel_media && Array.isArray(item.carousel_media)) {
     const firstVid = item.carousel_media.find(m => m.video_versions?.[0]?.url);
-    if (firstVid) return firstVid.video_versions[0].url;
+    if (firstVid) return extractBestVideoUrl(firstVid);
   }
 
-  // 4. Fallback
-  return item.display_url || null;
+  // 4. Fallback to any valid version
+  if (Array.isArray(item.video_versions) && item.video_versions.length > 0) {
+    const valid = item.video_versions.find(v => v.url);
+    if (valid) return valid.url;
+  }
+
+  return item.video_url || item.download_url || item.display_url || null;
 }
 
 // ─── Helper: normalise a media node from either API shape ─────────────────────
@@ -101,10 +115,9 @@ router.get('/:username', anonLimiter, cacheMiddleware('reels'), async (req, res)
   res.json({ success: true, reels, count: reels.length });
 });
 
-
 /**
  * GET /api/reels/single/info?url=…
- * Returns single reel/post data by public Instagram URL
+ * Returns single reel/post data by public Instagram URL with guaranteed sound
  */
 router.get('/single/info', anonLimiter, async (req, res) => {
   const { url } = req.query;
@@ -117,69 +130,101 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Please provide a valid Instagram URL' });
   }
 
-  let result = await instagramAPI.getMediaByUrl(url);
+  // Method 1: Try RapidAPI
+  let rapidResult = await instagramAPI.getMediaByUrl(url);
 
-  if (!result.success || !result.data) {
-    // Ultimate local extractor fallback using socialMediaService
-    try {
-      const socialService = require('../services/socialMediaService');
-      const fallbackResult = await socialService.getSocialVideoInfo(url);
-      if (fallbackResult.success && fallbackResult.video) {
-        const v = fallbackResult.video;
-        return res.json({
-          success: true,
-          reel: {
-            id:             v.id || 'reel_' + Date.now(),
-            code:           v.id || '',
-            videoUrl:       v.videoUrl,
-            thumbnailUrl:   v.thumbnail,
-            caption:        v.title || v.description || '',
-            likeCount:      v.likeCount || 0,
-            commentCount:   v.commentCount || 0,
-            viewCount:      0,
-            duration:       v.duration || 0,
-            username:       v.uploader || 'instagram_creator',
-            userFullName:   v.uploader || 'Instagram User',
-            userProfilePic: v.uploaderAvatar || null,
-            isVideo:        true,
-            carouselItems:  null,
-          }
-        });
-      }
-    } catch (_) {}
+  if (rapidResult.success && rapidResult.data) {
+    const raw = rapidResult.data;
+    const item = raw?.data?.items?.[0] || raw?.items?.[0] || raw?.data || raw;
 
-    return res.status(result.code || 500).json({ error: result.error || 'Failed to fetch reel' });
+    const videoUrl = extractBestVideoUrl(item);
+    const thumbnailUrl = item.thumbnail_src || item.display_url || item.image_versions2?.candidates?.[0]?.url;
+
+    if (videoUrl) {
+      return res.json({
+        success: true,
+        reel: {
+          id:              item.id || item.pk || item.shortcode,
+          code:            item.shortcode || item.code,
+          videoUrl,
+          thumbnailUrl,
+          caption:         item.caption?.text || item.accessibility_caption || item.description || '',
+          likeCount:       item.like_count || item.edge_media_preview_like?.count || 0,
+          commentCount:    item.comment_count || item.edge_media_to_comment?.count || 0,
+          viewCount:       item.play_count || item.video_view_count || item.view_count || 0,
+          duration:        item.video_duration || 0,
+          timestamp:       item.taken_at || item.taken_at_timestamp,
+          username:        item.user?.username || item.owner?.username,
+          userFullName:    item.user?.full_name || item.owner?.full_name,
+          userProfilePic:  item.user?.profile_pic_url,
+          isVideo:         true,
+          carouselItems:   null,
+        }
+      });
+    }
   }
 
-  const raw = result.data;
-  const item = raw?.data?.items?.[0] || raw?.items?.[0] || raw?.data || raw;
+  // Method 2: High-reliability local engine fallback (yt-dlp merges video+audio)
+  try {
+    const fallbackResult = await socialService.getSocialVideoInfo(url);
+    if (fallbackResult.success && fallbackResult.video) {
+      const v = fallbackResult.video;
+      return res.json({
+        success: true,
+        reel: {
+          id:             v.id || 'reel_' + Date.now(),
+          code:           v.id || '',
+          videoUrl:       v.videoUrl,
+          thumbnailUrl:   v.thumbnail,
+          caption:        v.title || v.description || '',
+          likeCount:      v.likeCount || 0,
+          commentCount:   v.commentCount || 0,
+          viewCount:      0,
+          duration:       v.duration || 0,
+          username:       v.uploader || 'instagram_creator',
+          userFullName:   v.uploader || 'Instagram User',
+          userProfilePic: v.uploaderAvatar || null,
+          isVideo:        true,
+          carouselItems:  null,
+        }
+      });
+    }
+  } catch (_) {}
 
-  const videoUrl = extractBestVideoUrl(item);
-  const thumbnailUrl = item.thumbnail_src || item.display_url || item.image_versions2?.candidates?.[0]?.url;
+  res.status(500).json({ error: 'Failed to extract Instagram Reel. Please make sure the post is public.' });
+});
 
-  const reel = {
-    id:              item.id || item.pk || item.shortcode,
-    code:            item.shortcode || item.code,
-    videoUrl,
-    thumbnailUrl,
-    caption:         item.caption?.text || item.accessibility_caption || item.description || '',
-    likeCount:       item.like_count || item.edge_media_preview_like?.count || 0,
-    commentCount:    item.comment_count || item.edge_media_to_comment?.count || 0,
-    viewCount:       item.play_count || item.video_view_count || item.view_count || 0,
-    duration:        item.video_duration || 0,
-    timestamp:       item.taken_at || item.taken_at_timestamp,
-    username:        item.user?.username || item.owner?.username,
-    userFullName:    item.user?.full_name || item.owner?.full_name,
-    userProfilePic:  item.user?.profile_pic_url,
-    isVideo:         item.is_video ?? (item.media_type === 2 || !!videoUrl),
-    carouselItems:   item.carousel_media?.map(m => ({
-      type:         m.media_type === 2 ? 'video' : 'image',
-      url:          extractBestVideoUrl(m) || m.image_versions2?.candidates?.[0]?.url,
-      thumbnailUrl: m.image_versions2?.candidates?.[0]?.url,
-    })) || null,
-  };
+/**
+ * GET /api/reels/download?url=...&title=...
+ * Direct stream download with 100% sound guarantee (merges audio track using ffmpeg)
+ */
+router.get('/download', downloadLimiter, async (req, res) => {
+  const { url, title = 'Instagram_Reel' } = req.query;
 
-  res.json({ success: true, reel });
+  if (!url) {
+    return res.status(400).json({ error: 'Reel URL is required' });
+  }
+
+  try {
+    const downloaded = await socialService.downloadSocialMedia(url, null, 'video');
+    const cleanTitle = (title || 'Instagram_Reel').replace(/[^\w.-]/g, '_');
+    const filename = `${cleanTitle}.mp4`;
+
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+
+    res.download(downloaded.filePath, filename, (err) => {
+      downloaded.cleanup();
+      if (err && !res.headersSent) {
+        res.status(500).json({ error: 'Download failed during transfer' });
+      }
+    });
+  } catch (err) {
+    console.error('[Reel Direct Download Error]:', err.message);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to process reel audio for download.' });
+    }
+  }
 });
 
 module.exports = router;

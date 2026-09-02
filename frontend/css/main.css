@@ -525,9 +525,23 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
 
 /* ─── Responsive Breakpoints ─────────────────────────────────── */
 @media (max-width: 1080px) {
-  .navbar-nav { display: none; }
-  .nav-hamburger { display: flex; }
+  .navbar-nav { display: none !important; }
+  .nav-hamburger { display: flex !important; }
   .navbar-inner { justify-content: space-between; }
+}
+
+@media (max-width: 860px) {
+  /* Hide desktop auth buttons from top navbar on tablet & phone */
+  .navbar-actions #nav-login,
+  .navbar-actions #nav-signup,
+  .navbar-actions #nav-user-info,
+  .navbar-actions [data-auth="hide"],
+  .navbar-actions [data-auth="show"] {
+    display: none !important;
+  }
+  .navbar-actions {
+    gap: 10px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -540,8 +554,30 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   .grid-2 { grid-template-columns: 1fr; gap: 12px; }
 
   .search-card { padding: var(--space-md); margin-bottom: var(--space-lg); border-radius: var(--radius-lg); }
-  .search-row { flex-direction: column; }
-  .search-row button { width: 100%; }
+  
+  .search-row {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+  .search-row input,
+  .search-row .input {
+    width: 100% !important;
+    min-width: 100% !important;
+    box-sizing: border-box !important;
+    font-size: 15px !important;
+    padding: 12px 14px !important;
+  }
+  .search-row button,
+  .search-row .btn,
+  .search-row .btn-paste,
+  .search-row .tt-brand-btn,
+  .search-row .tw-brand-btn,
+  .search-row .pin-brand-btn {
+    width: 100% !important;
+    min-height: 44px !important;
+  }
 
   .navbar-inner { height: 56px; }
 }
@@ -550,4 +586,6 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   .grid-4, .grid-3 { grid-template-columns: 1fr; }
   .section-title { font-size: 17px; }
   .navbar-logo .logo-text { font-size: 17px; }
+  .navbar-logo .logo-icon { width: 30px; height: 30px; font-size: 16px; }
 }
+

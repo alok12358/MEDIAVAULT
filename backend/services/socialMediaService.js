@@ -2,17 +2,10 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs   = require('fs');
 const crypto = require('crypto');
+const { getYtDlpPathSync, getFfmpegPath, ensureYtDlpReady, BIN_DIR } = require('../utils/binManager');
 const { isSafeUrl, sanitizeFilename } = require('../utils/security');
 
-const isWindows = process.platform === 'win32';
-const BIN_DIR    = path.join(__dirname, '..', 'bin');
-const YTDLP_BIN  = isWindows 
-  ? path.join(BIN_DIR, 'yt-dlp.exe') 
-  : (fs.existsSync(path.join(BIN_DIR, 'yt-dlp')) ? path.join(BIN_DIR, 'yt-dlp') : 'yt-dlp');
-const FFMPEG_BIN = isWindows 
-  ? path.join(BIN_DIR, 'ffmpeg.exe') 
-  : (fs.existsSync(path.join(BIN_DIR, 'ffmpeg')) ? path.join(BIN_DIR, 'ffmpeg') : 'ffmpeg');
-const TEMP_DIR   = path.join(__dirname, '..', 'temp_downloads');
+const TEMP_DIR = path.join(__dirname, '..', 'temp_downloads');
 
 if (!fs.existsSync(TEMP_DIR)) {
   fs.mkdirSync(TEMP_DIR, { recursive: true });
@@ -26,36 +19,59 @@ async function getSocialVideoInfo(url) {
     return { success: false, error: 'Invalid or restricted media URL' };
   }
 
+  const ytdlpBin = await ensureYtDlpReady();
+  const ffmpegBin = getFfmpegPath();
+  const ffmpegDir = path.dirname(ffmpegBin);
+
   return new Promise((resolve) => {
+    let resolved = false;
+    function safeResolve(d) {
+      if (resolved) return;
+      resolved = true;
+      resolve(d);
+    }
+
     const args = [
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
-      '--ffmpeg-location', BIN_DIR,
-      '--socket-timeout', '20',
+      '--ffmpeg-location', ffmpegDir,
+      '--socket-timeout', '25',
       '--',
       url,
     ];
 
-    const proc = spawn(YTDLP_BIN, args);
+    let proc;
+    try {
+      proc = spawn(ytdlpBin, args);
+    } catch (err) {
+      console.warn('[Social Media] Spawn failed:', err.message);
+      return safeResolve({ success: false, error: 'Downloader engine is initializing. Please retry in a few seconds.' });
+    }
+
     let stdout = '';
     let stderr = '';
 
     proc.stdout.on('data', d => { stdout += d.toString(); });
     proc.stderr.on('data', d => { stderr += d.toString(); });
 
+    proc.on('error', (err) => {
+      console.warn('[Social Media] yt-dlp error:', err.message);
+      safeResolve({ success: false, error: 'Failed to access downloader binary.' });
+    });
+
     const timeout = setTimeout(() => {
       if (proc.exitCode === null) {
-        proc.kill('SIGKILL');
-        resolve({ success: false, error: 'Request timed out. Please verify the URL and try again.' });
+        try { proc.kill('SIGKILL'); } catch (_) {}
+        safeResolve({ success: false, error: 'Request timed out. Please verify the URL and try again.' });
       }
     }, 45000);
 
     proc.on('close', (code) => {
       clearTimeout(timeout);
       if (code !== 0 || !stdout.trim()) {
-        console.error('[Social Media] yt-dlp error:', stderr);
-        return resolve({
+        console.error('[Social Media] yt-dlp error output:', stderr);
+        return safeResolve({
           success: false,
           error: stderr.includes('Private') ? 'This content is private.' : 'Could not fetch media. Please verify the link is public.'
         });
@@ -96,7 +112,6 @@ async function getSocialVideoInfo(url) {
             });
         }
 
-        // Add default full quality option if empty
         if (qualities.length === 0) {
           qualities.push({
             formatId: 'best',
@@ -107,7 +122,7 @@ async function getSocialVideoInfo(url) {
           });
         }
 
-        resolve({
+        safeResolve({
           success: true,
           video: {
             id: raw.id,
@@ -128,7 +143,7 @@ async function getSocialVideoInfo(url) {
         });
       } catch (err) {
         console.error('[Social Media] JSON parse error:', err);
-        resolve({ success: false, error: 'Failed to process media information.' });
+        safeResolve({ success: false, error: 'Failed to process media information.' });
       }
     });
   });
@@ -142,6 +157,10 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
     throw new Error('Invalid or restricted media URL');
   }
 
+  const ytdlpBin = await ensureYtDlpReady();
+  const ffmpegBin = getFfmpegPath();
+  const ffmpegDir = path.dirname(ffmpegBin);
+
   const tempId = crypto.randomBytes(8).toString('hex');
   const isAudio = type === 'audio';
   const outExtension = isAudio ? 'mp3' : 'mp4';
@@ -151,7 +170,7 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
   const args = [
     '--no-playlist',
     '--no-warnings',
-    '--ffmpeg-location', BIN_DIR,
+    '--ffmpeg-location', ffmpegDir,
     '-o', outputTemplate,
   ];
 
@@ -165,14 +184,24 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
   args.push('--', url);
 
   return new Promise((resolve, reject) => {
-    const proc = spawn(YTDLP_BIN, args);
+    let proc;
+    try {
+      proc = spawn(ytdlpBin, args);
+    } catch (err) {
+      return reject(new Error('Downloader engine is initializing.'));
+    }
 
     const timeout = setTimeout(() => {
       if (proc.exitCode === null) {
-        proc.kill('SIGKILL');
+        try { proc.kill('SIGKILL'); } catch (_) {}
         reject(new Error('Media download timed out.'));
       }
     }, 90000);
+
+    proc.on('error', (err) => {
+      clearTimeout(timeout);
+      reject(err);
+    });
 
     proc.on('close', (code) => {
       clearTimeout(timeout);
@@ -189,7 +218,6 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
         });
       }
 
-      // Check for any file starting with tempId
       const matches = fs.readdirSync(TEMP_DIR).filter(f => f.startsWith(`mv_${tempId}`));
       if (matches.length > 0) {
         const foundPath = path.join(TEMP_DIR, matches[0]);
