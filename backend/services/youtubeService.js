@@ -20,6 +20,12 @@ if (!fs.existsSync(TEMP_DIR)) {
 
 console.log(`[YouTube Service] Initializing on ${process.platform}. Bin directory: ${BIN_DIR}`);
 
+// ─── PRE-WARM: Ensure yt-dlp binary is downloaded at startup (not per-request) ─
+// This prevents the 45-second first-request timeout on Azure cold start
+ensureYtDlpReady()
+  .then(p => console.log(`[YouTube Service] ✅ yt-dlp ready at: ${p}`))
+  .catch(e => console.warn(`[YouTube Service] ⚠️ yt-dlp pre-warm failed: ${e.message} — JS fallback will be used`));
+
 /**
  * Format bytes to readable string (MB/GB)
  */
@@ -160,8 +166,11 @@ async function getVideoInfo(url) {
       '--no-warnings',
       '--ffmpeg-location', ffmpegDir,
       ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
-      '--extractor-args', 'youtube:player_client=tv_embedded',
-      '--extractor-retries', '5',
+      // Try multiple player clients for better extraction success rate
+      '--extractor-args', 'youtube:player_client=web,tv_embedded',
+      '--add-header', 'User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      '--extractor-retries', '3',
+      '--socket-timeout', '20',
       '--',
       url,
     ];
@@ -191,6 +200,7 @@ async function getVideoInfo(url) {
       safeResolve({ success: false, error: 'Video extraction service is initializing. Please try again in 10 seconds.' });
     });
 
+    // Reduced from 45s to 30s for faster fallback to JS extractor
     const timeout = setTimeout(async () => {
       if (proc.exitCode === null) {
         try { proc.kill('SIGKILL'); } catch (_) {}
@@ -198,7 +208,7 @@ async function getVideoInfo(url) {
         if (fallback) return safeResolve(fallback);
         safeResolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
       }
-    }, 45000);
+    }, 30000);
 
     proc.on('close', async (code) => {
       clearTimeout(timeout);
@@ -321,8 +331,10 @@ async function downloadToTempFile(url, formatId = null, type = 'video') {
       '--no-part',
       '--windows-filenames',
       ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
-      '--extractor-args', 'youtube:player_client=tv_embedded',
-      '--extractor-retries', '5',
+      '--extractor-args', 'youtube:player_client=web,tv_embedded',
+      '--add-header', 'User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      '--extractor-retries', '3',
+      '--socket-timeout', '20',
       '-o', tempTemplate,
     ];
 

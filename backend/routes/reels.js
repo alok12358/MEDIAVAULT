@@ -9,10 +9,23 @@ const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 function extractBestVideoUrl(item) {
   if (!item) return null;
 
-  // 1. Check video_versions for streams with audio (exclude video-only DASH streams)
-  if (Array.isArray(item.video_versions) && item.video_versions.length > 0) {
-    // Filter out DASH video-only streams (Instagram type 101/102 or URLs with dash_sep)
-    const audioVersions = item.video_versions.filter(v => {
+  const versions = item.video_versions;
+
+  // PRIORITY 1: type===103 = Instagram Progressive MP4 with embedded AAC audio
+  // This MUST come first — 101/102 are DASH video-only streams
+  if (Array.isArray(versions) && versions.length > 0) {
+    const type103 = versions.filter(v => v && v.url && v.type === 103);
+    if (type103.length > 0) {
+      // Among type-103 versions, pick the highest resolution
+      type103.sort((a, b) => ((b.width || 0) * (b.height || 0)) - ((a.width || 0) * (a.height || 0)));
+      console.log(`[Reels] ✅ Using type-103 progressive MP4 (with audio) — ${type103[0].width}x${type103[0].height}`);
+      return type103[0].url;
+    }
+  }
+
+  // PRIORITY 2: Any video version that is NOT a DASH video-only stream
+  if (Array.isArray(versions) && versions.length > 0) {
+    const audioVersions = versions.filter(v => {
       if (!v || !v.url) return false;
       if (v.type === 101 || v.type === 102) return false; // DASH video-only
       if (v.url.includes('_dash_sep') || v.url.includes('-dash-sep') || v.url.includes('dash_')) return false;
@@ -26,23 +39,23 @@ function extractBestVideoUrl(item) {
     }
   }
 
-  // 2. Direct fields (if not DASH)
-  if (item.video_url && typeof item.video_url === 'string' && !item.video_url.includes('dash_sep')) {
+  // PRIORITY 3: Direct video_url field (if not DASH)
+  if (item.video_url && typeof item.video_url === 'string' && !item.video_url.includes('dash')) {
     return item.video_url;
   }
-  if (item.download_url && typeof item.download_url === 'string' && !item.download_url.includes('dash_sep')) {
+  if (item.download_url && typeof item.download_url === 'string' && !item.download_url.includes('dash')) {
     return item.download_url;
   }
 
-  // 3. Carousel media if video
+  // PRIORITY 4: Nested carousel media with video
   if (item.carousel_media && Array.isArray(item.carousel_media)) {
     const firstVid = item.carousel_media.find(m => m.video_versions?.[0]?.url);
     if (firstVid) return extractBestVideoUrl(firstVid);
   }
 
-  // 4. Fallback to any valid version
-  if (Array.isArray(item.video_versions) && item.video_versions.length > 0) {
-    const valid = item.video_versions.find(v => v.url);
+  // LAST RESORT: any URL in video_versions
+  if (Array.isArray(versions) && versions.length > 0) {
+    const valid = versions.find(v => v.url);
     if (valid) return valid.url;
   }
 
@@ -130,15 +143,29 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Please provide a valid Instagram URL' });
   }
 
-  // Method 1: Try RapidAPI
+  // Method 1: Try RapidAPI (now tries multiple APIs including FastReliable)
   let rapidResult = await instagramAPI.getMediaByUrl(url);
 
   if (rapidResult.success && rapidResult.data) {
     const raw = rapidResult.data;
-    const item = raw?.data?.items?.[0] || raw?.items?.[0] || raw?.data || raw;
+    // Normalize multiple possible response shapes from different API providers
+    const item =
+      raw?.data?.items?.[0] ||
+      raw?.items?.[0] ||
+      raw?.data?.media ||
+      raw?.data?.shortcode_media ||
+      raw?.graphql?.shortcode_media ||
+      raw?.media ||
+      raw?.data ||
+      raw;
 
     const videoUrl = extractBestVideoUrl(item);
-    const thumbnailUrl = item.thumbnail_src || item.display_url || item.image_versions2?.candidates?.[0]?.url;
+    const thumbnailUrl =
+      item.thumbnail_src ||
+      item.display_url ||
+      item.image_versions2?.candidates?.[0]?.url ||
+      item.thumbnail_url ||
+      null;
 
     if (videoUrl) {
       return res.json({

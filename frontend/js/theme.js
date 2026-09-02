@@ -102,6 +102,8 @@
         window.showToast('✅ Back online!', 'success', 3000);
       }
     });
+  }
+
   // ─── Universal 1-Tap Clipboard Paste ──────────────────────────
   function initUniversalPaste() {
     document.addEventListener('click', async (e) => {

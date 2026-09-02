@@ -205,10 +205,47 @@ async function getReels(username) {
 }
 
 async function getMediaByUrl(url) {
-  // Single-reel-by-URL only works with the primary stable API
-  const api = API_POOL[1]; // StableAPI
+  // Extract shortcode from URL (works for /reel/CODE/, /p/CODE/, /tv/CODE/)
+  const shortcodeMatch = url.match(/(?:\/reel\/|\/p\/|\/tv\/)([A-Za-z0-9_-]+)/);
+  const shortcode = shortcodeMatch ? shortcodeMatch[1] : null;
+
+  // Method 1: Try FastReliable API (API_POOL[0]) with shortcode
+  if (shortcode) {
+    const api0 = API_POOL[0];
+    // Try "media" endpoint
+    const r0 = await apiGet(api0.host, 'media', { shortcode });
+    if (r0.success && r0.data) {
+      console.log('[InstagramAPI] getMediaByUrl ✅ via FastReliable media endpoint');
+      return r0;
+    }
+    // Try "post_info" endpoint as second attempt
+    const r0b = await apiGet(api0.host, 'post_info', { shortcode });
+    if (r0b.success && r0b.data) {
+      console.log('[InstagramAPI] getMediaByUrl ✅ via FastReliable post_info endpoint');
+      return r0b;
+    }
+  }
+
+  // Method 2: Try StableAPI (API_POOL[1]) — only if it's not quota-exhausted
+  const api1 = API_POOL[1];
   const type = url.includes('/reel/') ? 'reel' : 'post';
-  return apiGet(api.host, 'get_media_data.php', { reel_post_code_or_url: url, type });
+  const r1 = await apiGet(api1.host, 'get_media_data.php', { reel_post_code_or_url: url, type });
+  if (r1.success && r1.data) {
+    console.log('[InstagramAPI] getMediaByUrl ✅ via StableAPI');
+    return r1;
+  }
+
+  // Method 3: Instagram28 API fallback
+  if (shortcode) {
+    const api2 = API_POOL[2];
+    const r2 = await apiGet(api2.host, 'media_info_by_shortcode', { shortcode });
+    if (r2.success && r2.data) {
+      console.log('[InstagramAPI] getMediaByUrl ✅ via Instagram28');
+      return r2;
+    }
+  }
+
+  return { success: false, error: 'Could not fetch media. Account may be private or URL invalid.', code: 404 };
 }
 
 async function getMediaByCode(mediaCode) {

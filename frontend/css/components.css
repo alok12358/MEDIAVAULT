@@ -527,11 +527,14 @@
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  /* Prevent wrapping — let it scroll */
+  flex-wrap: nowrap;
 }
 .tabs::-webkit-scrollbar, .hero-tabs::-webkit-scrollbar { display: none; }
 
 .tab-btn, .hero-tab {
-  flex: 1 0 auto;
+  /* flex: 0 0 auto — DO NOT grow/shrink, let container scroll */
+  flex: 0 0 auto;
   padding: 8px 14px;
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
@@ -549,6 +552,21 @@
 .tab-btn.active, .hero-tab.active { background: var(--primary); color: white; box-shadow: var(--shadow-btn); }
 
 [data-theme="dark"] .tab-btn.active, [data-theme="dark"] .hero-tab.active { background: #2563eb; }
+
+/* Mobile tab size override */
+@media (max-width: 480px) {
+  .tabs, .hero-tabs {
+    gap: 3px;
+    padding: 3px;
+    border-radius: var(--radius-md);
+  }
+  .tab-btn, .hero-tab {
+    padding: 6px 10px;
+    font-size: 12px;
+    min-height: 34px;
+    gap: 4px;
+  }
+}
 
 /* ─── Badges ───────────────────────────────────────────────────── */
 .badge {
