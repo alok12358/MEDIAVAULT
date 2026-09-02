@@ -1,12 +1,16 @@
-﻿# Dependencies
+# Dependencies
 node_modules/
 backend/node_modules/
 
-# Binaries & Large Executables (GitHub has 100MB limit & servers use linux packages)
-backend/bin/
+# Binaries & Large Executables (keep Linux yt-dlp binary for Azure cloud deployment)
+backend/bin/*.exe
+backend/bin/*.dll
+backend/bin/*.zip
 *.exe
 *.dll
 *.db
+!backend/bin/yt-dlp
+!backend/bin/youtube_cookies.txt
 
 # Environment variables & secrets
 .env
