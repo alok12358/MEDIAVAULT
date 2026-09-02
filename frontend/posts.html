@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Instagram Post &amp; Photo Downloader — Download Carousels, Images &amp; Videos Free</title>
+  <meta name="description" content="Download Instagram Posts, Photos, Carousels, and Multi-Image albums in original HD quality. Free, no watermark, fast and secure." />
+  <meta name="keywords" content="instagram post downloader, download instagram photos, instagram carousel downloader, save insta pictures hd, download instagram post online" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.app/posts.html" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.app/posts.html" />
+  <meta property="og:title" content="Instagram Post &amp; Photo Downloader — Download Carousels &amp; HD Images" />
+  <meta property="og:description" content="Download Instagram Photos, Carousels, and Multi-Image albums in original HD quality online." />
+  <meta property="og:image" content="https://mediavault.app/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖼️</text></svg>" />
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/animations.css" />
+
+  <style>
+    .post-result-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-2xl);
+      overflow: hidden;
+      max-width: 600px;
+      margin: var(--space-xl) auto 0;
+      box-shadow: var(--shadow-card);
+      animation: fadeInUp 0.35s ease;
+    }
+
+    .carousel-viewer {
+      position: relative;
+      background: #0b0f19;
+      aspect-ratio: 1/1;
+      max-height: 520px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .carousel-slide {
+      width: 100%;
+      height: 100%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .carousel-slide.active {
+      display: flex;
+    }
+
+    .carousel-slide img,
+    .carousel-slide video {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .carousel-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      border: 1px solid rgba(255,255,255,0.2);
+      cursor: pointer;
+      z-index: 10;
+      transition: all 0.2s;
+    }
+
+    .carousel-nav-btn:hover {
+      background: rgba(0, 0, 0, 0.9);
+      transform: translateY(-50%) scale(1.08);
+    }
+
+    .carousel-prev { left: 12px; }
+    .carousel-next { right: 12px; }
+
+    .carousel-counter {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+      backdrop-filter: blur(4px);
+      z-index: 5;
+    }
+
+    .post-body {
+      padding: var(--space-lg);
+    }
+
+    .post-user-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--space-md);
+      padding-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .post-user-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .post-user-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--primary);
+    }
+
+    .post-user-name {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text-primary);
+    }
+
+    .post-user-handle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .carousel-thumbs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: var(--space-sm) 0;
+      margin-bottom: var(--space-md);
+      scrollbar-width: none;
+    }
+
+    .carousel-thumbs::-webkit-scrollbar { display: none; }
+
+    .carousel-thumb-item {
+      width: 54px;
+      height: 54px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      flex-shrink: 0;
+      cursor: pointer;
+      border: 2px solid transparent;
+      opacity: 0.6;
+      transition: all 0.2s;
+    }
+
+    .carousel-thumb-item.active {
+      border-color: var(--primary);
+      opacity: 1;
+      transform: scale(1.05);
+    }
+
+    .carousel-thumb-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/reels.html" class="nav-link">🎬 Reels</a>
+      <a href="/posts.html" class="nav-link active">🖼️ Posts</a>
+      <a href="/stories.html" class="nav-link">📖 Stories</a>
+      <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+      <a href="/profile.html" class="nav-link">📸 Profile</a>
+      <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
+      <a href="/facebook.html" class="nav-link">📘 Facebook</a>
+      <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
+      <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+    </div>
+
+    <div class="navbar-actions">
+      <button class="theme-toggle" id="theme-btn" title="Toggle Theme">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+      <a href="/login.html" class="btn btn-ghost btn-sm" id="nav-login" data-auth="hide">Sign In</a>
+      <a href="/signup.html" class="btn btn-primary btn-sm" id="nav-signup" data-auth="hide">Sign Up</a>
+      <div class="nav-user-info hidden" id="nav-user-info" data-auth="show">
+        <span class="user-badge" id="nav-user-badge">User</span>
+        <button class="btn btn-ghost btn-xs" id="nav-logout-btn">Logout</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile Drawer -->
+<div class="nav-backdrop" id="nav-backdrop"></div>
+<div class="nav-mobile-menu" id="nav-mobile-menu">
+  <a href="/" class="nav-link">🏠 Home</a>
+  <a href="/reels.html" class="nav-link">🎬 Reels Downloader</a>
+  <a href="/posts.html" class="nav-link active">🖼️ Posts &amp; Carousels</a>
+  <a href="/stories.html" class="nav-link">📖 Stories Downloader</a>
+  <a href="/highlights.html" class="nav-link">⭐ Highlights Downloader</a>
+  <a href="/profile.html" class="nav-link">📸 Instagram Profile</a>
+  <a href="/youtube.html" class="nav-link">▶️ YouTube Downloader</a>
+  <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
+  <a href="/tiktok.html" class="nav-link">🎵 TikTok (No Watermark)</a>
+  <a href="/twitter.html" class="nav-link">🐦 Twitter/X Video</a>
+  <a href="/pinterest.html" class="nav-link">📌 Pinterest Video</a>
+  <div class="nav-mobile-divider"></div>
+  <div class="nav-mobile-auth">
+    <a href="/login.html" class="btn btn-ghost" data-auth="hide">Sign In</a>
+    <a href="/signup.html" class="btn btn-primary" data-auth="hide">Sign Up</a>
+  </div>
+</div>
+
+<!-- ═══════════ MAIN CONTENT ═══════════ -->
+<main class="page">
+  <div class="container container-sm">
+    <header class="page-header">
+      <h1>🖼️ Instagram Post &amp; Carousel Downloader</h1>
+      <p>Download single photos, multi-image carousels, and video posts in Full HD original quality. 100% free with no watermark.</p>
+    </header>
+
+    <div class="search-card">
+      <div class="search-card-title">Paste Instagram Post Link</div>
+      <div class="search-row">
+        <input
+          type="url"
+          id="post-url-input"
+          class="input"
+          placeholder="Paste Instagram Post or Carousel link (e.g. https://instagram.com/p/...)"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-label="Instagram Post URL"
+        />
+        <button class="btn-paste" type="button" title="Paste link from clipboard">📋 Paste</button>
+        <button class="btn btn-primary" id="get-post-btn">
+          <span class="btn-text">Get Post</span>
+        </button>
+      </div>
+      <p class="search-helper">⚡ Supports single photos, multiple carousel slides, and video posts.</p>
+    </div>
+
+    <!-- Loading -->
+    <div id="post-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
+      <div class="spinner" style="margin:0 auto var(--space-md);"></div>
+      <p style="color:var(--text-muted); font-size:14px;">Fetching Instagram media...</p>
+    </div>
+
+    <!-- Error -->
+    <div id="post-error" class="hidden" style="margin:var(--space-lg) 0;">
+      <div class="alert alert-error" id="post-error-msg"></div>
+    </div>
+
+    <!-- Result Card -->
+    <div id="post-result" class="hidden">
+      <div class="post-result-card">
+        <!-- Media Viewer -->
+        <div class="carousel-viewer" id="carousel-viewer">
+          <div class="carousel-counter" id="carousel-counter">1 / 1</div>
+          <button class="carousel-nav-btn carousel-prev" id="carousel-prev" aria-label="Previous slide">❮</button>
+          <button class="carousel-nav-btn carousel-next" id="carousel-next" aria-label="Next slide">❯</button>
+          
+          <div id="carousel-slides-container" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
+            <!-- Slides dynamically injected -->
+          </div>
+        </div>
+
+        <div class="post-body">
+          <!-- Thumbnail Bar for Carousels -->
+          <div class="carousel-thumbs hidden" id="carousel-thumbs"></div>
+
+          <!-- User info -->
+          <div class="post-user-row">
+            <div class="post-user-info">
+              <img src="" alt="Avatar" class="post-user-avatar" id="post-avatar" />
+              <div>
+                <div class="post-user-name" id="post-username">@instagram_user</div>
+                <div class="post-user-handle" id="post-fullname">Instagram Creator</div>
+              </div>
+            </div>
+            <div style="font-size:12px; color:var(--text-muted);" id="post-stats">❤️ 0 &bull; 💬 0</div>
+          </div>
+
+          <!-- Caption -->
+          <p id="post-caption" style="font-size:13px; color:var(--text-secondary); line-height:1.5; margin-bottom:var(--space-md); max-height:80px; overflow-y:auto;"></p>
+
+          <!-- Download Action Buttons -->
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-primary" id="download-current-btn" style="flex:2; min-height:46px;">
+              ⬇️ Download Current Slide (HD)
+            </button>
+            <button class="btn btn-secondary hidden" id="download-all-btn" style="flex:1; min-height:46px;">
+              📦 Download All
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="/js/api.js"></script>
+<script src="/js/download.js"></script>
+<script src="/js/theme.js"></script>
+<script src="/js/posts.js"></script>
+</body>
+</html>

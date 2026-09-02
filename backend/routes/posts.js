@@ -1,93 +1,179 @@
 const express = require('express');
 const router = express.Router();
 const instagramAPI = require('../services/instagramAPI');
+const socialService = require('../services/socialMediaService');
 const { cacheMiddleware } = require('../middleware/cache');
-const { anonLimiter } = require('../middleware/rateLimit');
+const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
+
+// ─── Normalise Post Item ──────────────────────────────────────────
+function normalisePost(media) {
+  if (!media) return null;
+
+  // Detect media type: 1 = Image, 2 = Video, 8 = Carousel
+  const isVideo = media.media_type === 2 || media.is_video || !!media.video_versions;
+  const isCarousel = media.media_type === 8 || (Array.isArray(media.carousel_media) && media.carousel_media.length > 0);
+
+  // Highest quality photo
+  let highResImage = null;
+  if (media.image_versions2?.candidates?.length > 0) {
+    const sorted = [...media.image_versions2.candidates].sort((a, b) => ((b.width || 0) * (b.height || 0)) - ((a.width || 0) * (a.height || 0)));
+    highResImage = sorted[0]?.url;
+  }
+  highResImage = highResImage || media.display_url || media.thumbnail_src || null;
+
+  // Best video stream (with audio prioritized: type 103)
+  let videoUrl = null;
+  if (isVideo && Array.isArray(media.video_versions)) {
+    const type103 = media.video_versions.find(v => v.type === 103 && v.url);
+    if (type103) {
+      videoUrl = type103.url;
+    } else {
+      const validAudio = media.video_versions.filter(v => v.type !== 101 && v.type !== 102 && !v.url.includes('_dash_sep'));
+      if (validAudio.length > 0) {
+        validAudio.sort((a, b) => ((b.width || 0) * (b.height || 0)) - ((a.width || 0) * (a.height || 0)));
+        videoUrl = validAudio[0].url;
+      } else {
+        videoUrl = media.video_versions[0]?.url || media.video_url;
+      }
+    }
+  } else if (isVideo) {
+    videoUrl = media.video_url || null;
+  }
+
+  // Carousel items
+  let carouselItems = null;
+  if (isCarousel && Array.isArray(media.carousel_media)) {
+    carouselItems = media.carousel_media.map((item, idx) => {
+      const itemIsVideo = item.media_type === 2 || !!item.video_versions;
+      let itemImage = null;
+      if (item.image_versions2?.candidates?.length > 0) {
+        itemImage = item.image_versions2.candidates[0].url;
+      }
+
+      let itemVideo = null;
+      if (itemIsVideo && item.video_versions?.length > 0) {
+        const item103 = item.video_versions.find(v => v.type === 103 && v.url);
+        itemVideo = item103 ? item103.url : item.video_versions[0].url;
+      }
+
+      return {
+        index: idx + 1,
+        type: itemIsVideo ? 'video' : 'image',
+        imageUrl: itemImage || item.display_url,
+        videoUrl: itemVideo,
+        downloadUrl: itemIsVideo ? itemVideo : (itemImage || item.display_url),
+        width: item.original_width || item.dimensions?.width,
+        height: item.original_height || item.dimensions?.height,
+      };
+    });
+  }
+
+  return {
+    id:            media.id || media.pk || media.code,
+    code:          media.code || media.shortcode,
+    type:          isCarousel ? 'carousel' : (isVideo ? 'video' : 'image'),
+    caption:       media.caption?.text || media.accessibility_caption || media.description || '',
+    likeCount:     media.like_count || media.edge_media_preview_like?.count || 0,
+    commentCount:  media.comment_count || media.edge_media_to_comment?.count || 0,
+    timestamp:     media.taken_at || media.taken_at_timestamp,
+    imageUrl:      highResImage,
+    videoUrl:      videoUrl,
+    downloadUrl:   isVideo ? videoUrl : highResImage,
+    carouselItems: carouselItems,
+    username:      media.user?.username || media.owner?.username,
+    userFullName:  media.user?.full_name || media.owner?.full_name,
+    userProfilePic: media.user?.profile_pic_url,
+  };
+}
 
 /**
  * GET /api/posts/:username
- * Returns recent posts grid for a public profile
+ * Returns Instagram posts (photos, carousels, videos) for a profile
  */
 router.get('/:username', anonLimiter, cacheMiddleware('posts'), async (req, res) => {
   const { username } = req.params;
   const cleanUsername = username.replace(/^@/, '').trim();
 
-  const result = await instagramAPI.getPosts(cleanUsername);
+  const result = await instagramAPI.getFeed(cleanUsername);
 
   if (!result.success) {
-    return res.status(result.code || 500).json({ error: result.error });
+    // Fallback to getProfile which includes posts
+    const profileRes = await instagramAPI.getProfile(cleanUsername);
+    if (profileRes.success) {
+      const postsRaw = profileRes.data?.user_data?.edge_owner_to_timeline_media?.edges || [];
+      const posts = postsRaw.map(e => normalisePost(e.node)).filter(Boolean);
+      return res.json({ success: true, posts, count: posts.length });
+    }
+    return res.status(result.code || 500).json({ error: result.error || 'Failed to fetch posts' });
   }
 
-  const raw = result.data?.data || result.data || {};
-  const items = raw?.items || raw?.edge_owner_to_timeline_media?.edges || [];
+  const raw = result.data;
+  let items = [];
 
-  const posts = items.map((item) => {
-    const node = item.node || item;
-    return {
-      id: node.id || node.pk,
-      code: node.shortcode || node.code,
-      url: `https://www.instagram.com/p/${node.shortcode || node.code}/`,
-      type: node.media_type === 2 ? 'video' : (node.__typename === 'GraphSidecar' || node.media_type === 8) ? 'carousel' : 'image',
-      thumbnailUrl: node.display_url || node.image_versions2?.candidates?.[0]?.url || node.thumbnail_url,
-      videoUrl: node.video_url || node.video_versions?.[0]?.url || null,
-      caption: node.edge_media_to_caption?.edges?.[0]?.node?.text || node.caption?.text || '',
-      likeCount: node.edge_liked_by?.count || node.like_count || 0,
-      commentCount: node.edge_media_to_comment?.count || node.comment_count || 0,
-      timestamp: node.taken_at_timestamp || node.taken_at,
-      isVideo: node.is_video || node.media_type === 2,
-      carouselCount: node.edge_sidecar_to_children?.edges?.length || null,
-    };
-  });
+  if (Array.isArray(raw?.items)) {
+    items = raw.items.map(i => i?.media || i).filter(Boolean);
+  } else if (Array.isArray(raw?.data?.items)) {
+    items = raw.data.items.map(i => i?.media || i).filter(Boolean);
+  }
 
+  const posts = items.map(normalisePost).filter(Boolean);
   res.json({ success: true, posts, count: posts.length });
 });
 
 /**
- * GET /api/posts/single?url=...
- * Returns single post data by URL
+ * GET /api/posts/single/info?url=…
+ * Resolves any Instagram Post link (/p/ or /reel/)
  */
 router.get('/single/info', anonLimiter, async (req, res) => {
-  const { url } = req.query;
+  let { url } = req.query;
 
-  if (!url) {
-    return res.status(400).json({ error: 'Post URL is required' });
-  }
+  if (!url) return res.status(400).json({ error: 'Instagram Post URL is required' });
+  url = url.trim();
+  if (url.startsWith('//')) url = 'https:' + url;
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
 
   if (!url.includes('instagram.com')) {
-    return res.status(400).json({ error: 'Please provide a valid Instagram URL' });
+    return res.status(400).json({ error: 'Please provide a valid Instagram post URL' });
   }
 
-  const result = await instagramAPI.getMediaByUrl(url);
+  // Method 1: Try RapidAPI Stable single post
+  try {
+    const result = await instagramAPI.getMediaByUrl(url);
+    if (result.success && result.data) {
+      const raw = result.data;
+      const item = raw?.data?.items?.[0] || raw?.items?.[0] || raw?.data || raw;
+      const post = normalisePost(item);
+      if (post) return res.json({ success: true, post });
+    }
+  } catch (_) {}
 
-  if (!result.success) {
-    return res.status(result.code || 500).json({ error: result.error });
-  }
+  // Method 2: Fallback to socialMediaService
+  try {
+    const fallbackResult = await socialService.getSocialVideoInfo(url);
+    if (fallbackResult.success && fallbackResult.video) {
+      const v = fallbackResult.video;
+      return res.json({
+        success: true,
+        post: {
+          id:            v.id || 'post_' + Date.now(),
+          code:          v.id || '',
+          type:          'video',
+          caption:       v.title || v.description || '',
+          likeCount:     v.likeCount || 0,
+          commentCount:  v.commentCount || 0,
+          imageUrl:      v.thumbnail,
+          videoUrl:      v.videoUrl,
+          downloadUrl:   v.videoUrl,
+          carouselItems: null,
+          username:      v.uploader || 'instagram_user',
+          userFullName:  v.uploader || 'Instagram User',
+          userProfilePic: v.uploaderAvatar || null,
+        }
+      });
+    }
+  } catch (_) {}
 
-  const raw = result.data?.data || result.data || {};
-  const item = raw?.items?.[0] || raw;
-
-  const post = {
-    id: item.id || item.pk,
-    code: item.code || item.shortcode,
-    type: item.media_type === 2 ? 'video' : item.media_type === 8 ? 'carousel' : 'image',
-    thumbnailUrl: item.image_versions2?.candidates?.[0]?.url || item.display_url,
-    videoUrl: item.video_versions?.[0]?.url || null,
-    caption: item.caption?.text || '',
-    likeCount: item.like_count || 0,
-    commentCount: item.comment_count || 0,
-    timestamp: item.taken_at,
-    username: item.user?.username,
-    userProfilePic: item.user?.profile_pic_url,
-    // Carousel support
-    carouselItems: item.carousel_media?.map(m => ({
-      id: m.id,
-      type: m.media_type === 2 ? 'video' : 'image',
-      url: m.video_versions?.[0]?.url || m.image_versions2?.candidates?.[0]?.url,
-      thumbnailUrl: m.image_versions2?.candidates?.[0]?.url,
-    })) || null,
-  };
-
-  res.json({ success: true, post });
+  res.status(500).json({ error: 'Could not fetch Instagram post. Please verify the link is public.' });
 });
 
 module.exports = router;

@@ -286,20 +286,31 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   display: flex;
   align-items: center;
   gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 4px 0;
+}
+
+.navbar-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
+  padding: 6px 11px;
   border-radius: var(--radius-md);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
   transition: all var(--transition-fast);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nav-link:hover {
@@ -325,6 +336,9 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   align-items: center;
   gap: var(--space-sm);
   flex-shrink: 0;
+  z-index: 5;
+  background: var(--bg-primary);
+  padding-left: 6px;
 }
 
 /* Mobile Hamburger Button */
@@ -524,7 +538,7 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
 }
 
 /* ─── Responsive Breakpoints ─────────────────────────────────── */
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   .navbar-nav { display: none !important; }
   .nav-hamburger { display: flex !important; }
   .navbar-inner { justify-content: space-between; }

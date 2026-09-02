@@ -32,13 +32,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isYouTubeUrl(urlInput.value.trim())) doFetch();
   }, 120));
 
+  function normalizeUrl(input) {
+    let u = (input || '').trim();
+    if (u.startsWith('//')) u = 'https:' + u;
+    if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+    return u;
+  }
+
   function doFetch() {
-    const url = urlInput.value.trim();
+    let url = normalizeUrl(urlInput.value);
     if (!url) { urlInput.focus(); return; }
     if (!isYouTubeUrl(url)) {
       showToast('Please paste a valid YouTube or Shorts link', 'error');
       return;
     }
+    urlInput.value = url;
     history.replaceState({}, '', `?url=${encodeURIComponent(url)}`);
     fetchVideo(url);
   }

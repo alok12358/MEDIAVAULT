@@ -21,6 +21,7 @@ const API_POOL = [
       highlightItems: { path: 'highlight_stories', params: (id) => ({ highlight_id: id }) },
       followers:  { path: 'followers',  params: (id, cursor) => ({ user_id: id, ...(cursor ? { next_cursor: cursor } : {}) }), needsId: true },
       following:  { path: 'following',  params: (id, cursor) => ({ user_id: id, ...(cursor ? { next_cursor: cursor } : {}) }), needsId: true },
+      feed:       { path: 'feed',       params: (id) => ({ user_id: id }), needsId: true },
     },
   },
   {
@@ -257,6 +258,14 @@ async function getFollowing(username, cursor = null) {
   return withFallback('following', username, userId, cursor);
 }
 
+async function getFeed(username) {
+  const userId = await resolveUserId(username);
+  if (!userId) {
+    return { success: false, error: 'Could not resolve user ID for this username.', code: 404 };
+  }
+  return withFallback('feed', username, userId);
+}
+
 // ─── Error Handler ─────────────────────────────────────────────────────────────
 function handleApiError(error, method) {
   const status  = error.response?.status;
@@ -278,6 +287,7 @@ function handleApiError(error, method) {
 module.exports = {
   getProfile,
   getPosts,
+  getFeed,
   getReels,
   getMediaByUrl,
   getMediaByCode,
