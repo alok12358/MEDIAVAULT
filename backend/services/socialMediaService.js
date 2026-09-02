@@ -80,14 +80,44 @@ async function getSocialVideoInfo(url) {
       try {
         const raw = JSON.parse(stdout.trim().split('\n')[0]);
         
-        // Find best video stream URL
-        let bestVideoUrl = raw.url || null;
-        if (!bestVideoUrl && Array.isArray(raw.formats)) {
-          const videoFormats = raw.formats.filter(f => f.vcodec !== 'none' && f.url);
-          if (videoFormats.length > 0) {
-            videoFormats.sort((a, b) => (b.height || 0) - (a.height || 0));
-            bestVideoUrl = videoFormats[0].url;
+        // Find best video stream URL that has embedded audio
+        let bestVideoUrl = null;
+
+        if (Array.isArray(raw.formats)) {
+          const progressiveFormats = raw.formats.filter(f => {
+            if (!f || !f.url) return false;
+            if (f.vcodec === 'none') return false; // audio-only
+            if (f.acodec === 'none') return false; // video-only DASH
+            if (f.format_id && f.format_id.startsWith('dash-') && f.format_id.endsWith('v')) return false;
+
+            // Check Instagram efg parameter
+            try {
+              const u = new URL(f.url);
+              const efg = u.searchParams.get('efg');
+              if (efg) {
+                const decoded = Buffer.from(efg, 'base64').toString();
+                if (decoded.includes('progressive')) return true;
+                if (decoded.includes('dash_r2') || decoded.includes('ig-xpvds')) return false;
+              }
+            } catch (_) {}
+
+            return !f.format_id.startsWith('dash-') && (f.ext === 'mp4' || f.acodec !== 'none');
+          });
+
+          if (progressiveFormats.length > 0) {
+            progressiveFormats.sort((a, b) => ((b.width || 0) * (b.height || 0)) - ((a.width || 0) * (a.height || 0)));
+            bestVideoUrl = progressiveFormats[0].url;
           }
+        }
+
+        // Fallback: if raw.url is not a DASH video-only stream
+        if (!bestVideoUrl && raw.url && !raw.url.includes('dash_r2') && raw.acodec !== 'none') {
+          bestVideoUrl = raw.url;
+        }
+
+        // Final fallback
+        if (!bestVideoUrl) {
+          bestVideoUrl = raw.url || (raw.formats && raw.formats.find(f => f.url)?.url) || null;
         }
 
         const qualities = [];

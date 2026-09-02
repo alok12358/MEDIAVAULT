@@ -10,8 +10,26 @@ try {
   ytdlCore = require('@distube/ytdl-core');
 } catch (_) {}
 
-const TEMP_DIR   = path.join(__dirname, '..', 'temp_downloads');
-const COOKIES_FILE = path.join(BIN_DIR, 'youtube_cookies.txt');
+const TEMP_DIR = path.join(__dirname, '..', 'temp_downloads');
+
+function resolveCookiesFile() {
+  const candidates = [
+    path.join(BIN_DIR, 'youtube_cookies.txt'),
+    path.join(__dirname, '..', '..', 'frontend', 'export.txt'),
+    path.join(__dirname, '..', 'youtube_cookies.txt'),
+  ];
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c) && fs.statSync(c).size > 50) return c;
+    } catch (_) {}
+  }
+  return null;
+}
+
+const COOKIES_FILE = resolveCookiesFile();
+if (COOKIES_FILE) {
+  console.log(`[YouTube Service] 🍪 Using cookies from: ${COOKIES_FILE}`);
+}
 
 // Ensure temp_downloads directory exists
 if (!fs.existsSync(TEMP_DIR)) {
@@ -21,7 +39,6 @@ if (!fs.existsSync(TEMP_DIR)) {
 console.log(`[YouTube Service] Initializing on ${process.platform}. Bin directory: ${BIN_DIR}`);
 
 // ─── PRE-WARM: Ensure yt-dlp binary is downloaded at startup (not per-request) ─
-// This prevents the 45-second first-request timeout on Azure cold start
 ensureYtDlpReady()
   .then(p => console.log(`[YouTube Service] ✅ yt-dlp ready at: ${p}`))
   .catch(e => console.warn(`[YouTube Service] ⚠️ yt-dlp pre-warm failed: ${e.message} — JS fallback will be used`));
@@ -217,13 +234,19 @@ async function getVideoInfo(url) {
         const fallback = await getInfoViaYtdlCore(url);
         if (fallback) return safeResolve(fallback);
 
+        const errLower = (stderr || '').toLowerCase();
+        let userFacingError = 'Could not fetch video info. Please check the URL.';
+        if (errLower.includes('unavailable') || errLower.includes('does not exist')) {
+          userFacingError = 'This YouTube video is unavailable or has been removed by the creator. Please check the link.';
+        } else if (errLower.includes('private')) {
+          userFacingError = 'This YouTube video is private. Only authorized viewers can access it.';
+        } else if (errLower.includes('sign in') || errLower.includes('bot')) {
+          userFacingError = 'YouTube requires sign-in verification for this video. Please try another video.';
+        }
+
         return safeResolve({
           success: false,
-          error: stderr.includes('Private video')
-            ? 'This video is private.'
-            : stderr.includes('Video unavailable')
-            ? 'This video is unavailable.'
-            : 'Could not fetch video info. Please check the URL.',
+          error: userFacingError,
         });
       }
 
