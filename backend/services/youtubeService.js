@@ -341,19 +341,19 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
       resolve(data);
     }
 
-    // tv_embedded client gives full 1080p, 720p, 480p, 360p, and 4K without web bot verification
-    const clientProfiles = ['tv_embedded', 'android', 'default,-web'];
-    const playerClients = clientProfiles[clientAttempt] || 'tv_embedded';
+    const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
+    const clientProfiles = ['android_creator', 'web', 'default'];
+    const playerClients = clientProfiles[clientAttempt] || 'android_creator';
 
     const args = [
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
-      '--extractor-args', `youtube:player_client=${playerClients}`,
+      ...(playerClients !== 'default' ? ['--extractor-args', `youtube:player_client=${playerClients}`] : []),
       '--js-runtimes', `node:${process.execPath}`,
-      '--ffmpeg-location', ffmpegDir,
+      ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-      '--socket-timeout', '15',
+      '--socket-timeout', '20',
       '--',
       url,
     ];
@@ -588,8 +588,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['default', 'android_creator', 'web'];
-    const selectedProfile = clientProfiles[clientAttempt] || 'default';
+    const clientProfiles = ['android_creator', 'web', 'default'];
+    const selectedProfile = clientProfiles[clientAttempt] || 'android_creator';
 
     const tempId = crypto.randomBytes(8).toString('hex');
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
