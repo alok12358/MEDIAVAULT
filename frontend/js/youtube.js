@@ -481,13 +481,17 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadedAt: new Date().toISOString(),
       });
 
-      // Trigger download stream
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.setAttribute('download', filename);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      // Direct location trigger (works 100% natively on iOS Safari & Android Chrome)
+      try {
+        window.location.assign(downloadUrl);
+      } catch (_) {
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => document.body.removeChild(link), 1000);
+      }
 
       setTimeout(() => {
         isDownloading = false;
