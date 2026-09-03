@@ -312,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .substring(0, 80);
     const filename = `${safeTitle}.${ext}`;
 
-    const url = urlInput.value.trim();
+    const url = currentVideo?.resolvedUrl || currentVideo?.webpageUrl || urlInput.value.trim();
     const qs = new URLSearchParams({
       url,
       type: isAudio ? 'audio' : 'video',

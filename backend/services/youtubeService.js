@@ -562,6 +562,14 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       if (code !== 0) {
         console.warn(`[YouTube] Download failed with code ${code}, stderr:`, stderr.trim());
 
+        const errLower = (stderr || '').toLowerCase();
+        const isUnavailable = errLower.includes('unavailable') || errLower.includes('does not exist');
+
+        if (isUnavailable) {
+          cleanupTempFiles(tempId);
+          return reject(new Error('Video unavailable. This video is unavailable'));
+        }
+
         // Retry without cookies if cookies failed
         if (useCookies && cookiesFile) {
           console.log('[YouTube Download] Download with cookies failed, retrying without cookies...');
@@ -574,6 +582,9 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
           cleanupTempFiles(tempId);
           return downloadToTempFileInternal(url, formatId, type, clientAttempt + 1, false).then(resolve).catch(reject);
         }
+
+        cleanupTempFiles(tempId);
+        return reject(new Error(stderr.trim() || 'Download failed'));
       }
 
       let finalFilePath = expectedPath;
