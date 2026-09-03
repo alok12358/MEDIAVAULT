@@ -6,6 +6,13 @@ const helmet     = require('helmet');
 const compression = require('compression');
 const config     = require('./config');
 
+process.on('uncaughtException', (err) => {
+  console.error('[FATAL ERROR] Uncaught Exception:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[FATAL ERROR] Unhandled Rejection:', reason);
+});
+
 // ─── Validate critical env vars on startup ───────────────────────────────────
 if (!process.env.RAPIDAPI_KEY || process.env.RAPIDAPI_KEY === 'your_rapidapi_key_here') {
   console.warn('\n⚠️  WARNING: RAPIDAPI_KEY not set. Instagram features will fail.\n');
