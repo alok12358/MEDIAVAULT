@@ -610,7 +610,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     } else if (formatId && formatId.includes('1080')) {
       formatSelector = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/best';
     } else if (formatId && formatId.includes('720')) {
-      formatSelector = '22/bestvideo[height<=720]+bestaudio/best[height<=720]/best';
+      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
     } else if (formatId && formatId.includes('480')) {
       formatSelector = 'bestvideo[height<=480]+bestaudio/best[height<=480]/best';
     } else if (formatId && formatId.includes('360')) {
@@ -620,7 +620,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
         ? `${formatId}/bestvideo+bestaudio/best`
         : `${formatId}+bestaudio/bestvideo+bestaudio/best`;
     } else {
-      formatSelector = '18/22/bestvideo[height<=720]+bestaudio/best[height<=720]/best';
+      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
     }
 
     let args = [
@@ -630,7 +630,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       '--no-mtime',
       '--no-part',
       ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
-      '--extractor-args', `youtube:player_client=${playerClients}`,
+      ...(clientAttempt > 0 ? ['--extractor-args', 'youtube:player_client=ios,web'] : []),
       '--js-runtimes', `node:${process.execPath}`,
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '35',

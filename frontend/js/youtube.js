@@ -481,9 +481,16 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadedAt: new Date().toISOString(),
       });
 
-      // Direct location trigger (works 100% natively on iOS Safari & Android Chrome)
+      // Background download trigger (prevents whole tab from redirecting to raw json error)
       try {
-        window.location.assign(downloadUrl);
+        let dlFrame = document.getElementById('yt-download-iframe');
+        if (!dlFrame) {
+          dlFrame = document.createElement('iframe');
+          dlFrame.id = 'yt-download-iframe';
+          dlFrame.style.display = 'none';
+          document.body.appendChild(dlFrame);
+        }
+        dlFrame.src = downloadUrl;
       } catch (_) {
         const link = document.createElement('a');
         link.href = downloadUrl;
