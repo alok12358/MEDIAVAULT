@@ -1,0 +1,22 @@
+name: Auto Deploy to AWS Lightsail
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Lightsail via SSH
+        uses: appleboy/ssh-action@master
+        with:
+          host: 13.126.241.62
+          username: ubuntu
+          key: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          script: |
+            cd /home/ubuntu/MEDIAVAULT
+            git pull origin main
+            npm install --omit=dev
+            pm2 restart mediavault
