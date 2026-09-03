@@ -51,12 +51,6 @@ function resolveCookiesFile() {
   for (const c of candidates) {
     try {
       if (fs.existsSync(c) && fs.statSync(c).size > 50) {
-        if (process.platform !== 'win32') {
-          try { if (fs.existsSync(tmpCookies)) fs.unlinkSync(tmpCookies); } catch (_) {}
-          fs.copyFileSync(c, tmpCookies);
-          try { fs.chmodSync(tmpCookies, 0o666); } catch (_) {}
-          return tmpCookies;
-        }
         return c;
       }
     } catch (_) {}
