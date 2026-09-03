@@ -71,6 +71,10 @@ function getFfmpegPath() {
   }
 
   // Option E: System PATH
+  if (!isWindows) {
+    if (fs.existsSync('/usr/bin/ffmpeg')) return '/usr/bin/ffmpeg';
+    if (fs.existsSync('/usr/local/bin/ffmpeg')) return '/usr/local/bin/ffmpeg';
+  }
   return 'ffmpeg';
 }
 
@@ -152,7 +156,11 @@ function getYtDlpPathSync() {
     return 'yt-dlp.exe';
   }
 
-  // Linux / Azure App Service
+  // Linux / Cloud / Lightsail
+  // Step 0: Check standard system install paths
+  if (fs.existsSync('/usr/local/bin/yt-dlp')) return '/usr/local/bin/yt-dlp';
+  if (fs.existsSync('/usr/bin/yt-dlp')) return '/usr/bin/yt-dlp';
+
   // Step 1: If /tmp/yt-dlp exists and is valid (> 10MB standalone binary), use it
   if (fs.existsSync(TMP_YT_DLP)) {
     try {

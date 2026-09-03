@@ -21,7 +21,7 @@ async function getSocialVideoInfo(url) {
 
   const ytdlpBin = await ensureYtDlpReady();
   const ffmpegBin = getFfmpegPath();
-  const ffmpegDir = path.dirname(ffmpegBin);
+  const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
 
   return new Promise((resolve) => {
     let resolved = false;
@@ -35,7 +35,7 @@ async function getSocialVideoInfo(url) {
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
-      '--ffmpeg-location', ffmpegDir,
+      ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       '--socket-timeout', '25',
       '--',
       url,
@@ -189,7 +189,7 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
 
   const ytdlpBin = await ensureYtDlpReady();
   const ffmpegBin = getFfmpegPath();
-  const ffmpegDir = path.dirname(ffmpegBin);
+  const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
 
   const tempId = crypto.randomBytes(8).toString('hex');
   const isAudio = type === 'audio';
@@ -200,7 +200,7 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
   const args = [
     '--no-playlist',
     '--no-warnings',
-    '--ffmpeg-location', ffmpegDir,
+    ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
     '-o', outputTemplate,
   ];
 

@@ -581,7 +581,7 @@ async function downloadToTempFile(url, formatId = null, type = 'video') {
 function downloadToTempFileInternal(url, formatId = null, type = 'video', clientAttempt = 0, useCookies = true) {
   const ytdlpBin = getYtDlpPathSync();
   const ffmpegBin = getFfmpegPath();
-  const ffmpegDir = path.dirname(ffmpegBin);
+  const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
   return new Promise((resolve, reject) => {
@@ -624,12 +624,12 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     }
 
     let args = [
-      '--ffmpeg-location', ffmpegDir,
+      ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       '--no-playlist',
       '--no-warnings',
       '--no-mtime',
       '--no-part',
-      '--windows-filenames',
+      ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
       '--extractor-args', `youtube:player_client=${playerClients}`,
       '--js-runtimes', `node:${process.execPath}`,
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
