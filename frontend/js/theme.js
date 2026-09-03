@@ -42,39 +42,59 @@
 
   // ─── Universal Mobile Hamburger & Drawer Handler ──────────────
   function initMobileNav() {
-    const hamburger = document.getElementById('nav-hamburger') || document.querySelector('.nav-hamburger');
+    let hamburger = document.getElementById('nav-hamburger') || document.querySelector('.nav-hamburger');
     let mobileMenu = document.getElementById('nav-mobile-menu') || document.querySelector('.nav-mobile-menu');
 
-    if (!hamburger) return;
+    function ensureElements() {
+      if (!hamburger) hamburger = document.getElementById('nav-hamburger') || document.querySelector('.nav-hamburger');
+      if (!mobileMenu) mobileMenu = document.getElementById('nav-mobile-menu') || document.querySelector('.nav-mobile-menu');
 
-    // Move drawer to document.body so navbar's backdrop-filter & z-index cannot trap it
-    if (mobileMenu && mobileMenu.parentElement !== document.body) {
-      document.body.appendChild(mobileMenu);
+      // Move drawer to document.body so navbar's backdrop-filter cannot trap it
+      if (mobileMenu && mobileMenu.parentElement !== document.body) {
+        document.body.appendChild(mobileMenu);
+      }
+
+      // Ensure backdrop exists on document.body
+      let backdrop = document.getElementById('nav-backdrop') || document.querySelector('.nav-backdrop');
+      if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'nav-backdrop';
+        backdrop.className = 'nav-backdrop';
+        document.body.appendChild(backdrop);
+      } else if (backdrop.parentElement !== document.body) {
+        document.body.appendChild(backdrop);
+      }
+
+      return { hamburger, mobileMenu, backdrop };
     }
 
-    // Ensure backdrop exists on document.body
-    let backdrop = document.getElementById('nav-backdrop') || document.querySelector('.nav-backdrop');
-    if (!backdrop) {
-      backdrop = document.createElement('div');
-      backdrop.id = 'nav-backdrop';
-      backdrop.className = 'nav-backdrop';
-      document.body.appendChild(backdrop);
-    } else if (backdrop.parentElement !== document.body) {
-      document.body.appendChild(backdrop);
+    const initial = ensureElements();
+    if (initial.backdrop) {
+      initial.backdrop.onclick = function(e) {
+        if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (_) {} }
+        window.closeMobileMenu();
+      };
     }
 
     function toggleMenu(forceClose = false) {
-      if (!mobileMenu) return;
-      const isOpen = forceClose ? false : !mobileMenu.classList.contains('open');
+      const { hamburger: h, mobileMenu: m, backdrop: b } = ensureElements();
+      if (!m) return;
+      const isOpen = forceClose ? false : !m.classList.contains('open');
       
-      mobileMenu.classList.toggle('open', isOpen);
-      backdrop.classList.toggle('open', isOpen);
-      hamburger.classList.toggle('open', isOpen);
-      hamburger.setAttribute('aria-expanded', String(isOpen));
+      m.classList.toggle('open', isOpen);
+      if (b) b.classList.toggle('open', isOpen);
+      if (h) {
+        h.classList.toggle('open', isOpen);
+        h.setAttribute('aria-expanded', String(isOpen));
+      }
       document.body.style.overflow = isOpen ? 'hidden' : '';
     }
 
+    let lastToggleTime = 0;
     window.toggleMobileMenu = function(e) {
+      const now = Date.now();
+      if (now - lastToggleTime < 350) return; // Prevent rapid double-firing on touch screens
+      lastToggleTime = now;
       if (e) {
         try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
       }
@@ -89,12 +109,13 @@
     };
 
     // Direct binding guarantees mobile execution
-    hamburger.onclick = window.toggleMobileMenu;
-    backdrop.onclick = window.closeMobileMenu;
+    if (initial.hamburger) {
+      initial.hamburger.onclick = window.toggleMobileMenu;
+    }
 
     // Close when clicking any nav link inside drawer
-    if (mobileMenu) {
-      mobileMenu.querySelectorAll('a').forEach(link => {
+    if (initial.mobileMenu) {
+      initial.mobileMenu.querySelectorAll('a').forEach(link => {
         link.addEventListener('click', () => toggleMenu(true));
       });
     }

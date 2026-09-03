@@ -98,10 +98,10 @@
 
   /* Z-Index Hierarchy */
   --z-base:     1;
-  --z-sticky:   1000;
   --z-backdrop: 1100;
   --z-drawer:   1200;
-  --z-modal:    1300;
+  --z-sticky:   1300;
+  --z-modal:    1400;
   --z-toast:    2000;
   --z-overlay:  3000;
 }

@@ -20,9 +20,9 @@
   <meta property="og:site_name" content="MediaVault" />
 
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖼️</text></svg>" />
-  <link rel="stylesheet" href="/css/main.css" />
-  <link rel="stylesheet" href="/css/components.css" />
-  <link rel="stylesheet" href="/css/animations.css" />
+  <link rel="stylesheet" href="/css/main.css?v=30.0" />
+  <link rel="stylesheet" href="/css/components.css?v=30.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=30.0" />
 
   <style>
     .post-result-card {
@@ -208,7 +208,7 @@
 
     <div class="navbar-actions">
       <button class="theme-toggle" id="theme-btn" title="Toggle Theme">🌙</button>
-      <button class="nav-hamburger" id="nav-hamburger" aria-label="Toggle navigation">
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Toggle navigation" onclick="window.toggleMobileMenu && window.toggleMobileMenu(event)">
         <span></span><span></span><span></span>
       </button>
       <a href="/login.html" class="btn btn-ghost btn-sm" id="nav-login" data-auth="hide">Sign In</a>
@@ -330,9 +330,9 @@
   </div>
 </main>
 
-<script src="/js/api.js"></script>
-<script src="/js/download.js"></script>
-<script src="/js/theme.js"></script>
-<script src="/js/posts.js"></script>
+<script src="/js/api.js?v=30.0"></script>
+<script src="/js/download.js?v=30.0"></script>
+<script src="/js/theme.js?v=30.0"></script>
+<script src="/js/posts.js?v=30.0"></script>
 </body>
 </html>
