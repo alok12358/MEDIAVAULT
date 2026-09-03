@@ -13,19 +13,26 @@ try {
 const TEMP_DIR = path.join(__dirname, '..', 'temp_downloads');
 
 function resolveCookiesFile() {
+  const tmpCookies = path.join(process.platform === 'win32' ? TEMP_DIR : '/tmp', 'youtube_cookies.txt');
+
   // Support Environment Variable (e.g. set in Azure App Service Application Settings)
   if (process.env.YOUTUBE_COOKIES && process.env.YOUTUBE_COOKIES.trim().length > 50) {
     try {
-      const envPath = path.join(process.platform === 'win32' ? TEMP_DIR : '/tmp', 'youtube_cookies.txt');
-      fs.writeFileSync(envPath, process.env.YOUTUBE_COOKIES.trim(), 'utf8');
-      return envPath;
+      let raw = process.env.YOUTUBE_COOKIES.trim();
+      if (raw.includes('\\n') && !raw.includes('\n')) {
+        raw = raw.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n');
+      }
+      fs.writeFileSync(tmpCookies, raw, 'utf8');
+      try { fs.chmodSync(tmpCookies, 0o644); } catch (_) {}
+      return tmpCookies;
     } catch (_) {}
   }
   if (process.env.YOUTUBE_COOKIES_BASE64) {
     try {
-      const envPath = path.join(process.platform === 'win32' ? TEMP_DIR : '/tmp', 'youtube_cookies.txt');
-      fs.writeFileSync(envPath, Buffer.from(process.env.YOUTUBE_COOKIES_BASE64, 'base64').toString('utf8'), 'utf8');
-      return envPath;
+      const decoded = Buffer.from(process.env.YOUTUBE_COOKIES_BASE64, 'base64').toString('utf8');
+      fs.writeFileSync(tmpCookies, decoded, 'utf8');
+      try { fs.chmodSync(tmpCookies, 0o644); } catch (_) {}
+      return tmpCookies;
     } catch (_) {}
   }
 
@@ -34,12 +41,21 @@ function resolveCookiesFile() {
     path.join(__dirname, '..', '..', 'frontend', 'Export.txt'),
     path.join(__dirname, '..', '..', 'frontend', 'export.txt'),
     path.join(__dirname, '..', 'youtube_cookies.txt'),
-    '/tmp/youtube_cookies.txt',
   ];
   for (const c of candidates) {
     try {
-      if (fs.existsSync(c) && fs.statSync(c).size > 50) return c;
+      if (fs.existsSync(c) && fs.statSync(c).size > 50) {
+        if (process.platform !== 'win32') {
+          fs.copyFileSync(c, tmpCookies);
+          try { fs.chmodSync(tmpCookies, 0o644); } catch (_) {}
+          return tmpCookies;
+        }
+        return c;
+      }
     } catch (_) {}
+  }
+  if (fs.existsSync(tmpCookies) && fs.statSync(tmpCookies).size > 50) {
+    return tmpCookies;
   }
   return null;
 }
@@ -255,8 +271,9 @@ function fetchVideoInfoInternal(url, clientAttempt = 0) {
       resolve(data);
     }
 
-    const clientProfiles = ['default,-web', 'android', 'tv_embedded'];
-    const playerClients = clientProfiles[clientAttempt] || 'default,-web';
+    // Android client is fastest, most reliable, and completely avoids web bot verification
+    const clientProfiles = ['android', 'tv_embedded', 'default,-web'];
+    const playerClients = clientProfiles[clientAttempt] || 'android';
 
     const args = [
       '--dump-json',
@@ -266,7 +283,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0) {
       '--js-runtimes', 'node',
       '--ffmpeg-location', ffmpegDir,
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-      '--socket-timeout', '25',
+      '--socket-timeout', '15',
       '--',
       url,
     ];
@@ -296,7 +313,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0) {
       safeResolve({ success: false, error: 'Video extraction service is initializing. Please try again in 10 seconds.' });
     });
 
-    // Timeout: 35s
+    // Fast timeout: 15s (prevents gateway 502/504)
     const timeout = setTimeout(async () => {
       if (proc.exitCode === null) {
         try { proc.kill('SIGKILL'); } catch (_) {}
@@ -309,15 +326,18 @@ function fetchVideoInfoInternal(url, clientAttempt = 0) {
         if (fallback) return safeResolve(fallback);
         safeResolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
       }
-    }, 35000);
+    }, 15000);
 
     proc.on('close', async (code) => {
       clearTimeout(timeout);
       if (code !== 0 || !stdout.trim()) {
         console.warn(`[YouTube] yt-dlp (${playerClients}) closed with error, code:`, code, 'stderr:', stderr.trim());
 
-        // Fallback retry with next client profile
-        if (clientAttempt < clientProfiles.length - 1) {
+        const errLower = (stderr || '').toLowerCase();
+        const isUnavailable = errLower.includes('unavailable') || errLower.includes('does not exist');
+
+        // Fallback retry with next client profile ONLY IF the video wasn't marked unavailable
+        if (!isUnavailable && clientAttempt < clientProfiles.length - 1) {
           const nextProfile = clientProfiles[clientAttempt + 1];
           console.log(`[YouTube] Retrying video extraction with ${nextProfile} client...`);
           const retryResult = await fetchVideoInfoInternal(url, clientAttempt + 1);
@@ -326,10 +346,6 @@ function fetchVideoInfoInternal(url, clientAttempt = 0) {
           }
         }
 
-        const fallback = await getInfoViaYtdlCore(url);
-        if (fallback) return safeResolve(fallback);
-
-        const errLower = (stderr || '').toLowerCase();
         let userFacingError = 'Could not fetch video info. Please check the URL.';
         if (errLower.includes('unavailable') || errLower.includes('does not exist')) {
           userFacingError = 'This YouTube video is unavailable or has been removed by the creator. Please check the link.';
@@ -452,8 +468,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
   const ffmpegDir = path.dirname(ffmpegBin);
   const cookiesFile = resolveCookiesFile();
 
-  const clientProfiles = ['default,-web', 'android', 'tv_embedded'];
-  const playerClients = clientProfiles[clientAttempt] || 'default,-web';
+  const clientProfiles = ['android', 'tv_embedded', 'default,-web'];
+  const playerClients = clientProfiles[clientAttempt] || 'android';
 
   return new Promise((resolve, reject) => {
     const isAudio = type === 'audio' || formatId === 'mp3_best';
