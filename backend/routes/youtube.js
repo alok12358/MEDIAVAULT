@@ -32,9 +32,8 @@ router.get('/diagnostics', async (req, res) => {
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
-      '--extractor-args', 'youtube:player_client=android_creator',
+      '--extractor-args', 'youtube:player_client=android',
       '--socket-timeout', '15',
-      ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--',
       testUrl
     ]);
