@@ -162,11 +162,11 @@ cleanStaleTempFiles();
 setInterval(cleanStaleTempFiles, 15 * 60 * 1000);
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
-const server = app.listen(config.PORT, () => {
+const server = app.listen(config.PORT, '0.0.0.0', () => {
   console.log(`
   ╔══════════════════════════════════════════╗
   ║          MediaVault API Server           ║
-  ║   Running on http://localhost:${config.PORT}      ║
+  ║   Running on http://0.0.0.0:${config.PORT}        ║
   ║   Environment: ${config.NODE_ENV.padEnd(24)}║
   ║   Features: Instagram · YouTube · FB    ║
   ╚══════════════════════════════════════════╝
