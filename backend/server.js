@@ -1,4 +1,18 @@
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+// Auto-install missing node_modules on cloud platforms like Azure
+try {
+  require('express');
+} catch (_) {
+  console.log('[Server Boot] Dependencies missing. Installing npm packages...');
+  const { execSync } = require('child_process');
+  const rootDir = require('path').join(__dirname, '..');
+  try {
+    execSync('npm install --omit=dev --no-audit --no-fund', { stdio: 'inherit', cwd: rootDir });
+  } catch (err) {
+    console.error('[Server Boot] Auto-install failed:', err.message);
+  }
+}
+
+try { require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }); } catch (_) {}
 const express    = require('express');
 const cors       = require('cors');
 const path       = require('path');

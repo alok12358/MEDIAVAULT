@@ -2,10 +2,12 @@
   "name": "mediavault",
   "version": "2.0.0",
   "description": "MediaVault — All-in-One Social Media Downloader (Instagram, YouTube, Facebook, TikTok, Twitter/X, Pinterest)",
-  "main": "backend/server.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "node backend/server.js"
+    "start": "node server.js",
+    "prestart": "node -e \"try{require('express')}catch(e){require('child_process').execSync('npm install --omit=dev --no-audit --no-fund',{stdio:'inherit'})}\"",
+    "build": "echo 'Build complete'",
+    "dev": "node server.js"
   },
   "dependencies": {
     "@distube/ytdl-core": "^4.16.12",
