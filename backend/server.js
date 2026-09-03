@@ -132,6 +132,7 @@ function cleanStaleTempFiles() {
     fs.readdir(TEMP_DIR, (err, files) => {
       if (err || !files) return;
       files.forEach(file => {
+        if (file === '.gitkeep') return;
         const filePath = path.join(TEMP_DIR, file);
         fs.stat(filePath, (sErr, stats) => {
           if (!sErr && stats && (now - stats.mtimeMs > maxAge)) {
