@@ -634,4 +634,5 @@ module.exports = {
   downloadToTempFile,
   isYouTubeUrl,
   sanitizeFilename,
+  resolveCookiesFile,
 };

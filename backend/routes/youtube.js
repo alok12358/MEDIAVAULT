@@ -5,6 +5,67 @@ const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 const { sanitizeFilename, sanitizeFormatId, sanitizeMediaType, isSafeUrl } = require('../utils/security');
 
 /**
+ * GET /api/youtube/diagnostics
+ */
+router.get('/diagnostics', async (req, res) => {
+  const { getYtDlpPathSync, getFfmpegPath } = require('../utils/binManager');
+  const cookiesFile = ytService.resolveCookiesFile ? ytService.resolveCookiesFile() : null;
+  const ytPath = getYtDlpPathSync();
+  const ffmpegPath = getFfmpegPath();
+
+  let ytVersion = null;
+  let ytCheckError = null;
+  try {
+    const { spawnSync } = require('child_process');
+    const r = spawnSync(ytPath, ['--version']);
+    ytVersion = r.stdout.toString().trim() || null;
+    if (r.status !== 0) ytCheckError = r.stderr.toString();
+  } catch (e) {
+    ytCheckError = e.message;
+  }
+
+  let testResult = null;
+  try {
+    const testUrl = req.query.url || 'https://www.youtube.com/watch?v=IEnCPUOl2UM';
+    const { spawnSync } = require('child_process');
+    const r = spawnSync(ytPath, [
+      '--dump-json',
+      '--no-playlist',
+      '--no-warnings',
+      '--extractor-args', 'youtube:player_client=android',
+      '--socket-timeout', '15',
+      ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
+      '--',
+      testUrl
+    ]);
+    testResult = {
+      exitCode: r.status,
+      stdoutLen: r.stdout.toString().length,
+      stderr: r.stderr.toString().substring(0, 1000),
+      firstLineStdout: r.stdout.toString().substring(0, 100),
+    };
+  } catch (e) {
+    testResult = { error: e.message };
+  }
+
+  res.json({
+    platform: process.platform,
+    nodeVersion: process.version,
+    nodeExecPath: process.execPath,
+    ytPath,
+    ytVersion,
+    ytCheckError,
+    ffmpegPath,
+    cookiesFile,
+    cookiesExists: cookiesFile ? require('fs').existsSync(cookiesFile) : false,
+    cookiesSize: cookiesFile && require('fs').existsSync(cookiesFile) ? require('fs').statSync(cookiesFile).size : 0,
+    hasEnvCookies: !!process.env.YOUTUBE_COOKIES,
+    envCookiesLen: process.env.YOUTUBE_COOKIES ? process.env.YOUTUBE_COOKIES.length : 0,
+    testResult,
+  });
+});
+
+/**
  * GET /api/youtube/info?url=…
  */
 router.get('/info', anonLimiter, async (req, res) => {
@@ -18,7 +79,12 @@ router.get('/info', anonLimiter, async (req, res) => {
   if (!ytService.isYouTubeUrl(url)) return res.status(400).json({ error: 'Please provide a valid YouTube video URL' });
 
   const result = await ytService.getVideoInfo(url);
-  if (!result.success) return res.status(result.code || 500).json({ error: result.error });
+  if (!result.success) {
+    return res.status(result.code || 500).json({
+      error: result.error,
+      rawError: result.rawError,
+    });
+  }
 
   res.json(result);
 });
