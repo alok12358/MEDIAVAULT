@@ -582,8 +582,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['android_creator', 'web', 'default'];
-    const selectedProfile = clientProfiles[clientAttempt] || 'android_creator';
+    const clientProfiles = ['android_music', 'android_creator', 'default'];
+    const selectedProfile = clientProfiles[clientAttempt] || 'android_music';
 
     const tempId = crypto.randomBytes(8).toString('hex');
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
