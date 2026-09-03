@@ -29,12 +29,11 @@ router.get('/diagnostics', async (req, res) => {
     const testUrl = req.query.url || 'https://www.youtube.com/watch?v=IEnCPUOl2UM';
     const { spawnSync } = require('child_process');
     const r = spawnSync(ytPath, [
+      ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
+      '--js-runtimes', `node:${process.execPath}`,
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
-      '--extractor-args', 'youtube:player_client=android',
-      '--socket-timeout', '15',
-      '--',
       testUrl
     ]);
     testResult = {
