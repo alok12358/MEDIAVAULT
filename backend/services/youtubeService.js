@@ -588,13 +588,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    let clientProfiles;
-    if (isAudio || (formatId && (formatId.includes('360') || formatId.includes('720')))) {
-      clientProfiles = ['android', 'tv_embedded', 'default,-web'];
-    } else {
-      clientProfiles = ['tv_embedded', 'android', 'default,-web'];
-    }
-    const playerClients = clientProfiles[clientAttempt] || 'tv_embedded';
+    const clientProfiles = ['default', 'android_creator', 'web'];
+    const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
     const tempId = crypto.randomBytes(8).toString('hex');
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
@@ -630,10 +625,10 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       '--no-mtime',
       '--no-part',
       ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
-      ...(clientAttempt > 0 ? ['--extractor-args', 'youtube:player_client=ios,web'] : []),
+      ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
       '--js-runtimes', `node:${process.execPath}`,
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-      '--socket-timeout', '35',
+      '--socket-timeout', '40',
       '-o', tempTemplate,
     ];
 
@@ -645,7 +640,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
 
     args.push('--', url);
 
-    console.log(`[YouTube] Starting download (${playerClients}): ${url} -> ${expectedPath}`);
+    console.log(`[YouTube] Starting download (${selectedProfile}, cookies: ${!!cookiesFile}): ${url} -> ${expectedPath}`);
 
     let proc;
     try {
@@ -684,17 +679,10 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
           return reject(new Error('Video unavailable. This video is unavailable'));
         }
 
-        // Retry without cookies if cookies failed
-        if (useCookies && cookiesFile) {
-          console.log('[YouTube Download] Download with cookies failed, retrying without cookies...');
-          cleanupTempFiles(tempId);
-          return downloadToTempFileInternal(url, formatId, type, clientAttempt, false).then(resolve).catch(reject);
-        }
-
-        // Retry with next client profile
+        // Retry with next client profile while keeping cookies
         if (clientAttempt < clientProfiles.length - 1) {
           cleanupTempFiles(tempId);
-          return downloadToTempFileInternal(url, formatId, type, clientAttempt + 1, false).then(resolve).catch(reject);
+          return downloadToTempFileInternal(url, formatId, type, clientAttempt + 1, useCookies).then(resolve).catch(reject);
         }
 
         cleanupTempFiles(tempId);
