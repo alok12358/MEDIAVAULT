@@ -234,7 +234,7 @@ async function getVideoInfo(url) {
   return result;
 }
 
-function fetchVideoInfoInternal(url, retryWithAndroid = true) {
+function fetchVideoInfoInternal(url, clientAttempt = 0) {
   // Ensure yt-dlp binary is ready
   const ytdlpBin = getYtDlpPathSync();
   const ffmpegBin = getFfmpegPath();
@@ -250,7 +250,9 @@ function fetchVideoInfoInternal(url, retryWithAndroid = true) {
       resolve(data);
     }
 
-    const playerClients = retryWithAndroid ? 'android,web,mweb,ios' : 'android';
+    const clientProfiles = ['default,-web', 'android', 'tv_embedded'];
+    const playerClients = clientProfiles[clientAttempt] || 'default,-web';
+
     const args = [
       '--dump-json',
       '--no-playlist',
@@ -293,6 +295,11 @@ function fetchVideoInfoInternal(url, retryWithAndroid = true) {
     const timeout = setTimeout(async () => {
       if (proc.exitCode === null) {
         try { proc.kill('SIGKILL'); } catch (_) {}
+        if (clientAttempt < clientProfiles.length - 1) {
+          console.log(`[YouTube] Timeout with ${playerClients}, retrying next client profile...`);
+          const retryResult = await fetchVideoInfoInternal(url, clientAttempt + 1);
+          return safeResolve(retryResult);
+        }
         const fallback = await getInfoViaYtdlCore(url);
         if (fallback) return safeResolve(fallback);
         safeResolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
@@ -302,12 +309,13 @@ function fetchVideoInfoInternal(url, retryWithAndroid = true) {
     proc.on('close', async (code) => {
       clearTimeout(timeout);
       if (code !== 0 || !stdout.trim()) {
-        console.warn('[YouTube] yt-dlp closed with error, code:', code, 'stderr:', stderr);
+        console.warn(`[YouTube] yt-dlp (${playerClients}) closed with error, code:`, code, 'stderr:', stderr.trim());
 
-        // Fallback retry with android client (bypasses datacenter restrictions)
-        if (retryWithAndroid) {
-          console.log('[YouTube] Retrying video extraction with android player_client...');
-          const retryResult = await fetchVideoInfoInternal(url, false);
+        // Fallback retry with next client profile
+        if (clientAttempt < clientProfiles.length - 1) {
+          const nextProfile = clientProfiles[clientAttempt + 1];
+          console.log(`[YouTube] Retrying video extraction with ${nextProfile} client...`);
+          const retryResult = await fetchVideoInfoInternal(url, clientAttempt + 1);
           if (retryResult && retryResult.success) {
             return safeResolve(retryResult);
           }
@@ -433,11 +441,14 @@ async function downloadToTempFile(url, formatId = null, type = 'video') {
   }
 }
 
-function downloadToTempFileInternal(url, formatId = null, type = 'video') {
+function downloadToTempFileInternal(url, formatId = null, type = 'video', clientAttempt = 0) {
   const ytdlpBin = getYtDlpPathSync();
   const ffmpegBin = getFfmpegPath();
   const ffmpegDir = path.dirname(ffmpegBin);
   const cookiesFile = resolveCookiesFile();
+
+  const clientProfiles = ['default,-web', 'android', 'tv_embedded'];
+  const playerClients = clientProfiles[clientAttempt] || 'default,-web';
 
   return new Promise((resolve, reject) => {
     const isAudio = type === 'audio' || formatId === 'mp3_best';
@@ -446,7 +457,16 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video') {
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
     const expectedPath = path.join(TEMP_DIR, `mv_${tempId}.${ext}`);
 
-    let formatSelector = isAudio ? null : (formatId && formatId !== 'mp3_best' ? `${formatId}/bestvideo+bestaudio/best` : 'bestvideo+bestaudio/best');
+    let formatSelector;
+    if (isAudio) {
+      formatSelector = null;
+    } else if (formatId && formatId !== 'mp3_best') {
+      formatSelector = formatId.includes('+')
+        ? `${formatId}/bestvideo+bestaudio/best`
+        : `${formatId}+bestaudio/bestvideo+bestaudio/best`;
+    } else {
+      formatSelector = 'bestvideo+bestaudio/best';
+    }
 
     let args = [
       '--ffmpeg-location', ffmpegDir,
@@ -455,7 +475,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video') {
       '--no-mtime',
       '--no-part',
       '--windows-filenames',
-      '--extractor-args', 'youtube:player_client=android,web,mweb,ios',
+      '--extractor-args', `youtube:player_client=${playerClients}`,
       '--js-runtimes', 'node',
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '35',
@@ -470,7 +490,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video') {
 
     args.push('--', url);
 
-    console.log(`[YouTube] Starting download: ${url} -> ${expectedPath}`);
+    console.log(`[YouTube] Starting download (${playerClients}): ${url} -> ${expectedPath}`);
 
     let proc;
     try {
@@ -495,7 +515,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video') {
       }
     }, 180000);
 
-    proc.on('close', (code) => {
+    proc.on('close', async (code) => {
       clearTimeout(timeout);
       let finalFilePath = expectedPath;
       if (!fs.existsSync(finalFilePath)) {
@@ -513,6 +533,17 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video') {
             cleanup: () => cleanupTempFiles(tempId),
           });
         }
+      }
+
+      // If client attempt failed, retry with next client profile
+      if (clientAttempt < clientProfiles.length - 1) {
+        const nextProfile = clientProfiles[clientAttempt + 1];
+        console.log(`[YouTube Download] Attempt with ${playerClients} failed, retrying with ${nextProfile}...`);
+        cleanupTempFiles(tempId);
+        try {
+          const retryRes = await downloadToTempFileInternal(url, formatId, type, clientAttempt + 1);
+          return resolve(retryRes);
+        } catch (_) {}
       }
 
       // Fallback if yt-dlp produced empty file
