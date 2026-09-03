@@ -320,7 +320,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
       safeResolve({ success: false, error: 'Video extraction service is initializing. Please try again in 10 seconds.' });
     });
 
-    // Fast timeout: 15s (prevents gateway 502/504)
+    // Increased timeout: 40s so player JS extraction can finish without early abortion
     const timeout = setTimeout(async () => {
       if (proc.exitCode === null) {
         try { proc.kill('SIGKILL'); } catch (_) {}
@@ -333,14 +333,14 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
         if (fallback) return safeResolve(fallback);
         safeResolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
       }
-    }, 15000);
+    }, 40000);
 
     proc.on('close', async (code) => {
       clearTimeout(timeout);
       if (code !== 0 || !stdout.trim()) {
         console.warn(`[YouTube] yt-dlp (${playerClients}) closed with error, code:`, code, 'stderr:', stderr.trim());
 
-        // Fallback 1: If it failed with cookies (e.g. PermissionError on cookie jar or rejected session), retry WITHOUT cookies!
+        // Fallback 1: If it failed with cookies, retry WITHOUT cookies!
         if (useCookies && cookiesFile) {
           console.log('[YouTube] Run with cookies failed, retrying cleanly without cookies...');
           const retryNoCookies = await fetchVideoInfoInternal(url, clientAttempt, false);
@@ -362,8 +362,11 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
           }
         }
 
-        const fallback = await getInfoViaYtdlCore(url);
-        if (fallback) return safeResolve(fallback);
+        // Only try ytdl-core if video wasn't marked unavailable (prevents masking typo URLs)
+        if (!isUnavailable) {
+          const fallback = await getInfoViaYtdlCore(url);
+          if (fallback) return safeResolve(fallback);
+        }
 
         let userFacingError = 'Could not fetch video info. Please check the URL.';
         if (errLower.includes('unavailable') || errLower.includes('does not exist')) {
@@ -421,11 +424,11 @@ function extractQualities(formats) {
     const label = `${targetH}p`;
     if (seenLabels.has(label)) continue;
 
-    const dashMatch = formats
-      .filter(f => f.vcodec !== 'none' && f.height === targetH)
+    const dashMatch = (formats || [])
+      .filter(f => f.vcodec !== 'none' && (f.height === targetH || (f.format_note && f.format_note.includes(`${targetH}p`))))
       .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
 
-    const progressive = formats
+    const progressive = (formats || [])
       .filter(f => f.vcodec !== 'none' && f.acodec !== 'none' && f.height === targetH)[0];
 
     if (dashMatch || progressive) {
@@ -437,7 +440,7 @@ function extractQualities(formats) {
       qualities.push({
         formatId,
         label,
-        quality: targetH >= 1080 ? `${label} HD` : label,
+        quality: targetH >= 1080 ? `${label} Ultra HD` : `${label} HD`,
         container: 'mp4',
         type: 'video',
         size: formatBytes(sizeBytes),
@@ -446,18 +449,48 @@ function extractQualities(formats) {
     }
   }
 
+  // Guarantee standard options (1080p, 720p, 480p, 360p) so the user always has all choices:
+  const standardTiers = [
+    { label: '1080p', targetH: 1080, title: '1080p Full HD' },
+    { label: '720p',  targetH: 720,  title: '720p HD' },
+    { label: '480p',  targetH: 480,  title: '480p SD' },
+    { label: '360p',  targetH: 360,  title: '360p Fast' },
+  ];
+
+  for (const tier of standardTiers) {
+    if (!seenLabels.has(tier.label)) {
+      seenLabels.add(tier.label);
+      qualities.push({
+        formatId: `bestvideo[height<=${tier.targetH}]+bestaudio/best[height<=${tier.targetH}]`,
+        label: tier.label,
+        quality: tier.title,
+        container: 'mp4',
+        type: 'video',
+        size: null,
+        ext: 'mp4',
+      });
+    }
+  }
+
+  // Sort qualities descending by resolution
+  qualities.sort((a, b) => {
+    const hA = parseInt(a.label, 10) || 0;
+    const hB = parseInt(b.label, 10) || 0;
+    return hB - hA;
+  });
+
   // Audio option
   qualities.push({
     formatId:  'mp3_best',
     label:     'Audio Only',
-    quality:   '320kbps MP3 (HQ Audio)',
+    quality:   '320kbps MP3 (HQ Audio Track)',
     container: 'mp3',
     type:      'audio',
     size:      null,
     ext:       'mp3',
   });
 
-  return qualities.slice(0, 8);
+  return qualities;
 }
 
 /**
@@ -501,6 +534,18 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     let formatSelector;
     if (isAudio) {
       formatSelector = null;
+    } else if (formatId && (formatId.includes('2160') || formatId.includes('4k') || formatId.includes('4K'))) {
+      formatSelector = 'bestvideo[height<=2160]+bestaudio/best[height<=2160]/best';
+    } else if (formatId && formatId.includes('1440')) {
+      formatSelector = 'bestvideo[height<=1440]+bestaudio/best[height<=1440]/best';
+    } else if (formatId && formatId.includes('1080')) {
+      formatSelector = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/best';
+    } else if (formatId && formatId.includes('720')) {
+      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
+    } else if (formatId && formatId.includes('480')) {
+      formatSelector = 'bestvideo[height<=480]+bestaudio/best[height<=480]/best';
+    } else if (formatId && formatId.includes('360')) {
+      formatSelector = 'bestvideo[height<=360]+bestaudio/best[height<=360]/best';
     } else if (formatId && formatId !== 'mp3_best') {
       formatSelector = formatId.includes('+')
         ? `${formatId}/bestvideo+bestaudio/best`

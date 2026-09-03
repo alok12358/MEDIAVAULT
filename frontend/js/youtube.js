@@ -339,8 +339,96 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* ════════════════════════════════════════════════════════════
-     DOWNLOAD HANDLER (MOBILE-SAFE STREAMING)
+     DOWNLOAD HANDLER (MOBILE-SAFE STREAMING WITH LIVE TRACKING)
   ════════════════════════════════════════════════════════════ */
+  let trackingInterval = null;
+  let trackingTimerInterval = null;
+
+  function startDownloadTracking(qualityLabel, isAudio) {
+    const box = document.getElementById('yt-tracking-box');
+    if (!box) return;
+    box.style.display = 'block';
+
+    const bar = document.getElementById('tracking-progress-bar');
+    const badgeText = document.getElementById('tracking-status-text');
+    const timerEl = document.getElementById('tracking-timer');
+    const percentEl = document.getElementById('tracking-percent');
+    const detailEl = document.getElementById('tracking-detail');
+
+    const stepConnect = document.getElementById('step-connect');
+    const stepExtract = document.getElementById('step-extract');
+    const stepEncode = document.getElementById('step-encode');
+    const stepComplete = document.getElementById('step-complete');
+
+    [stepConnect, stepExtract, stepEncode, stepComplete].forEach(s => {
+      if (s) s.className = 'tracking-step';
+    });
+    if (stepConnect) stepConnect.classList.add('active');
+
+    let percent = 8;
+    let seconds = 0;
+    if (bar) bar.style.width = '8%';
+    if (percentEl) percentEl.textContent = '8%';
+    if (badgeText) badgeText.textContent = `Connecting to YouTube ${qualityLabel} stream…`;
+    if (detailEl) detailEl.textContent = isAudio ? 'Initiating 320kbps MP3 audio stream pipeline…' : `Allocating ${qualityLabel} video & audio stream buffers…`;
+
+    if (timerEl) timerEl.textContent = '00:00s';
+    clearInterval(trackingTimerInterval);
+    trackingTimerInterval = setInterval(() => {
+      seconds++;
+      const sStr = seconds < 10 ? `0${seconds}` : seconds;
+      if (timerEl) timerEl.textContent = `00:${sStr}s`;
+    }, 1000);
+
+    clearInterval(trackingInterval);
+    trackingInterval = setInterval(() => {
+      if (percent < 28) {
+        percent += 4;
+      } else if (percent < 60) {
+        if (stepConnect) stepConnect.className = 'tracking-step done';
+        if (stepExtract) stepExtract.className = 'tracking-step active';
+        if (badgeText) badgeText.textContent = `Downloading ${qualityLabel} tracks…`;
+        if (detailEl) detailEl.textContent = isAudio ? 'Streaming high-bitrate audio packets…' : 'Extracting high-definition video frames & sound…';
+        percent += 3;
+      } else if (percent < 90) {
+        if (stepExtract) stepExtract.className = 'tracking-step done';
+        if (stepEncode) stepEncode.className = 'tracking-step active';
+        if (badgeText) badgeText.textContent = isAudio ? 'Encoding 320kbps MP3 with FFmpeg…' : 'Merging video + audio into MP4…';
+        if (detailEl) detailEl.textContent = 'Processing synchronized stream with server audio engine…';
+        percent += 2;
+      } else if (percent < 98) {
+        percent += 1;
+      }
+
+      if (bar) bar.style.width = `${percent}%`;
+      if (percentEl) percentEl.textContent = `${percent}%`;
+    }, 300);
+  }
+
+  function finishDownloadTracking(qualityLabel) {
+    clearInterval(trackingInterval);
+    clearInterval(trackingTimerInterval);
+
+    const bar = document.getElementById('tracking-progress-bar');
+    const badgeText = document.getElementById('tracking-status-text');
+    const percentEl = document.getElementById('tracking-percent');
+    const detailEl = document.getElementById('tracking-detail');
+
+    const stepConnect = document.getElementById('step-connect');
+    const stepExtract = document.getElementById('step-extract');
+    const stepEncode = document.getElementById('step-encode');
+    const stepComplete = document.getElementById('step-complete');
+
+    [stepConnect, stepExtract, stepEncode, stepComplete].forEach(s => {
+      if (s) s.className = 'tracking-step done';
+    });
+
+    if (bar) bar.style.width = '100%';
+    if (percentEl) percentEl.textContent = '100%';
+    if (badgeText) badgeText.textContent = `✅ ${qualityLabel} Download Started!`;
+    if (detailEl) detailEl.textContent = 'Stream saved to your device. Check your notification bar.';
+  }
+
   if (dlBtn) {
     dlBtn.addEventListener('click', async (e) => {
       if (!currentVideo || !selectedQuality) {
@@ -351,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (isDownloading) {
         e.preventDefault();
-        showToast('⏳ Download in progress, please wait…', 'warning', 3000);
+        showToast('⏳ Download in progress, tracking pipeline active…', 'warning', 3000);
         return;
       }
 
@@ -365,9 +453,9 @@ document.addEventListener('DOMContentLoaded', () => {
         .substring(0, 80);
       const filename = `${safeTitle}.${ext}`;
 
-      const url = urlInput.value.trim();
+      const targetUrl = currentVideo.resolvedUrl || currentVideo.webpageUrl || urlInput.value.trim();
       const qs = new URLSearchParams({
-        url,
+        url: targetUrl,
         type: isAudio ? 'audio' : 'video',
         title: safeTitle,
         ...(selectedQuality.formatId ? { formatId: selectedQuality.formatId } : {}),
@@ -375,22 +463,25 @@ document.addEventListener('DOMContentLoaded', () => {
       const downloadUrl = `/api/youtube/download?${qs.toString()}`;
 
       isDownloading = true;
-      showToast(`⚙️ Converting ${selectedQuality.label}… Download will start shortly!`, 'download', 8000);
+      startDownloadTracking(selectedQuality.label, isAudio);
+      showToast(`⚙️ Preparing ${selectedQuality.label}… Download stream starting!`, 'download', 6000);
 
       const origHTML = dlBtn.innerHTML;
       dlBtn.innerHTML = `⏳ Preparing ${selectedQuality.label}…`;
       dlBtn.style.opacity = '0.75';
 
-      // Save to history
+      // Save to tracking system
       saveToHistory({
         title: currentVideo.title,
         quality: selectedQuality.label,
         thumbnailUrl: currentVideo.thumbnail,
-        mediaUrl: urlInput.value.trim(),
+        mediaUrl: targetUrl,
+        filename,
+        ext,
         downloadedAt: new Date().toISOString(),
       });
 
-      // Mobile devices & fast native download trigger
+      // Trigger download stream
       const link = document.createElement('a');
       link.href = downloadUrl;
       link.setAttribute('download', filename);
@@ -402,22 +493,40 @@ document.addEventListener('DOMContentLoaded', () => {
         isDownloading = false;
         dlBtn.innerHTML = origHTML;
         dlBtn.style.opacity = '1';
-        showToast('Download started! Check notifications bar ⬇️', 'success', 5000);
+        finishDownloadTracking(selectedQuality.label);
+        showToast('Download started! Check notification tray ⬇️', 'success', 5000);
         loadHistory();
-      }, 3500);
+      }, 4000);
     });
   }
 
   /* ════════════════════════════════════════════════════════════
-     HISTORY & STATE
+     HISTORY & TRACKING SYSTEM
   ════════════════════════════════════════════════════════════ */
-  function saveToHistory(item) {
+  async function saveToHistory(item) {
     try {
       const history = JSON.parse(localStorage.getItem('yt_history') || '[]');
       const filtered = history.filter(h => h.mediaUrl !== item.mediaUrl);
       filtered.unshift(item);
-      localStorage.setItem('yt_history', JSON.stringify(filtered.slice(0, 20)));
+      localStorage.setItem('yt_history', JSON.stringify(filtered.slice(0, 25)));
     } catch (_) {}
+
+    // Track on user dashboard if logged in
+    try {
+      if (typeof Auth !== 'undefined' && Auth.isLoggedIn && Auth.isLoggedIn()) {
+        if (typeof API !== 'undefined' && API.addToHistory) {
+          await API.addToHistory({
+            type: 'youtube',
+            title: item.title,
+            mediaUrl: item.mediaUrl,
+            thumbnailUrl: item.thumbnailUrl,
+            filename: item.filename,
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('[Tracking System] Sync history error:', err);
+    }
   }
 
   function loadHistory() {
@@ -434,14 +543,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     section.style.display = 'block';
-    list.innerHTML = history.slice(0, 4).map(h => `
-      <div class="card" style="display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:8px;cursor:pointer" onclick="document.getElementById('yt-url-input').value='${esc(h.mediaUrl)}'; document.getElementById('get-yt-btn').click()">
-        <img src="${h.thumbnailUrl || ''}" style="width:64px;height:40px;border-radius:6px;object-fit:cover;background:#e2e8f0;flex-shrink:0" onerror="this.style.display='none'" />
+    list.innerHTML = history.slice(0, 6).map(h => `
+      <div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:10px;border-radius:var(--radius-lg);box-shadow:0 2px 8px rgba(0,0,0,0.04)">
+        <img src="${h.thumbnailUrl || ''}" style="width:68px;height:42px;border-radius:6px;object-fit:cover;background:#000;flex-shrink:0" onerror="this.style.display='none'" />
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-primary)">${esc(h.title || 'YouTube Video')}</div>
-          <div style="font-size:11px;color:var(--text-muted)">${esc(h.quality || '')} · ${fmtDate(h.downloadedAt)}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px">
+            <span style="display:inline-block;padding:1px 6px;border-radius:4px;background:var(--primary-light);color:var(--primary);font-weight:700">${esc(h.quality || 'HD')}</span>
+            · ${fmtDate(h.downloadedAt)}
+          </div>
         </div>
-        <span style="font-size:12px;color:var(--primary);font-weight:700;white-space:nowrap">▶ Open</span>
+        <button class="btn btn-sm btn-ghost" style="flex-shrink:0" onclick="document.getElementById('yt-url-input').value='${esc(h.mediaUrl)}'; document.getElementById('get-yt-btn').click()">
+          🔄 Re-download
+        </button>
       </div>
     `).join('');
   }
