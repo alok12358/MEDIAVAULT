@@ -127,7 +127,7 @@ router.get('/download', downloadLimiter, async (req, res) => {
   } catch (err) {
     console.error('[YouTube Download] Processing error:', err.message);
     if (!res.headersSent) {
-      res.status(500).json({ error: 'Failed to process media for download. Please try again.' });
+      res.status(500).json({ error: 'Failed to process media for download. Please try again.', details: err.message });
     }
   }
 });
