@@ -204,21 +204,38 @@ async function getReels(username) {
   return withFallback('reels', username, userId);
 }
 
+function shortcodeToMediaId(shortcode) {
+  if (!shortcode) return null;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  let id = BigInt(0);
+  for (let i = 0; i < shortcode.length; i++) {
+    const char = shortcode[i];
+    const val = alphabet.indexOf(char);
+    if (val === -1) return null;
+    id = id * BigInt(64) + BigInt(val);
+  }
+  return id.toString();
+}
+
 async function getMediaByUrl(url) {
   // Extract shortcode from URL (works for /reel/CODE/, /p/CODE/, /tv/CODE/)
   const shortcodeMatch = url.match(/(?:\/reel\/|\/p\/|\/tv\/)([A-Za-z0-9_-]+)/);
   const shortcode = shortcodeMatch ? shortcodeMatch[1] : null;
 
-  // Method 1: Try FastReliable API (API_POOL[0]) with shortcode
+  // Method 1: Try FastReliable API (API_POOL[0])
   if (shortcode) {
     const api0 = API_POOL[0];
-    // Try "media" endpoint
-    const r0 = await apiGet(api0.host, 'media', { shortcode });
-    if (r0.success && r0.data) {
-      console.log('[InstagramAPI] getMediaByUrl ✅ via FastReliable media endpoint');
-      return r0;
+    const mediaId = shortcodeToMediaId(shortcode);
+    
+    // FastReliable /media endpoint requires numeric id (int value)
+    if (mediaId) {
+      const r0 = await apiGet(api0.host, 'media', { id: mediaId });
+      if (r0.success && r0.data) {
+        console.log('[InstagramAPI] getMediaByUrl ✅ via FastReliable media endpoint');
+        return r0;
+      }
     }
-    // Try "post_info" endpoint as second attempt
+    // Try "post_info" endpoint as second attempt (accepts shortcode)
     const r0b = await apiGet(api0.host, 'post_info', { shortcode });
     if (r0b.success && r0b.data) {
       console.log('[InstagramAPI] getMediaByUrl ✅ via FastReliable post_info endpoint');

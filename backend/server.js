@@ -57,11 +57,13 @@ app.use(compression());
 const { globalLimiter } = require('./middleware/rateLimit');
 app.use('/api', globalLimiter);
 
-// ─── CORS ─────────────────────────────────────────────────────────────────────
+// ─── CORS Configuration ───────────────────────────────────────────────────────
 app.use(cors({
-  origin: config.NODE_ENV === 'production'
-    ? [config.FRONTEND_URL]
-    : '*',
+  origin: (origin, callback) => {
+    // Allow same-origin, mobile apps, curl, and frontend requests
+    callback(null, true);
+  },
+  credentials: true,
   methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
