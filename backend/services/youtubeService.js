@@ -336,8 +336,8 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
     }
 
     const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-    const clientProfiles = ['android_creator', 'web', 'default'];
-    const playerClients = clientProfiles[clientAttempt] || 'android_creator';
+    const clientProfiles = ['android', 'android_vr', 'default'];
+    const playerClients = clientProfiles[clientAttempt] || 'android';
 
     const args = [
       '--dump-json',
@@ -582,8 +582,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['android_music', 'android_creator', 'default'];
-    const selectedProfile = clientProfiles[clientAttempt] || 'android_music';
+    const clientProfiles = ['android', 'android_vr', 'default'];
+    const selectedProfile = clientProfiles[clientAttempt] || 'android';
 
     const tempId = crypto.randomBytes(8).toString('hex');
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
@@ -591,25 +591,25 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
 
     let formatSelector;
     if (isAudio) {
-      formatSelector = null;
+      formatSelector = 'bestaudio/140/251/18/best';
     } else if (formatId && (formatId.includes('2160') || formatId.includes('4k') || formatId.includes('4K'))) {
-      formatSelector = 'bestvideo[height<=2160]+bestaudio/best[height<=2160]/best';
+      formatSelector = 'bestvideo[height<=2160]+bestaudio/best[height<=2160]/22/18/best';
     } else if (formatId && formatId.includes('1440')) {
-      formatSelector = 'bestvideo[height<=1440]+bestaudio/best[height<=1440]/best';
+      formatSelector = 'bestvideo[height<=1440]+bestaudio/best[height<=1440]/22/18/best';
     } else if (formatId && formatId.includes('1080')) {
-      formatSelector = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/best';
+      formatSelector = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/22/18/best';
     } else if (formatId && formatId.includes('720')) {
-      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
+      formatSelector = '22/bestvideo[height<=720]+bestaudio/best[height<=720]/18/best';
     } else if (formatId && formatId.includes('480')) {
-      formatSelector = 'bestvideo[height<=480]+bestaudio/best[height<=480]/best';
+      formatSelector = 'bestvideo[height<=480]+bestaudio/best[height<=480]/18/best';
     } else if (formatId && formatId.includes('360')) {
       formatSelector = '18/bestvideo[height<=360]+bestaudio/best[height<=360]/best';
     } else if (formatId && formatId !== 'mp3_best') {
       formatSelector = formatId.includes('+')
-        ? `${formatId}/bestvideo+bestaudio/best`
-        : `${formatId}+bestaudio/bestvideo+bestaudio/best`;
+        ? `${formatId}/bestvideo+bestaudio/22/18/best`
+        : `${formatId}+bestaudio/22/18/best`;
     } else {
-      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
+      formatSelector = '22/bestvideo[height<=720]+bestaudio/best[height<=720]/18/best';
     }
 
     let args = [
@@ -627,7 +627,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     ];
 
     if (isAudio) {
-      args.push('-x', '--audio-format', 'mp3', '--audio-quality', '0');
+      args.push('-f', formatSelector, '-x', '--audio-format', 'mp3', '--audio-quality', '0');
     } else {
       args.push('-f', formatSelector, '--merge-output-format', 'mp4');
     }
