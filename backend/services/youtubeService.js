@@ -623,6 +623,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       '--js-runtimes', `node:${process.execPath}`,
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '40',
+      '--concurrent-fragments', '4',
+      '--buffer-size', '16K',
       '-o', tempTemplate,
     ];
 
