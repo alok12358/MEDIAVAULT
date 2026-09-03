@@ -278,9 +278,9 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
       resolve(data);
     }
 
-    // Android client is fastest, most reliable, and completely avoids web bot verification
-    const clientProfiles = ['android', 'tv_embedded', 'default,-web'];
-    const playerClients = clientProfiles[clientAttempt] || 'android';
+    // tv_embedded client gives full 1080p, 720p, 480p, 360p, and 4K without web bot verification
+    const clientProfiles = ['tv_embedded', 'android', 'default,-web'];
+    const playerClients = clientProfiles[clientAttempt] || 'tv_embedded';
 
     const args = [
       '--dump-json',
@@ -488,8 +488,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
   const ffmpegDir = path.dirname(ffmpegBin);
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  const clientProfiles = ['android', 'tv_embedded', 'default,-web'];
-  const playerClients = clientProfiles[clientAttempt] || 'android';
+  const clientProfiles = ['tv_embedded', 'android', 'default,-web'];
+  const playerClients = clientProfiles[clientAttempt] || 'tv_embedded';
 
   return new Promise((resolve, reject) => {
     const isAudio = type === 'audio' || formatId === 'mp3_best';

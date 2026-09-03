@@ -5,7 +5,7 @@ const rateLimit = require('express-rate-limit');
  */
 const globalLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 120, // 120 req/min per IP
+  max: 300, // 300 req/min per IP
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -15,11 +15,11 @@ const globalLimiter = rateLimit({
 });
 
 /**
- * Rate limiter for anonymous users — 40 requests per minute
+ * Rate limiter for anonymous users — 120 requests per minute
  */
 const anonLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 40,
+  max: 120,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -30,11 +30,11 @@ const anonLimiter = rateLimit({
 });
 
 /**
- * Rate limiter for authenticated users — 120 requests per minute
+ * Rate limiter for authenticated users — 300 requests per minute
  */
 const authLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 120,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -44,11 +44,11 @@ const authLimiter = rateLimit({
 });
 
 /**
- * Strict limiter for download endpoints — 15 downloads per minute
+ * Limiter for download endpoints — 60 downloads per minute
  */
 const downloadLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 15,
+  max: 60,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
