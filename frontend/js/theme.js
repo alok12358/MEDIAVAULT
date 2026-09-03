@@ -47,12 +47,19 @@
 
     if (!hamburger) return;
 
-    // Ensure backdrop exists
+    // Move drawer to document.body so navbar's backdrop-filter & z-index cannot trap it
+    if (mobileMenu && mobileMenu.parentElement !== document.body) {
+      document.body.appendChild(mobileMenu);
+    }
+
+    // Ensure backdrop exists on document.body
     let backdrop = document.getElementById('nav-backdrop') || document.querySelector('.nav-backdrop');
     if (!backdrop) {
       backdrop = document.createElement('div');
       backdrop.id = 'nav-backdrop';
       backdrop.className = 'nav-backdrop';
+      document.body.appendChild(backdrop);
+    } else if (backdrop.parentElement !== document.body) {
       document.body.appendChild(backdrop);
     }
 
@@ -67,12 +74,29 @@
       document.body.style.overflow = isOpen ? 'hidden' : '';
     }
 
-    hamburger.addEventListener('click', (e) => {
-      e.stopPropagation();
+    let lastToggleTime = 0;
+    function handleToggle(e) {
+      const now = Date.now();
+      if (now - lastToggleTime < 300) return; // Prevent double-trigger from touch+click
+      lastToggleTime = now;
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       toggleMenu();
-    });
+    }
 
-    backdrop.addEventListener('click', () => toggleMenu(true));
+    hamburger.addEventListener('click', handleToggle);
+    hamburger.addEventListener('touchend', handleToggle, { passive: false });
+
+    backdrop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMenu(true);
+    });
+    backdrop.addEventListener('touchend', (e) => {
+      e.stopPropagation();
+      toggleMenu(true);
+    }, { passive: true });
 
     // Close when clicking any nav link inside drawer
     if (mobileMenu) {
