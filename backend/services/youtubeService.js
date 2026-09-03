@@ -336,8 +336,8 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
     }
 
     const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-    const clientProfiles = ['android', 'android_vr', 'default'];
-    const playerClients = clientProfiles[clientAttempt] || 'android';
+    const clientProfiles = ['default', 'web', 'android'];
+    const playerClients = clientProfiles[clientAttempt] || 'default';
 
     const args = [
       '--dump-json',
@@ -582,8 +582,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['android', 'android_vr', 'default'];
-    const selectedProfile = clientProfiles[clientAttempt] || 'android';
+    const clientProfiles = ['default', 'web', 'android'];
+    const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
     const tempId = crypto.randomBytes(8).toString('hex');
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
