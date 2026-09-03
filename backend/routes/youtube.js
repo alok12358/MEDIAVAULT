@@ -28,20 +28,26 @@ router.get('/diagnostics', async (req, res) => {
   try {
     const testUrl = req.query.url || 'https://www.youtube.com/watch?v=IEnCPUOl2UM';
     const { spawnSync } = require('child_process');
-    const r = spawnSync(ytPath, [
-      ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-      '--js-runtimes', `node:${process.execPath}`,
-      '--dump-json',
-      '--no-playlist',
-      '--no-warnings',
-      testUrl
-    ]);
-    testResult = {
-      exitCode: r.status,
-      stdoutLen: r.stdout.toString().length,
-      stderr: r.stderr.toString().substring(0, 1000),
-      firstLineStdout: r.stdout.toString().substring(0, 100),
-    };
+    const clients = ['android', 'ios', 'mweb', 'web', 'tv', 'web_safari', 'default'];
+    const results = {};
+    for (const c of clients) {
+      const clientArgs = [
+        '--dump-json',
+        '--no-playlist',
+        '--no-warnings',
+        '--socket-timeout', '10',
+        ...(c !== 'default' ? ['--extractor-args', `youtube:player_client=${c}`] : []),
+        ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
+        testUrl
+      ];
+      const res = spawnSync(ytPath, clientArgs);
+      results[c] = {
+        exitCode: res.status,
+        stdoutLen: res.stdout.toString().length,
+        stderr: res.stderr.toString().split('\n')[0]
+      };
+    }
+    testResult = results;
   } catch (e) {
     testResult = { error: e.message };
   }
