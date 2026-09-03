@@ -74,29 +74,23 @@
       document.body.style.overflow = isOpen ? 'hidden' : '';
     }
 
-    let lastToggleTime = 0;
-    function handleToggle(e) {
-      const now = Date.now();
-      if (now - lastToggleTime < 300) return; // Prevent double-trigger from touch+click
-      lastToggleTime = now;
+    window.toggleMobileMenu = function(e) {
       if (e) {
-        e.preventDefault();
-        e.stopPropagation();
+        try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
       }
       toggleMenu();
-    }
+    };
 
-    hamburger.addEventListener('click', handleToggle);
-    hamburger.addEventListener('touchend', handleToggle, { passive: false });
+    window.closeMobileMenu = function(e) {
+      if (e) {
+        try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+      }
+      toggleMenu(true);
+    };
 
-    backdrop.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleMenu(true);
-    });
-    backdrop.addEventListener('touchend', (e) => {
-      e.stopPropagation();
-      toggleMenu(true);
-    }, { passive: true });
+    // Direct binding guarantees mobile execution
+    hamburger.onclick = window.toggleMobileMenu;
+    backdrop.onclick = window.closeMobileMenu;
 
     // Close when clicking any nav link inside drawer
     if (mobileMenu) {

@@ -77,7 +77,13 @@ if (config.NODE_ENV === 'development') {
 
 // ─── Serve Frontend Static Files ──────────────────────────────────────────────
 app.use(express.static(path.join(__dirname, '..', 'frontend'), {
-  maxAge: config.NODE_ENV === 'production' ? '1d' : 0,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    }
+  },
 }));
 
 // ─── API Routes ───────────────────────────────────────────────────────────────
