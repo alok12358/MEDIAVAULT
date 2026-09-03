@@ -184,7 +184,7 @@ function generateFuzzyCandidates(urlStr) {
   const id = m[1];
   const candidates = [];
   
-  // Try swapping ambiguous characters at non-first positions
+  // Prioritize swapping 'I' <-> 'l' first (by far the most common visual confusion)
   for (let i = 1; i < id.length; i++) {
     if (id[i] === 'I') {
       const alt = id.substring(0, i) + 'l' + id.substring(i + 1);
@@ -192,7 +192,12 @@ function generateFuzzyCandidates(urlStr) {
     } else if (id[i] === 'l') {
       const alt = id.substring(0, i) + 'I' + id.substring(i + 1);
       candidates.push(`https://www.youtube.com/watch?v=${alt}`);
-    } else if (id[i] === 'O') {
+    }
+  }
+
+  // Then try 'O' <-> '0'
+  for (let i = 1; i < id.length; i++) {
+    if (id[i] === 'O') {
       const alt = id.substring(0, i) + '0' + id.substring(i + 1);
       candidates.push(`https://www.youtube.com/watch?v=${alt}`);
     } else if (id[i] === '0') {
