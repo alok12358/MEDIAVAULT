@@ -177,16 +177,6 @@ function cleanStaleTempFiles() {
 cleanStaleTempFiles();
 setInterval(cleanStaleTempFiles, 15 * 60 * 1000);
 
-// Auto-configure NGINX 300s timeouts on Linux to prevent 504 Gateway Timeouts
-if (process.platform === 'linux') {
-  try {
-    const { exec } = require('child_process');
-    exec(`sudo sed -i '/proxy_read_timeout/d' /etc/nginx/sites-available/* /etc/nginx/conf.d/* 2>/dev/null; sudo sed -i '/proxy_pass http/a \\        proxy_read_timeout 300s;\\n        proxy_connect_timeout 300s;\\n        proxy_send_timeout 300s;' /etc/nginx/sites-available/* 2>/dev/null; sudo nginx -s reload 2>/dev/null`, (err) => {
-      if (!err) console.log('[Server] NGINX timeouts configured to 300s');
-    });
-  } catch (_) {}
-}
-
 // ─── Start Server ─────────────────────────────────────────────────────────────
 const server = app.listen(config.PORT, '0.0.0.0', () => {
   console.log(`
