@@ -99,7 +99,7 @@ function sanitizeFilename(filename, fallback = 'mediavault_download') {
 function sanitizeFormatId(formatId) {
   if (!formatId || typeof formatId !== 'string') return null;
   const clean = formatId.trim();
-  if (!/^[a-zA-Z0-9_+.-]{1,32}$/.test(clean)) return null;
+  if (!/^[a-zA-Z0-9_+./[\]<= -]{1,80}$/.test(clean)) return null;
   if (clean.startsWith('-')) return null;
   return clean;
 }

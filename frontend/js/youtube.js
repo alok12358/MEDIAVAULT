@@ -431,14 +431,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (dlBtn) {
     dlBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
       if (!currentVideo || !selectedQuality) {
-        e.preventDefault();
         showToast('Please select a quality format first', 'warning');
         return;
       }
 
       if (isDownloading) {
-        e.preventDefault();
         showToast('⏳ Download in progress, tracking pipeline active…', 'warning', 3000);
         return;
       }

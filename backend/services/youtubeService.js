@@ -518,7 +518,7 @@ function extractQualities(formats) {
     if (!seenLabels.has(tier.label)) {
       seenLabels.add(tier.label);
       qualities.push({
-        formatId: `bestvideo[height<=${tier.targetH}]+bestaudio/best[height<=${tier.targetH}]`,
+        formatId: tier.label,
         label: tier.label,
         quality: tier.title,
         container: 'mp4',
@@ -593,23 +593,23 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     if (isAudio) {
       formatSelector = 'bestaudio/140/251/18/best';
     } else if (formatId && (formatId.includes('2160') || formatId.includes('4k') || formatId.includes('4K'))) {
-      formatSelector = 'bestvideo[height<=2160]+bestaudio/best[height<=2160]/22/18/best';
+      formatSelector = 'bestvideo[height<=2160]+bestaudio/best[height<=2160]/best';
     } else if (formatId && formatId.includes('1440')) {
-      formatSelector = 'bestvideo[height<=1440]+bestaudio/best[height<=1440]/22/18/best';
+      formatSelector = 'bestvideo[height<=1440]+bestaudio/best[height<=1440]/best';
     } else if (formatId && formatId.includes('1080')) {
-      formatSelector = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/22/18/best';
+      formatSelector = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/bestvideo[height<=720]+bestaudio/best';
     } else if (formatId && formatId.includes('720')) {
-      formatSelector = '22/bestvideo[height<=720]+bestaudio/best[height<=720]/18/best';
+      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
     } else if (formatId && formatId.includes('480')) {
-      formatSelector = 'bestvideo[height<=480]+bestaudio/best[height<=480]/18/best';
+      formatSelector = 'bestvideo[height<=480]+bestaudio/best[height<=480]/best';
     } else if (formatId && formatId.includes('360')) {
-      formatSelector = '18/bestvideo[height<=360]+bestaudio/best[height<=360]/best';
+      formatSelector = 'bestvideo[height<=360]+bestaudio/18/best[height<=360]/best';
     } else if (formatId && formatId !== 'mp3_best') {
       formatSelector = formatId.includes('+')
-        ? `${formatId}/bestvideo+bestaudio/22/18/best`
-        : `${formatId}+bestaudio/22/18/best`;
+        ? `${formatId}/bestvideo+bestaudio/best`
+        : `${formatId}+bestaudio/best`;
     } else {
-      formatSelector = '22/bestvideo[height<=720]+bestaudio/best[height<=720]/18/best';
+      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
     }
 
     let args = [
@@ -706,7 +706,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       // If client attempt failed, retry with next client profile
       if (clientAttempt < clientProfiles.length - 1) {
         const nextProfile = clientProfiles[clientAttempt + 1];
-        console.log(`[YouTube Download] Attempt with ${playerClients} failed, retrying with ${nextProfile}...`);
+        console.log(`[YouTube Download] Attempt with ${selectedProfile} failed, retrying with ${nextProfile}...`);
         cleanupTempFiles(tempId);
         try {
           const retryRes = await downloadToTempFileInternal(url, formatId, type, clientAttempt + 1);
