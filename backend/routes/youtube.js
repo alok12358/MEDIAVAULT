@@ -112,34 +112,32 @@ router.get('/download', downloadLimiter, async (req, res) => {
   const safeType = sanitizeMediaType(type);
   const safeFormatId = sanitizeFormatId(formatId);
   const isAudio = safeType === 'audio' || safeFormatId === 'mp3_best';
-  const is4K = !isAudio && safeFormatId && (safeFormatId.includes('2160') || safeFormatId.includes('4k') || safeFormatId.includes('1440') || safeFormatId.includes('2k'));
-  const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
-  const defaultFallback = isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video');
+  const defaultFallback = isAudio ? 'YouTube_Audio' : 'YouTube_Video';
   const cleanTitle = sanitizeFilename(title, defaultFallback);
-  const filename = `${cleanTitle}.${ext}`;
 
-  // For HD resolutions (1080p, 720p, 4K, 2K, 480p), DASH separate high-res video and audio tracks
-  // MUST be merged by ffmpeg into an MP4 file so the user receives pristine, crystal-clear 1080p resolution!
-  const isHDVideo = !isAudio && safeFormatId && (
-    safeFormatId.includes('1080') || safeFormatId.includes('720') || safeFormatId.includes('1440') || safeFormatId.includes('2160') || safeFormatId.includes('4k') || safeFormatId.includes('2k') || safeFormatId.includes('480')
-  );
-
-  if (isHDVideo) {
+  // For ALL video resolutions (4K, 2K, 1080p, 720p, 480p, 360p), separate high-res video and audio tracks
+  // MUST be merged by ffmpeg into an MP4 file so the user receives pristine quality without streaming errors!
+  if (!isAudio) {
     try {
-      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
+      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: 'mp4', title: cleanTitle, success: true });
       const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
-      const ct = is4K ? 'video/x-matroska' : 'video/mp4';
+      const fileExt = downloaded.ext || (downloaded.filePath && downloaded.filePath.endsWith('.mkv') ? 'mkv' : (downloaded.filePath && downloaded.filePath.endsWith('.webm') ? 'webm' : 'mp4'));
+      const finalFilename = `${cleanTitle}.${fileExt}`;
+      const ct = fileExt === 'mkv' ? 'video/x-matroska' : (fileExt === 'webm' ? 'video/webm' : 'video/mp4');
       res.setHeader('Content-Type', ct);
       res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
-      return res.download(downloaded.filePath, filename, (err) => {
+      return res.download(downloaded.filePath, finalFilename, (err) => {
         downloaded.cleanup();
       });
     } catch (hdErr) {
-      console.warn('[YouTube Download] HD temp merge failed, trying stream fallback...', hdErr.message);
+      console.warn('[YouTube Download] Video temp merge failed, trying stream fallback...', hdErr.message);
     }
   }
 
-  // Instant Zero-Wait Direct Streaming Pipeline for audio or fast progressive formats
+  // Instant Zero-Wait Direct Streaming Pipeline for audio
+  const ext = isAudio ? 'mp3' : 'mp4';
+  const filename = `${cleanTitle}.${ext}`;
+
   try {
     analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
     await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
@@ -155,10 +153,12 @@ router.get('/download', downloadLimiter, async (req, res) => {
     console.log('[YouTube Download] Falling back to server temp pipeline...');
     try {
       const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
-      const ct = isAudio ? 'audio/mpeg' : (is4K ? 'video/x-matroska' : 'video/mp4');
+      const fileExt = downloaded.ext || (isAudio ? 'mp3' : 'mp4');
+      const finalFilename = `${cleanTitle}.${fileExt}`;
+      const ct = isAudio ? 'audio/mpeg' : (fileExt === 'mkv' ? 'video/x-matroska' : 'video/mp4');
       res.setHeader('Content-Type', ct);
       res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
-      res.download(downloaded.filePath, filename, (err) => {
+      res.download(downloaded.filePath, finalFilename, (err) => {
         downloaded.cleanup();
         if (err && !res.headersSent) {
           res.status(500).json({ error: 'Download failed during transfer' });

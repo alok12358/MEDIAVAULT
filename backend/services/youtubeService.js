@@ -721,16 +721,17 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
 
       let finalFilePath = expectedPath;
       if (!fs.existsSync(finalFilePath)) {
-        const files = fs.readdirSync(TEMP_DIR).filter(f => f.startsWith(`mv_${tempId}`) && (f.endsWith('.mp4') || f.endsWith('.mp3')));
+        const files = fs.readdirSync(TEMP_DIR).filter(f => f.startsWith(`mv_${tempId}`) && (f.endsWith('.mp4') || f.endsWith('.mp3') || f.endsWith('.mkv') || f.endsWith('.webm')));
         if (files.length > 0) finalFilePath = path.join(TEMP_DIR, files[0]);
       }
 
       if (fs.existsSync(finalFilePath)) {
         const stats = fs.statSync(finalFilePath);
+        const actualExt = path.extname(finalFilePath).replace('.', '') || ext;
         if (stats.size > 1000) {
           return resolve({
             filePath: finalFilePath,
-            ext,
+            ext: actualExt,
             size: stats.size,
             cleanup: () => cleanupTempFiles(tempId),
           });
