@@ -50,8 +50,12 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await API.getReelByUrl(url);
       currentReel = data.reel;
-      if (!currentReel || !currentReel.videoUrl) {
-        throw new Error('Video stream not found or reel is from a private account');
+      if (!currentReel) {
+        throw new Error('Could not fetch reel data. The reel may be from a private account or the URL is invalid.');
+      }
+      // If videoUrl is a download endpoint (not a direct stream), still allow download
+      if (!currentReel.videoUrl) {
+        throw new Error('Video stream not found. This reel may be from a private account or region-restricted.');
       }
       populateReel(currentReel);
       setState('result');
@@ -107,38 +111,119 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Download button with guaranteed audio track
+    // Hashtags rendering
+    const hashtagsContainer = document.getElementById('reel-hashtags');
+    if (hashtagsContainer) {
+      hashtagsContainer.innerHTML = '';
+      if (Array.isArray(reel.hashtags) && reel.hashtags.length > 0) {
+        reel.hashtags.slice(0, 8).forEach(tag => {
+          const pill = document.createElement('span');
+          pill.style.cssText = 'font-size:11px; background:rgba(99,102,241,0.12); color:var(--primary); padding:3px 8px; border-radius:12px; cursor:pointer; font-weight:600;';
+          pill.textContent = tag;
+          pill.title = 'Click to copy hashtag';
+          pill.onclick = () => {
+            navigator.clipboard.writeText(tag).then(() => {
+              if (window.showToast) window.showToast(`Copied ${tag}!`, 'success', 2000);
+            });
+          };
+          hashtagsContainer.appendChild(pill);
+        });
+      }
+    }
+
+    // 1. Download Video button with guaranteed audio track
     if (dlBtn) {
       dlBtn.onclick = () => {
         const safeName = `${reel.username || 'reel'}_${reel.id || Date.now()}`;
         const inputUrl = document.getElementById('reel-url-input')?.value?.trim() || '';
 
-        if (inputUrl && inputUrl.includes('instagram.com')) {
-          const originalText = dlBtn.innerHTML;
-          dlBtn.innerHTML = '⏳ Preparing HD Video...';
-          dlBtn.style.pointerEvents = 'none';
+        const originalText = dlBtn.innerHTML;
+        dlBtn.innerHTML = '⏳ Downloading HD Video...';
+        dlBtn.style.pointerEvents = 'none';
 
-          const audioDownloadEndpoint = `/api/reels/download?url=${encodeURIComponent(inputUrl)}&title=${encodeURIComponent(safeName)}`;
-          const a = document.createElement('a');
-          a.href = audioDownloadEndpoint;
-          a.setAttribute('download', `${safeName}.mp4`);
-          document.body.appendChild(a);
-          a.click();
+        const directUrl = (reel.videoUrl && !reel.videoUrl.startsWith('/api/')) ? reel.videoUrl : '';
+        const targetMediaUrl = directUrl || inputUrl || reel.videoUrl;
 
-          if (window.showToast) window.showToast('Starting HD download with sound... 🚀', 'download', 6000);
+        const downloadEndpoint = (reel.videoUrl && reel.videoUrl.startsWith('/api/'))
+          ? reel.videoUrl
+          : `/api/reels/download?url=${encodeURIComponent(targetMediaUrl)}&title=${encodeURIComponent(safeName)}`;
 
-          setTimeout(() => {
-            dlBtn.innerHTML = originalText;
-            dlBtn.style.pointerEvents = 'auto';
-            if (document.body.contains(a)) document.body.removeChild(a);
-          }, 3500);
-        } else if (reel.videoUrl) {
-          DownloadManager.download(reel.videoUrl, safeName, {
-            type: 'reel',
-            username: reel.username,
-            thumbnailUrl: reel.thumbnailUrl,
-          });
+        const a = document.createElement('a');
+        a.href = downloadEndpoint;
+        a.setAttribute('download', `${safeName}.mp4`);
+        document.body.appendChild(a);
+        a.click();
+
+        if (window.showToast) window.showToast('Starting HD Video download with audio... 🚀', 'download', 5000);
+
+        setTimeout(() => {
+          dlBtn.innerHTML = originalText;
+          dlBtn.style.pointerEvents = 'auto';
+          if (document.body.contains(a)) document.body.removeChild(a);
+        }, 3000);
+      };
+    }
+
+    // 2. Download MP3 Audio button
+    const audioBtn = document.getElementById('download-audio-btn');
+    if (audioBtn) {
+      audioBtn.onclick = () => {
+        const safeName = `${reel.username || 'reel'}_${reel.id || Date.now()}_audio`;
+        const inputUrl = document.getElementById('reel-url-input')?.value?.trim() || '';
+        const directUrl = (reel.videoUrl && !reel.videoUrl.startsWith('/api/')) ? reel.videoUrl : '';
+        const targetAudioUrl = directUrl || inputUrl || reel.videoUrl;
+        const audioUrl = `/api/reels/audio?url=${encodeURIComponent(targetAudioUrl)}&title=${encodeURIComponent(safeName)}`;
+
+        const a = document.createElement('a');
+        a.href = audioUrl;
+        a.setAttribute('download', `${safeName}.mp3`);
+        document.body.appendChild(a);
+        a.click();
+
+        if (window.showToast) window.showToast('Extracting Studio MP3 Audio... 🎵', 'download', 5000);
+        setTimeout(() => {
+          if (document.body.contains(a)) document.body.removeChild(a);
+        }, 2000);
+      };
+    }
+
+    // 3. Download HD Cover Thumbnail button
+    const thumbBtn = document.getElementById('download-thumb-btn');
+    if (thumbBtn) {
+      thumbBtn.onclick = () => {
+        const targetImg = reel.thumbnailUrl || reel.imageUrl;
+        if (!targetImg) {
+          if (window.showToast) window.showToast('Thumbnail not available', 'error');
+          return;
         }
+        const safeName = `${reel.username || 'reel'}_${reel.id || Date.now()}_cover.jpg`;
+        const a = document.createElement('a');
+        a.href = targetImg;
+        a.target = '_blank';
+        a.setAttribute('download', safeName);
+        document.body.appendChild(a);
+        a.click();
+        if (window.showToast) window.showToast('Cover Image opening/downloading... 🖼️', 'success');
+        setTimeout(() => {
+          if (document.body.contains(a)) document.body.removeChild(a);
+        }, 2000);
+      };
+    }
+
+    // 4. Copy Caption & Hashtags button
+    const copyCaptionBtn = document.getElementById('copy-caption-btn');
+    if (copyCaptionBtn) {
+      copyCaptionBtn.onclick = () => {
+        const textToCopy = reel.caption || '';
+        if (!textToCopy) {
+          if (window.showToast) window.showToast('No caption found on this reel', 'info');
+          return;
+        }
+        navigator.clipboard.writeText(textToCopy).then(() => {
+          if (window.showToast) window.showToast('Caption & Hashtags copied to clipboard! 📋', 'success', 3000);
+        }).catch(() => {
+          if (window.showToast) window.showToast('Could not access clipboard', 'error');
+        });
       };
     }
 

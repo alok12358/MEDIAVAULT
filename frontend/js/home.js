@@ -3,11 +3,13 @@
    ═══════════════════════════════════════════════════════════════ */
 
 document.addEventListener('DOMContentLoaded', () => {
-  const tabs        = document.querySelectorAll('.hero-tab');
   const searchInput = document.getElementById('main-search-input');
+  const quickInput  = document.getElementById('quick-reel-input');
+  if (!searchInput && !quickInput) return; // Exit if not on home page
+
+  const tabs        = document.querySelectorAll('.hero-tab');
   const searchBtn   = document.getElementById('main-search-btn');
   const recentWrap  = document.getElementById('recent-searches');
-  const quickInput  = document.getElementById('quick-reel-input');
   const quickBtn    = document.getElementById('quick-reel-btn');
   const quickResult = document.getElementById('quick-result');
   const quickContent= document.getElementById('quick-result-content');
@@ -63,11 +65,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  searchInput.addEventListener('input', (e) => detectPlatform(e.target.value));
-  searchInput.addEventListener('paste', () => setTimeout(() => detectPlatform(searchInput.value), 25));
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => detectPlatform(e.target.value));
+    searchInput.addEventListener('paste', () => setTimeout(() => detectPlatform(searchInput.value), 25));
+  }
 
   // ─── Recent Searches ────────────────────────────────────────
   function renderRecentSearches() {
+    if (!recentWrap) return;
     const searches = RecentSearches.get();
     recentWrap.innerHTML = '';
     if (searches.length === 0) return;
@@ -96,9 +101,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Main Search ─────────────────────────────────────────────
   function doSearch() {
-    const val = searchInput.value.trim().replace(/^@/, '');
-    if (!val) { searchInput.focus(); return; }
+    const rawVal = searchInput ? searchInput.value.trim() : '';
+    if (!rawVal) { if (searchInput) searchInput.focus(); return; }
 
+    const val = rawVal.replace(/^@/, '');
+    const lower = val.toLowerCase();
+
+    // Universal smart routing if user pastes a URL regardless of active tab
+    if (/youtube\.com|youtu\.be/.test(lower)) {
+      window.location.href = `/youtube.html?url=${encodeURIComponent(val)}`;
+      return;
+    }
+    if (/tiktok\.com/.test(lower)) {
+      window.location.href = `/tiktok.html?url=${encodeURIComponent(val)}`;
+      return;
+    }
+    if (/facebook\.com|fb\.watch|fb\.com/.test(lower)) {
+      window.location.href = `/facebook.html?url=${encodeURIComponent(val)}`;
+      return;
+    }
+    if (/twitter\.com|x\.com/.test(lower)) {
+      window.location.href = `/twitter.html?url=${encodeURIComponent(val)}`;
+      return;
+    }
+    if (/pinterest\.com|pin\.it/.test(lower)) {
+      window.location.href = `/pinterest.html?url=${encodeURIComponent(val)}`;
+      return;
+    }
+    if (/instagram\.com\/(reel|p|tv)/.test(lower)) {
+      window.location.href = `/reels.html?url=${encodeURIComponent(val)}`;
+      return;
+    }
+    if (/^https?:\/\//.test(lower)) {
+      // General media URL -> Reels / Direct extractor
+      window.location.href = `/reels.html?url=${encodeURIComponent(val)}`;
+      return;
+    }
+
+    // Otherwise handle by selected mode (e.g. username lookup or tab choice)
     if (searchMode === 'profile') {
       RecentSearches.add(val);
       window.location.href = `/profile.html?u=${encodeURIComponent(val)}`;
@@ -114,91 +154,89 @@ document.addEventListener('DOMContentLoaded', () => {
       window.location.href = `/twitter.html?url=${encodeURIComponent(val)}`;
     } else if (searchMode === 'pinterest') {
       window.location.href = `/pinterest.html?url=${encodeURIComponent(val)}`;
-    } else if (searchMode === 'post') {
-      window.location.href = `/profile.html?posturl=${encodeURIComponent(val)}`;
+    } else {
+      window.location.href = `/reels.html?url=${encodeURIComponent(val)}`;
     }
   }
 
-  searchBtn.addEventListener('click', doSearch);
-  searchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') doSearch();
-  });
+  if (searchBtn) searchBtn.addEventListener('click', doSearch);
+  if (searchInput) {
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') doSearch();
+    });
+  }
 
-  // ─── Quick Reel Downloader ───────────────────────────────────
-  quickBtn.addEventListener('click', async () => {
-    const url = quickInput.value.trim();
-    if (!url || !url.includes('instagram.com')) {
-      showToast('Please paste a valid Instagram Reel URL', 'error');
-      return;
-    }
-
-    quickBtn.classList.add('loading');
-    quickBtn.disabled = true;
-
-    try {
-      const data = await API.getReelByUrl(url);
-      const reel = data.reel;
-
-      quickContent.innerHTML = `
-        <div style="position:relative; background:#000; border-radius:var(--radius-md) var(--radius-md) 0 0; overflow:hidden; aspect-ratio:9/16; max-height:300px">
-          <img src="${reel.thumbnailUrl || ''}" alt="Reel thumbnail"
-            style="width:100%;height:100%;object-fit:cover; opacity:0.8"
-            onerror="this.style.display='none'"
-          />
-          <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.8),transparent);display:flex;align-items:flex-end;padding:12px">
-            <div>
-              <div style="font-size:12px;font-weight:600;color:white">@${reel.username || 'unknown'}</div>
-              <div style="font-size:11px;color:rgba(255,255,255,0.7)">${reel.duration ? formatDuration(reel.duration) : ''}</div>
-            </div>
-          </div>
-          <div style="position:absolute;top:8px;right:8px" class="media-card-badge">🎬 Reel</div>
-        </div>
-        <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-primary btn-sm w-full" id="quick-dl-btn" style="flex:1" onclick="
-            DownloadManager.download('${reel.videoUrl}', 'mediavault_reel_${reel.id}', {type:'reel',username:'${reel.username}'})
-          ">⬇️ Download HD</button>
-          <a href="/reels.html?url=${encodeURIComponent(url)}" class="btn btn-secondary btn-sm" style="flex:1">Full View</a>
-        </div>
-      `;
-      quickResult.classList.remove('hidden');
-
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      quickBtn.classList.remove('loading');
-      quickBtn.disabled = false;
-    }
-  });
-
-  quickInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickBtn.click(); });
-
-  // ─── Smart URL auto-detect on paste ──────────────────────────
-  searchInput.addEventListener('paste', (e) => {
-    setTimeout(() => {
-      const val = searchInput.value.trim();
-      if (!val) return;
-      if (/youtube\.com|youtu\.be/.test(val)) {
-        // Auto-switch to YouTube tab and search
-        const ytTab = document.getElementById('tab-youtube');
-        if (ytTab) { ytTab.click(); setTimeout(() => doSearch(), 50); }
-      } else if (/facebook\.com|fb\.com|fb\.watch/.test(val)) {
-        const fbTab = document.getElementById('tab-facebook');
-        if (fbTab) { fbTab.click(); setTimeout(() => doSearch(), 50); }
-      } else if (/tiktok\.com/.test(val)) {
-        const ttTab = document.getElementById('tab-tiktok');
-        if (ttTab) { ttTab.click(); setTimeout(() => doSearch(), 50); }
-      } else if (/twitter\.com|x\.com/.test(val)) {
-        const twTab = document.getElementById('tab-twitter');
-        if (twTab) { twTab.click(); setTimeout(() => doSearch(), 50); }
-      } else if (/pinterest\.com|pin\.it/.test(val)) {
-        const pinTab = document.getElementById('tab-pinterest');
-        if (pinTab) { pinTab.click(); setTimeout(() => doSearch(), 50); }
-      } else if (/instagram\.com\/reel/.test(val)) {
-        const reelTab = document.getElementById('tab-reel');
-        if (reelTab) { reelTab.click(); setTimeout(() => doSearch(), 50); }
+  // ─── Quick Reel Downloader (Safely Guarded) ──────────────────
+  if (quickBtn && quickInput) {
+    quickBtn.addEventListener('click', async () => {
+      const url = quickInput.value.trim();
+      if (!url || !url.includes('instagram.com')) {
+        if (typeof showToast === 'function') showToast('Please paste a valid Instagram Reel URL', 'error');
+        return;
       }
-      // If looks like a username (no URL), keep profile mode
-    }, 100);
+
+      quickBtn.classList.add('loading');
+      quickBtn.disabled = true;
+
+      try {
+        const data = await API.getReelByUrl(url);
+        const reel = data.reel;
+
+        if (quickContent) {
+          quickContent.innerHTML = `
+            <div style="position:relative; background:#000; border-radius:var(--radius-md) var(--radius-md) 0 0; overflow:hidden; aspect-ratio:9/16; max-height:300px">
+              <img src="${reel.thumbnailUrl || ''}" alt="Reel thumbnail"
+                style="width:100%;height:100%;object-fit:cover; opacity:0.8"
+                onerror="this.style.display='none'"
+              />
+              <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.8),transparent);display:flex;align-items:flex-end;padding:12px">
+                <div>
+                  <div style="font-size:12px;font-weight:600;color:white">@${reel.username || 'unknown'}</div>
+                  <div style="font-size:11px;color:rgba(255,255,255,0.7)">${reel.duration ? formatDuration(reel.duration) : ''}</div>
+                </div>
+              </div>
+              <div style="position:absolute;top:8px;right:8px" class="media-card-badge">🎬 Reel</div>
+            </div>
+            <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary btn-sm w-full" id="quick-dl-btn" style="flex:1" onclick="
+                DownloadManager.download('${reel.videoUrl}', 'mediavault_reel_${reel.id}', {type:'reel',username:'${reel.username}'})
+              ">⬇️ Download HD</button>
+              <a href="/reels.html?url=${encodeURIComponent(url)}" class="btn btn-secondary btn-sm" style="flex:1">Full View</a>
+            </div>
+          `;
+        }
+        if (quickResult) quickResult.classList.remove('hidden');
+
+      } catch (err) {
+        if (typeof showToast === 'function') showToast(err.message, 'error');
+      } finally {
+        quickBtn.classList.remove('loading');
+        quickBtn.disabled = false;
+      }
+    });
+
+    quickInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickBtn.click(); });
+  }
+
+  // ─── FAQ Accordion Interactions ──────────────────────────────
+  document.querySelectorAll('.faq-accordion-header').forEach(header => {
+    header.addEventListener('click', () => {
+      const item = header.closest('.faq-accordion-item');
+      if (!item) return;
+      const isOpen = item.classList.contains('open');
+
+      // Close all other items for clean single-focus accordion UX
+      document.querySelectorAll('.faq-accordion-item').forEach(other => {
+        if (other !== item) {
+          other.classList.remove('open');
+          const btn = other.querySelector('.faq-accordion-header');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      item.classList.toggle('open', !isOpen);
+      header.setAttribute('aria-expanded', String(!isOpen));
+    });
   });
 
   // ─── Particles ───────────────────────────────────────────────
@@ -225,7 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ─── Init ────────────────────────────────────────────────────
   createParticles();
   renderRecentSearches();
-  searchInput.focus();
+  if (searchInput) searchInput.focus();
 
   // Animate feature cards on scroll
   const observer = new IntersectionObserver((entries) => {

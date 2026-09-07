@@ -1,8 +1,19 @@
 const express = require('express');
 const router  = express.Router();
 const socialService = require('../services/socialMediaService');
+const analyticsService = require('../services/analyticsService');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 const { isSafeUrl, sanitizeFilename, sanitizeFormatId, sanitizeMediaType } = require('../utils/security');
+
+function detectPlatform(url) {
+  const u = (url || '').toLowerCase();
+  if (u.includes('tiktok.com')) return 'tiktok';
+  if (u.includes('facebook.com') || u.includes('fb.watch') || u.includes('fb.com')) return 'facebook';
+  if (u.includes('twitter.com') || u.includes('x.com')) return 'twitter';
+  if (u.includes('pinterest.com') || u.includes('pin.it')) return 'pinterest';
+  if (u.includes('instagram.com')) return 'instagram';
+  return 'other';
+}
 
 /**
  * GET /api/social/info?url=…
@@ -46,6 +57,14 @@ router.get('/download', downloadLimiter, async (req, res) => {
 
   try {
     const downloaded = await socialService.downloadSocialMedia(url, safeFormatId, safeType);
+
+    analyticsService.recordDownload({
+      platform: detectPlatform(url),
+      type: safeType,
+      format: ext,
+      title: cleanTitle,
+      success: true
+    });
 
     res.setHeader('Content-Type', isAudio ? 'audio/mpeg' : 'video/mp4');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');

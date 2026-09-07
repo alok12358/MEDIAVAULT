@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const path = require('path');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
@@ -230,6 +231,31 @@ router.delete('/saved/:username', require('../middleware/auth').authenticate, (r
   saved = saved.filter(p => p.username !== username);
   savedProfiles.set(userId, saved);
   res.json({ success: true });
+});
+
+// ─── Chrome CDP & Instagram Session Helpers ──────────────────────────────────
+const cdpScraper = require('../services/cdpScraper');
+const fs = require('fs');
+
+router.get('/instagram-session-status', async (req, res) => {
+  const cdpAvailable = await cdpScraper.isCdpAvailable();
+  const cookiesPath = path.join(__dirname, '..', 'cookies.txt');
+  const hasSessionInTxt = fs.existsSync(cookiesPath) && fs.readFileSync(cookiesPath, 'utf-8').includes('sessionid');
+  res.json({
+    success: true,
+    cdpAvailable,
+    hasSessionInCookiesTxt: hasSessionInTxt,
+  });
+});
+
+router.post('/open-instagram-login', async (req, res) => {
+  const result = await cdpScraper.openInstagramLoginTab();
+  res.json(result);
+});
+
+router.post('/sync-chrome-cookies', async (req, res) => {
+  const result = await cdpScraper.syncCdpCookiesToTxt();
+  res.json({ success: result });
 });
 
 module.exports = router;

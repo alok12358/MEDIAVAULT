@@ -41,3 +41,12 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Scratch & Test scripts
+scratch/
+test_*.js
+test_*.py
+profile_dump.html
+Export.txt
+backend/cookies.txt
+

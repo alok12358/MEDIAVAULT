@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="referrer" content="no-referrer" />
   <title>Instagram Reel Downloader with Sound — Free HD MP4 Video Download</title>
   <meta name="description" content="Download Instagram Reels with 100% audio and music in Full HD (1080p). Fast, free, no watermark, no login required. Works on Android, iPhone & PC." />
   <meta name="keywords" content="instagram reel download with sound, instagram reel downloader with audio, download insta reel hd, instagram video downloader mp4, save instagram reel online free" />
@@ -230,7 +231,17 @@
             ⬇️ Download Full HD Video (With Audio)
           </button>
 
-          <div style="display:flex; gap:10px; margin-top:10px; justify-content:center;">
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px;">
+            <button id="download-audio-btn" class="btn btn-secondary w-full" type="button" style="font-size:13px; font-weight:700;">
+              🎵 Extract MP3 Audio
+            </button>
+            <button id="download-thumb-btn" class="btn btn-secondary w-full" type="button" style="font-size:13px; font-weight:700;">
+              🖼️ HD Cover Image
+            </button>
+          </div>
+
+          <div style="display:flex; gap:10px; margin-top:10px; justify-content:center; flex-wrap:wrap;">
+            <button id="copy-caption-btn" class="btn-share" type="button">📋 Copy Caption</button>
             <button id="share-reel-btn" class="btn-share" type="button">📲 Share Video</button>
             <button id="qr-reel-btn" class="btn-qr" type="button">📱 Phone QR</button>
           </div>
@@ -246,10 +257,10 @@
   </div>
 </main>
 
-<script src="/js/api.js?v=30.0"></script>
-<script src="/js/theme.js?v=30.0"></script>
-<script src="/js/auth.js?v=30.0"></script>
-<script src="/js/download.js?v=30.0"></script>
-<script src="/js/reels.js?v=30.0"></script>
+<script src="/js/api.js?v=35.0"></script>
+<script src="/js/theme.js?v=35.0"></script>
+<script src="/js/auth.js?v=35.0"></script>
+<script src="/js/download.js?v=35.0"></script>
+<script src="/js/reels.js?v=35.0"></script>
 </body>
 </html>

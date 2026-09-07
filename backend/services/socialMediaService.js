@@ -6,6 +6,7 @@ const { getYtDlpPathSync, getFfmpegPath, ensureYtDlpReady, BIN_DIR } = require('
 const { isSafeUrl, sanitizeFilename } = require('../utils/security');
 
 const TEMP_DIR = path.join(__dirname, '..', 'temp_downloads');
+const COOKIES_FILE = path.join(__dirname, '..', 'cookies.txt');
 
 if (!fs.existsSync(TEMP_DIR)) {
   fs.mkdirSync(TEMP_DIR, { recursive: true });
@@ -35,6 +36,7 @@ async function getSocialVideoInfo(url) {
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
+      ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
       ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       '--socket-timeout', '25',
       '--',
@@ -200,6 +202,7 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
   const args = [
     '--no-playlist',
     '--no-warnings',
+    ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
     ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
     '-o', outputTemplate,
   ];

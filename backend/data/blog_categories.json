@@ -1,0 +1,42 @@
+[
+  {
+    "id": "instagram-guides",
+    "name": "Instagram Guides",
+    "slug": "instagram-guides",
+    "description": "Tutorials and guides for Instagram Reels, Stories, and Profiles",
+    "color": "#e1306c",
+    "icon": "📸"
+  },
+  {
+    "id": "youtube-tips",
+    "name": "YouTube Tips",
+    "slug": "youtube-tips",
+    "description": "How-to guides for YouTube video downloads, 4K resolution, and MP3 audio conversion",
+    "color": "#ff0000",
+    "icon": "▶️"
+  },
+  {
+    "id": "tiktok-tricks",
+    "name": "TikTok Tricks",
+    "slug": "tiktok-tricks",
+    "description": "Save TikTok videos without watermark and master trending audio",
+    "color": "#00f2fe",
+    "icon": "🎵"
+  },
+  {
+    "id": "social-media-growth",
+    "name": "Social Media Growth",
+    "slug": "social-media-growth",
+    "description": "Strategies to grow your audience, boost engagement, and go viral",
+    "color": "#8b5cf6",
+    "icon": "🚀"
+  },
+  {
+    "id": "tech-tutorials",
+    "name": "Tech & Tutorials",
+    "slug": "tech-tutorials",
+    "description": "Video editing, tools, format guides, and device optimization tips",
+    "color": "#0057d9",
+    "icon": "💡"
+  }
+]

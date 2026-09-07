@@ -1,25 +1,44 @@
 const express = require('express');
 const router = express.Router();
+const freeScraper = require('../services/freeInstagramScraper');
 const instagramAPI = require('../services/instagramAPI');
 const { cacheMiddleware } = require('../middleware/cache');
 const { anonLimiter } = require('../middleware/rateLimit');
 
 /**
  * GET /api/stories/:username
- * Returns active stories via the secondary API (free).
- * The secondary API needs a numeric user_id, so we resolve it first.
+ * Returns active stories with 100% Free Scraper (anonymous viewer)
  */
 router.get('/:username', anonLimiter, async (req, res) => {
   const { username } = req.params;
   const cleanUsername = username.replace(/^@/, '').trim();
 
+  // Method 1: Free Scraper
+  try {
+    const freeRes = await freeScraper.scrapeStories(cleanUsername);
+    if (freeRes.success) {
+      // Pass through ALL fields including requiresLogin, message, isPrivate, isRestricted
+      return res.json({
+        success: true,
+        stories: freeRes.stories || [],
+        count: (freeRes.stories || []).length,
+        requiresLogin: freeRes.requiresLogin || false,
+        isPrivate: freeRes.isPrivate || false,
+        isRestricted: freeRes.isRestricted || false,
+        message: freeRes.message || ''
+      });
+    }
+  } catch (err) {
+    console.warn('[Stories] Free scraper failed:', err.message);
+  }
+
+  // Method 2: Fallback to instagramAPI
   const result = await instagramAPI.getStories(cleanUsername);
 
   if (!result.success) {
     return res.status(result.code || 500).json({ error: result.error });
   }
 
-  // Secondary API returns array directly
   const items = Array.isArray(result.data) ? result.data
               : (result.data?.items || result.data?.reels || []);
 

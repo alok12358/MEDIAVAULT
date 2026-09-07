@@ -35,9 +35,8 @@
     "description": "View Instagram profiles and download full HD profile pictures.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "All"
-  }
   </script>
-
+  <meta name="referrer" content="no-referrer" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👤</text></svg>" />
   <link rel="stylesheet" href="/css/main.css?v=30.0" />
   <link rel="stylesheet" href="/css/components.css?v=30.0" />
@@ -634,7 +633,7 @@
                 <h1 id="profile-username" style="font-size:var(--font-size-2xl)">@username</h1>
                 <span id="verified-badge" class="badge badge-blue hidden">✓ Verified</span>
                 <span id="business-badge" class="badge badge-orange hidden">🏢 Business</span>
-                <span class="badge badge-green">Public Profile</span>
+                <span id="profile-visibility-badge" class="badge badge-green">Public Profile</span>
               </div>
               <div id="profile-fullname" style="font-size:var(--font-size-md); color:var(--text-secondary); margin-bottom:var(--space-sm)"></div>
               <div id="profile-bio" style="font-size:var(--font-size-sm); color:var(--text-secondary); white-space:pre-line; margin-bottom:var(--space-sm)"></div>

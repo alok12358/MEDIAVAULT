@@ -1,0 +1,454 @@
+/**
+ * MediaVault — blog-post.js
+ * Controller for Single Blog Post Reader View
+ */
+
+let currentPost = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  initReadingProgressBar();
+  loadPostDetails();
+});
+
+/**
+ * Reading progress bar scroll listener
+ */
+function initReadingProgressBar() {
+  const progressBar = document.getElementById('reading-progress');
+  if (!progressBar) return;
+
+  window.addEventListener('scroll', () => {
+    const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = (window.scrollY / totalHeight) * 100;
+    progressBar.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+  });
+}
+
+/**
+ * Determine post slug from URL path or query params
+ */
+function getPostSlug() {
+  const pathParts = window.location.pathname.split('/').filter(Boolean);
+  // If path is /blog/:slug
+  if (pathParts[0] === 'blog' && pathParts.length > 1) {
+    return pathParts[1];
+  }
+
+  // Fallback to query param: /blog-post.html?slug=...
+  const params = new URLSearchParams(window.location.search);
+  return params.get('slug') || '';
+}
+
+/**
+ * Load post data from API
+ */
+async function loadPostDetails() {
+  const slug = getPostSlug();
+  if (!slug) {
+    window.location.href = '/blog';
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/blog/posts/${encodeURIComponent(slug)}`);
+    const data = await res.json();
+
+    if (!data.success || !data.post) {
+      document.getElementById('post-title').textContent = 'Article Not Found';
+      document.getElementById('post-content').innerHTML = `
+        <div style="text-align:center; padding: 40px 0;">
+          <p>The requested article could not be found or has been moved.</p>
+          <a href="/blog" class="btn btn-primary btn-sm" style="margin-top:16px;">Browse All Articles</a>
+        </div>
+      `;
+      return;
+    }
+
+    currentPost = data.post;
+    renderPost(data.post, data.related || []);
+  } catch (err) {
+    console.error('Error loading post:', err);
+    document.getElementById('post-content').innerHTML = `
+      <div style="color:red; text-align:center; padding:40px;">
+        Failed to load article. Please check your internet connection.
+      </div>
+    `;
+  }
+}
+
+/**
+ * Render Post into DOM
+ */
+function renderPost(post, relatedPosts) {
+  // Page Title & Meta
+  document.title = `${post.seo?.metaTitle || post.title} — MediaVault`;
+
+  // Breadcrumbs
+  const crumbCategory = document.getElementById('crumb-category');
+  const crumbTitle = document.getElementById('crumb-title');
+  if (crumbCategory) {
+    crumbCategory.textContent = post.category ? post.category.replace('-', ' ').toUpperCase() : 'Guides';
+    crumbCategory.href = `/blog.html?category=${encodeURIComponent(post.category || '')}`;
+  }
+  if (crumbTitle) {
+    crumbTitle.textContent = post.title;
+  }
+
+  // Category Badge
+  const catBadge = document.getElementById('post-category-badge');
+  if (catBadge) {
+    catBadge.textContent = post.category ? post.category.replace('-', ' ').toUpperCase() : 'Article';
+  }
+
+  // Title
+  const titleEl = document.getElementById('post-title');
+  if (titleEl) titleEl.textContent = post.title;
+
+  // Author & Meta Info
+  const authorAvatar = document.getElementById('author-avatar');
+  const authorName = document.getElementById('author-name');
+  const authorRole = document.getElementById('author-role');
+  const postDate = document.getElementById('post-date');
+  const postReadTime = document.getElementById('post-read-time');
+  const postViews = document.getElementById('post-views');
+
+  if (authorAvatar && post.authorAvatar) authorAvatar.src = post.authorAvatar;
+  if (authorName && post.author) authorName.textContent = post.author;
+  if (authorRole && post.authorRole) authorRole.textContent = post.authorRole;
+
+  if (postDate) {
+    const formattedDate = new Date(post.createdAt).toLocaleDateString('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric'
+    });
+    postDate.textContent = `📅 ${formattedDate}`;
+  }
+
+  if (postReadTime) postReadTime.textContent = `⏱️ ${post.readTime || '4 min read'}`;
+  if (postViews) postViews.textContent = `👁️ ${post.views || 1} views`;
+
+  // Cover Image
+  const coverEl = document.getElementById('post-cover');
+  if (coverEl) {
+    coverEl.src = post.coverImage;
+    coverEl.alt = post.title;
+  }
+
+  // Content
+  const contentEl = document.getElementById('post-content');
+  if (contentEl) {
+    contentEl.innerHTML = post.content || `<p>${post.excerpt}</p>`;
+  }
+
+  // Author Bio Card
+  const bioAvatar = document.getElementById('bio-avatar');
+  const bioName = document.getElementById('bio-name');
+  const bioRole = document.getElementById('bio-role');
+  if (bioAvatar && post.authorAvatar) bioAvatar.src = post.authorAvatar;
+  if (bioName && post.author) bioName.textContent = post.author;
+  if (bioRole && post.authorRole) bioRole.textContent = post.authorRole;
+
+  // Tags
+  const tagsWrap = document.getElementById('post-tags-wrap');
+  if (tagsWrap && Array.isArray(post.tags) && post.tags.length > 0) {
+    let tagsHtml = '<span style="font-size:12px; font-weight:700; color:var(--text-muted);">TAGS:</span>';
+    post.tags.forEach(t => {
+      tagsHtml += `<a href="/blog.html?tag=${encodeURIComponent(t)}" class="cat-chip" style="font-size:11px; padding:3px 10px;">#${t}</a>`;
+    });
+    tagsWrap.innerHTML = tagsHtml;
+  } else if (tagsWrap) {
+    tagsWrap.style.display = 'none';
+  }
+
+  // Build Table of Contents
+  generateTableOfContents();
+
+  // Reaction Widget
+  initReactionWidget(post.slug);
+
+  // Next / Previous Navigation
+  initNextPrevNav(post.slug);
+
+  // Code Copy Buttons (after content rendered)
+  setTimeout(initCodeCopyButtons, 100);
+
+  // Render Related Posts
+  renderRelatedPosts(relatedPosts);
+}
+
+/**
+ * Generate Sticky Table of Contents
+ */
+function generateTableOfContents() {
+  const contentEl = document.getElementById('post-content');
+  const tocList = document.getElementById('toc-list');
+  if (!contentEl || !tocList) return;
+
+  const headings = contentEl.querySelectorAll('h2, h3');
+  if (headings.length === 0) {
+    const sidebar = document.getElementById('toc-sidebar');
+    if (sidebar) sidebar.style.display = 'none';
+    return;
+  }
+
+  let tocHtml = '';
+  headings.forEach((h, index) => {
+    const id = `heading-${index}`;
+    h.id = id;
+    const isSub = h.tagName.toLowerCase() === 'h3';
+    const paddingLeft = isSub ? '16px' : '0px';
+
+    tocHtml += `
+      <li style="padding-left: ${paddingLeft};">
+        <a href="#${id}" class="toc-link" data-id="${id}">
+          ${h.textContent}
+        </a>
+      </li>
+    `;
+  });
+
+  tocList.innerHTML = tocHtml;
+
+  // Active heading spy on scroll
+  const tocLinks = document.querySelectorAll('.toc-link');
+  window.addEventListener('scroll', () => {
+    let fromTop = window.scrollY + 120;
+    headings.forEach(h => {
+      if (h.offsetTop <= fromTop && (h.offsetTop + h.offsetHeight) > fromTop) {
+        tocLinks.forEach(link => {
+          if (link.getAttribute('data-id') === h.id) {
+            link.classList.add('active');
+          } else {
+            link.classList.remove('active');
+          }
+        });
+      }
+    });
+  });
+}
+
+/**
+ * Render Related Posts Grid
+ */
+function renderRelatedPosts(related) {
+  const grid = document.getElementById('related-posts-grid');
+  if (!grid) return;
+
+  if (!Array.isArray(related) || related.length === 0) {
+    grid.innerHTML = '<p style="color:var(--text-muted); font-size:13px;">No related articles at this time.</p>';
+    return;
+  }
+
+  let html = '';
+  related.slice(0, 3).forEach(p => {
+    html += `
+      <article class="post-card">
+        <a href="/blog/${p.slug}" class="post-card-thumb" style="height:150px;">
+          <img src="${p.coverImage}" alt="${p.title}" loading="lazy" />
+        </a>
+        <div class="post-card-body" style="padding: 12px 16px;">
+          <a href="/blog/${p.slug}" style="text-decoration:none;">
+            <h4 class="post-card-title" style="font-size:14.5px;">${p.title}</h4>
+          </a>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">
+            <span>⏱️ ${p.readTime || '3 min'}</span> • <span>👁️ ${p.views || 0}</span>
+          </div>
+        </div>
+      </article>
+    `;
+  });
+
+  grid.innerHTML = html;
+}
+
+/**
+ * In-Article Downloader Redirect Handler
+ */
+window.handleInArticleDownload = function() {
+  const input = document.getElementById('in-article-url');
+  if (!input) return;
+
+  const rawUrl = input.value.trim();
+  if (!rawUrl) {
+    alert('Please paste a valid video URL first!');
+    return;
+  }
+
+  if (rawUrl.includes('instagram.com/reel')) {
+    window.location.href = `/reels.html?url=${encodeURIComponent(rawUrl)}`;
+  } else if (rawUrl.includes('youtube.com') || rawUrl.includes('youtu.be')) {
+    window.location.href = `/youtube.html?url=${encodeURIComponent(rawUrl)}`;
+  } else if (rawUrl.includes('tiktok.com')) {
+    window.location.href = `/tiktok.html?url=${encodeURIComponent(rawUrl)}`;
+  } else if (rawUrl.includes('facebook.com')) {
+    window.location.href = `/facebook.html?url=${encodeURIComponent(rawUrl)}`;
+  } else {
+    window.location.href = `/?url=${encodeURIComponent(rawUrl)}`;
+  }
+};
+
+/**
+ * Social Sharing Handler
+ */
+window.sharePost = function(platform) {
+  const url = window.location.href;
+  const title = currentPost ? currentPost.title : document.title;
+
+  switch (platform) {
+    case 'whatsapp':
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(title + ' ' + url)}`, '_blank');
+      break;
+    case 'twitter':
+      window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`, '_blank');
+      break;
+    case 'facebook':
+      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank');
+      break;
+    case 'copy':
+      navigator.clipboard.writeText(url).then(() => {
+        showToast('✅ Link copied to clipboard!');
+      }).catch(() => {
+        prompt('Copy link:', url);
+      });
+      break;
+  }
+};
+
+/**
+ * Reaction Widget (👍/👎) — stored in localStorage per post
+ */
+function initReactionWidget(slug) {
+  const reactionEl = document.getElementById('post-reactions');
+  if (!reactionEl) return;
+
+  const storageKey = `mv_reaction_${slug}`;
+  const existing = localStorage.getItem(storageKey);
+
+  const getLikes = () => parseInt(localStorage.getItem(`mv_likes_${slug}`) || '0');
+  const getDislikes = () => parseInt(localStorage.getItem(`mv_dislikes_${slug}`) || '0');
+
+  function render() {
+    const liked = existing === 'like';
+    const disliked = existing === 'dislike';
+    reactionEl.innerHTML = `
+      <div class="post-reaction-bar">
+        <span class="reaction-label">Was this helpful?</span>
+        <button class="reaction-btn ${liked ? 'liked' : ''}" id="btn-like" onclick="window.handleReaction('like', '${slug}')">
+          👍 <span class="reaction-count">${getLikes()}</span>
+        </button>
+        <button class="reaction-btn ${disliked ? 'disliked' : ''}" id="btn-dislike" onclick="window.handleReaction('dislike', '${slug}')">
+          👎 <span class="reaction-count">${getDislikes()}</span>
+        </button>
+        ${liked || disliked ? '<span style="font-size:12px; color:var(--text-muted);">Thank you for your feedback!</span>' : ''}
+      </div>
+    `;
+  }
+
+  render();
+}
+
+window.handleReaction = function(type, slug) {
+  const storageKey = `mv_reaction_${slug}`;
+  const existing = localStorage.getItem(storageKey);
+  if (existing) return; // Already voted
+
+  localStorage.setItem(storageKey, type);
+  const countKey = type === 'like' ? `mv_likes_${slug}` : `mv_dislikes_${slug}`;
+  const current = parseInt(localStorage.getItem(countKey) || '0');
+  localStorage.setItem(countKey, current + 1);
+
+  initReactionWidget(slug);
+  showToast(type === 'like' ? '👍 Thanks for the feedback!' : '👎 We\'ll work to improve this!', 3000);
+};
+
+/**
+ * Next / Previous Article Navigation
+ */
+async function initNextPrevNav(currentSlug) {
+  const container = document.getElementById('post-next-prev-wrap');
+  if (!container) return;
+
+  try {
+    const res = await fetch('/api/blog/posts?limit=100&sort=newest');
+    const data = await res.json();
+    if (!data.success || !data.posts) return;
+
+    const posts = data.posts;
+    const idx = posts.findIndex(p => p.slug === currentSlug);
+    if (idx === -1) return;
+
+    const prev = posts[idx + 1] || null; // Older
+    const next = posts[idx - 1] || null; // Newer
+
+    if (!prev && !next) return;
+
+    container.innerHTML = `
+      <div class="post-next-prev">
+        ${prev ? `
+          <a href="/blog/${prev.slug}" class="post-nav-item prev">
+            <span class="post-nav-label">← Previous Article</span>
+            <span class="post-nav-title">${escHtml(prev.title)}</span>
+          </a>
+        ` : '<div></div>'}
+        ${next ? `
+          <a href="/blog/${next.slug}" class="post-nav-item next">
+            <span class="post-nav-label">Next Article →</span>
+            <span class="post-nav-title">${escHtml(next.title)}</span>
+          </a>
+        ` : '<div></div>'}
+      </div>
+    `;
+  } catch (_) {}
+}
+
+/**
+ * Add "Copy" buttons to all <pre><code> blocks
+ */
+function initCodeCopyButtons() {
+  const preBlocks = document.querySelectorAll('.post-body pre');
+  preBlocks.forEach(pre => {
+    if (pre.querySelector('.code-copy-btn')) return; // Already added
+    const btn = document.createElement('button');
+    btn.className = 'code-copy-btn';
+    btn.textContent = 'Copy';
+    btn.onclick = function() {
+      const code = pre.querySelector('code');
+      const text = code ? code.textContent : pre.textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        btn.textContent = '✓ Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+      }).catch(() => {
+        btn.textContent = 'Failed';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+      });
+    };
+    pre.appendChild(btn);
+  });
+}
+
+/**
+ * Toast notification for post page
+ */
+function showToast(message, duration = 3000) {
+  let container = document.getElementById('post-toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'post-toast-container';
+    container.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;';
+    document.body.appendChild(container);
+  }
+
+  const toast = document.createElement('div');
+  toast.style.cssText = 'background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:24px;padding:10px 20px;font-size:13px;font-weight:700;color:var(--text-primary);box-shadow:0 4px 20px rgba(0,0,0,0.15);animation:fadeIn 0.3s ease;pointer-events:all;';
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => { if (toast.parentElement) toast.remove(); }, duration);
+}
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+

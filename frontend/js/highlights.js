@@ -48,9 +48,70 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await API.getHighlights(username);
       const highlights = data.highlights || [];
 
+      // Handle requiresLogin state
+      if (data.requiresLogin) {
+        setState('error');
+        errorMsg.innerHTML = `
+          <div style="text-align:center;padding:12px 0">
+            <div style="font-size:42px;margin-bottom:12px">🔐</div>
+            <div style="font-weight:700;font-size:17px;margin-bottom:8px;color:var(--text-primary)">
+              ${data.isPrivate ? 'Private Profile Highlights' : 'Instagram Session Required'}
+            </div>
+            <div style="color:var(--text-muted);font-size:13px;line-height:1.6;max-width:440px;margin:0 auto">
+              ${data.message || 'Highlights require an Instagram login session.'}
+            </div>
+            <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+              <button id="openIgLoginBtn" class="btn btn-primary btn-sm" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">
+                <span>🌐</span> Open Instagram in Chrome to Login
+              </button>
+              <button id="reloadHlBtn" class="btn btn-secondary btn-sm" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">
+                <span>🔄</span> Reload Highlights
+              </button>
+              <a href="https://www.instagram.com/${username}/" target="_blank" rel="noopener" 
+                 class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
+            </div>
+            <div id="hlLoginStatusFeedback" style="margin-top:10px;font-size:12px;color:var(--brand-primary)"></div>
+          </div>
+        `;
+
+        const openBtn = errorMsg.querySelector('#openIgLoginBtn');
+        const reloadBtn = errorMsg.querySelector('#reloadHlBtn');
+        const statusFeedback = errorMsg.querySelector('#hlLoginStatusFeedback');
+
+        if (openBtn) {
+          openBtn.addEventListener('click', async () => {
+            openBtn.disabled = true;
+            openBtn.innerHTML = '<span>⏳</span> Opening Chrome...';
+            try {
+              const res = await fetch('/api/auth/open-instagram-login', { method: 'POST' });
+              const j = await res.json();
+              if (j.success) {
+                statusFeedback.textContent = '✅ Instagram opened in Chrome! Log in there, then click Reload Highlights.';
+                openBtn.innerHTML = '<span>✓</span> Opened in Chrome';
+              } else {
+                statusFeedback.textContent = 'Please open your Chrome and log into instagram.com manually.';
+                openBtn.disabled = false;
+                openBtn.innerHTML = '<span>🌐</span> Open Instagram in Chrome';
+              }
+            } catch (_) {
+              statusFeedback.textContent = 'Please log into instagram.com in Chrome, then reload.';
+              openBtn.disabled = false;
+            }
+          });
+        }
+
+        if (reloadBtn) {
+          reloadBtn.addEventListener('click', () => {
+            loadHighlights(username);
+          });
+        }
+
+        return;
+      }
+
       if (!highlights.length) {
         setState('error');
-        errorMsg.textContent = 'No highlights found for this profile.';
+        errorMsg.textContent = data.message || 'No highlights found for this profile.';
         return;
       }
 

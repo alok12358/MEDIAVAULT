@@ -11,6 +11,16 @@ try {
 } catch (_) {}
 
 const TEMP_DIR = path.join(__dirname, '..', 'temp_downloads');
+const YT_CACHE_DIR = path.join(TEMP_DIR, '.yt_cache');
+if (!fs.existsSync(YT_CACHE_DIR)) {
+  try { fs.mkdirSync(YT_CACHE_DIR, { recursive: true }); } catch (_) {}
+}
+
+let NodeCache = null;
+try {
+  NodeCache = require('node-cache');
+} catch (_) {}
+const ytInfoCache = NodeCache ? new NodeCache({ stdTTL: 900, checkperiod: 120 }) : null;
 
 function resolveCookiesFile() {
   const cookieDir = path.join(process.platform === 'win32' ? TEMP_DIR : '/tmp', 'yt_cookies');
@@ -261,6 +271,8 @@ async function fetchFastOEmbedInfo(url) {
       webpageUrl: canonical,
       resolvedUrl: canonical,
       qualities: [
+        { formatId: '2160p', label: '4K Ultra HD', quality: '4K Ultra HD (2160p)', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
+        { formatId: '1440p', label: '1440p 2K', quality: '1440p QHD 2K', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
         { formatId: '1080p', label: '1080p Full HD', quality: '1080p Full HD (60FPS)', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
         { formatId: '720p', label: '720p HD', quality: '720p HD (Clear)', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
         { formatId: '480p', label: '480p', quality: '480p Standard', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
@@ -281,10 +293,21 @@ async function getVideoInfo(url) {
     return { success: false, error: 'Invalid or restricted URL format' };
   }
 
+  const videoId = extractVideoId(url);
+  const cacheKey = videoId || url;
+  if (ytInfoCache) {
+    const cached = ytInfoCache.get(cacheKey);
+    if (cached) {
+      console.log(`[YouTube Cache] ⚡ In-Memory Cache HIT (<1ms): "${cached.title}" (${cacheKey})`);
+      return cached;
+    }
+  }
+
   // FAST PATH 1: Instant oEmbed lookup (<200ms)
   const fastInfo = await fetchFastOEmbedInfo(url);
   if (fastInfo) {
     console.log(`[YouTube FastPath] ✅ Loaded via oEmbed in <200ms: "${fastInfo.title}"`);
+    if (ytInfoCache) ytInfoCache.set(cacheKey, fastInfo);
     return fastInfo;
   }
 
@@ -294,6 +317,7 @@ async function getVideoInfo(url) {
     const altFast = await fetchFastOEmbedInfo(altUrl);
     if (altFast) {
       console.log(`[YouTube FastPath] ✅ Auto-corrected typo via oEmbed in <300ms: "${altFast.title}"`);
+      if (ytInfoCache) ytInfoCache.set(cacheKey, altFast);
       return altFast;
     }
   }
@@ -305,13 +329,17 @@ async function getVideoInfo(url) {
 
   // Fallback to yt-dlp probe if oEmbed is unavailable
   let result = await fetchVideoInfoInternal(url);
-  if (result.success) return result;
+  if (result.success) {
+    if (ytInfoCache) ytInfoCache.set(cacheKey, result);
+    return result;
+  }
 
   for (const altUrl of candidates) {
     console.log(`[YouTube] Trying auto-corrected candidate URL with yt-dlp: ${altUrl}`);
     const altResult = await fetchVideoInfoInternal(altUrl);
     if (altResult.success) {
       console.log(`[YouTube] ✅ Auto-corrected successfully to: ${altResult.title}`);
+      if (ytInfoCache) ytInfoCache.set(cacheKey, altResult);
       return altResult;
     }
   }
@@ -340,6 +368,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
     const playerClients = clientProfiles[clientAttempt] || 'default';
 
     const args = [
+      '--cache-dir', YT_CACHE_DIR,
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
@@ -506,8 +535,10 @@ function extractQualities(formats) {
     }
   }
 
-  // Guarantee standard options (1080p, 720p, 480p, 360p) so the user always has all choices:
+  // Guarantee standard options (4K, 2K, 1080p, 720p, 480p, 360p) so the user always has all choices:
   const standardTiers = [
+    { label: '2160p', targetH: 2160, title: '4K Ultra HD' },
+    { label: '1440p', targetH: 1440, title: '1440p 2K QHD' },
     { label: '1080p', targetH: 1080, title: '1080p Full HD' },
     { label: '720p',  targetH: 720,  title: '720p HD' },
     { label: '480p',  targetH: 480,  title: '480p SD' },
@@ -589,30 +620,10 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
     const expectedPath = path.join(TEMP_DIR, `mv_${tempId}.${ext}`);
 
-    let formatSelector;
-    if (isAudio) {
-      formatSelector = 'bestaudio/140/251/18/best';
-    } else if (formatId && (formatId.includes('2160') || formatId.includes('4k') || formatId.includes('4K'))) {
-      formatSelector = 'bestvideo[height<=2160]+bestaudio/best[height<=2160]/best';
-    } else if (formatId && formatId.includes('1440')) {
-      formatSelector = 'bestvideo[height<=1440]+bestaudio/best[height<=1440]/best';
-    } else if (formatId && formatId.includes('1080')) {
-      formatSelector = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/bestvideo[height<=720]+bestaudio/best';
-    } else if (formatId && formatId.includes('720')) {
-      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
-    } else if (formatId && formatId.includes('480')) {
-      formatSelector = 'bestvideo[height<=480]+bestaudio/best[height<=480]/best';
-    } else if (formatId && formatId.includes('360')) {
-      formatSelector = 'bestvideo[height<=360]+bestaudio/18/best[height<=360]/best';
-    } else if (formatId && formatId !== 'mp3_best') {
-      formatSelector = formatId.includes('+')
-        ? `${formatId}/bestvideo+bestaudio/best`
-        : `${formatId}+bestaudio/best`;
-    } else {
-      formatSelector = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
-    }
+    const formatSelector = buildFormatSelector(formatId, isAudio);
 
     let args = [
+      '--cache-dir', YT_CACHE_DIR,
       ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       '--no-playlist',
       '--no-warnings',
@@ -622,16 +633,20 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
       '--js-runtimes', `node:${process.execPath}`,
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-      '--socket-timeout', '40',
-      '--concurrent-fragments', '4',
-      '--buffer-size', '16K',
+      '--socket-timeout', '60',
+      '--concurrent-fragments', '8',
+      '--buffer-size', '1024K',
       '-o', tempTemplate,
     ];
 
     if (isAudio) {
       args.push('-f', formatSelector, '-x', '--audio-format', 'mp3', '--audio-quality', '0');
     } else {
-      args.push('-f', formatSelector, '--merge-output-format', 'mp4');
+      args.push(
+        '-f', formatSelector,
+        '--merge-output-format', 'mp4',
+        '--postprocessor-args', 'ffmpeg:-movflags +faststart'
+      );
     }
 
     args.push('--', url);
@@ -653,13 +668,19 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
     });
 
+    const maxTimeoutMs = isAudio ? 180000 : 600000; // 10 mins for high-res 4K/1080p video downloads
     const timeout = setTimeout(() => {
       if (proc.exitCode === null) {
+        console.warn(`[YouTube] Download process timed out after ${maxTimeoutMs / 1000}s, terminating...`);
         try { proc.kill('SIGKILL'); } catch (_) {}
         cleanupTempFiles(tempId);
-        fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
+        if (isAudio) {
+          fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
+        } else {
+          reject(new Error('Video download timed out. The file may be very large or network speed slow.'));
+        }
       }
-    }, 180000);
+    }, maxTimeoutMs);
 
     proc.on('close', async (code) => {
       clearTimeout(timeout);
@@ -714,8 +735,12 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
         } catch (_) {}
       }
 
-      // Fallback if yt-dlp produced empty file
-      fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
+      cleanupTempFiles(tempId);
+      if (isAudio) {
+        fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
+      } else {
+        reject(new Error('Could not process video with the requested resolution. Please try another quality.'));
+      }
     });
   });
 }
@@ -776,9 +801,239 @@ function isYouTubeUrl(url) {
   return ytRegex.test(url.trim());
 }
 
+function buildFormatSelector(formatId, isAudio) {
+  if (isAudio) {
+    return 'bestaudio/140/251/18/best';
+  }
+  const aacAudio = '(140/bestaudio[ext=m4a]/bestaudio)';
+  if (!formatId) {
+    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/best[height<=1080]/best`;
+  }
+  const f = String(formatId).toLowerCase();
+  if (f.includes('2160') || f.includes('4k')) {
+    return `bestvideo[height<=2160][vcodec^=vp9]+${aacAudio}/bestvideo[height<=2160]+${aacAudio}/best[height<=2160]/best`;
+  }
+  if (f.includes('1440') || f.includes('2k')) {
+    return `bestvideo[height<=1440][vcodec^=vp9]+${aacAudio}/bestvideo[height<=1440]+${aacAudio}/best[height<=1440]/best`;
+  }
+  if (f.includes('1080')) {
+    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/best[height<=1080]/best`;
+  }
+  if (f.includes('720')) {
+    return `bestvideo[height<=720][vcodec^=avc1]+${aacAudio}/bestvideo[height<=720]+${aacAudio}/best[height<=720]/best`;
+  }
+  if (f.includes('480')) {
+    return `bestvideo[height<=480][vcodec^=avc1]+${aacAudio}/bestvideo[height<=480]+${aacAudio}/best[height<=480]/best`;
+  }
+  if (f.includes('360')) {
+    return `bestvideo[height<=360][vcodec^=avc1]+${aacAudio}/bestvideo[height<=360]+${aacAudio}/18/best[height<=360]/best`;
+  }
+  if (formatId.includes('+')) {
+    return `${formatId}/bestvideo+${aacAudio}/best`;
+  }
+  return `${formatId}+${aacAudio}/best`;
+}
+
+/**
+ * Tyrrrz/YoutubeDownloader inspired Zero-Wait streaming pipeline:
+ * Streams merged MP4 or transcoded MP3 directly from stdout to the HTTP response.
+ * Browser download begins immediately without waiting for server disk downloads.
+ */
+async function streamMediaToResponse(url, formatId = null, type = 'video', res, filename) {
+  try {
+    await ensureYtDlpReady();
+  } catch (_) {}
+
+  try {
+    return await streamMediaToResponseInternal(url, formatId, type, res, filename);
+  } catch (err) {
+    if (res.headersSent) throw err;
+    const candidates = generateFuzzyCandidates(url);
+    for (const altUrl of candidates) {
+      try {
+        console.log(`[YouTube Stream] Retrying with candidate URL: ${altUrl}`);
+        return await streamMediaToResponseInternal(altUrl, formatId, type, res, filename);
+      } catch (_) {}
+    }
+    throw err;
+  }
+}
+
+function streamMediaToResponseInternal(url, formatId = null, type = 'video', res, filename, clientAttempt = 0, useCookies = true) {
+  const isAudio = type === 'audio' || formatId === 'mp3_best';
+  const is4K = !isAudio && formatId && (String(formatId).includes('2160') || String(formatId).includes('4k') || String(formatId).includes('1440') || String(formatId).includes('2k'));
+  const contentType = isAudio ? 'audio/mpeg' : (is4K ? 'video/x-matroska' : 'video/mp4');
+
+  const ytdlpBin = getYtDlpPathSync();
+  const ffmpegBin = getFfmpegPath();
+  const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
+  const cookiesFile = useCookies ? resolveCookiesFile() : null;
+
+  const clientProfiles = ['default', 'web', 'android'];
+  const selectedProfile = clientProfiles[clientAttempt] || 'default';
+
+  const formatSelector = buildFormatSelector(formatId, isAudio);
+
+  const args = [
+    '--cache-dir', YT_CACHE_DIR,
+    '--js-runtimes', `node:${process.execPath}`,
+    ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
+    '--no-playlist',
+    '--no-warnings',
+    '--no-mtime',
+    '--no-part',
+    ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
+    ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
+    ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
+    '--socket-timeout', '35',
+    '--concurrent-fragments', '8',
+    '--buffer-size', '1024K',
+  ];
+
+  if (isAudio) {
+    args.push('-f', formatSelector, '-x', '--audio-format', 'mp3', '--audio-quality', '0', '-o', '-');
+  } else if (is4K) {
+    args.push('-f', formatSelector, '--merge-output-format', 'mkv', '-o', '-');
+  } else {
+    args.push('-f', formatSelector, '--merge-output-format', 'mp4', '-o', '-');
+  }
+
+  args.push('--', url);
+
+  console.log(`[YouTube Stream] ⚡ Launching live stream (${selectedProfile}, cookies: ${!!cookiesFile}): ${url} -> [stdout] (${formatSelector})`);
+
+  return new Promise((resolve, reject) => {
+    let proc;
+    try {
+      proc = spawn(ytdlpBin, args);
+    } catch (err) {
+      return reject(err);
+    }
+
+    let headersSent = false;
+    let bytesSent = 0;
+    let stderr = '';
+
+    function sendHeadersOnce() {
+      if (headersSent || res.headersSent) return;
+      headersSent = true;
+      const encodedFilename = encodeURIComponent(filename);
+      const asciiFilename = filename.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
+        'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
+        'X-Accel-Buffering': 'no',
+        'Cache-Control': 'no-cache, no-transform',
+      });
+    }
+
+    proc.stdout.on('data', (chunk) => {
+      sendHeadersOnce();
+      bytesSent += chunk.length;
+      res.write(chunk);
+    });
+
+    proc.stderr.on('data', (d) => {
+      stderr += d.toString();
+    });
+
+    // Cleanup process immediately if user aborts or browser closes download
+    const onCloseHandler = () => {
+      if (proc && proc.exitCode === null) {
+        console.log('[YouTube Stream] Connection closed by client, terminating process.');
+        try { proc.kill('SIGKILL'); } catch (_) {}
+      }
+    };
+    res.on('close', onCloseHandler);
+
+    const timeout = setTimeout(() => {
+      if (!headersSent && proc.exitCode === null) {
+        console.warn('[YouTube Stream] Timeout waiting for first data chunk.');
+        try { proc.kill('SIGKILL'); } catch (_) {}
+        reject(new Error('Streaming timed out before data could be transferred.'));
+      }
+    }, 40000);
+
+    proc.on('error', (err) => {
+      clearTimeout(timeout);
+      res.removeListener('close', onCloseHandler);
+      console.warn('[YouTube Stream] Spawn error:', err.message);
+      if (!headersSent) reject(err);
+    });
+
+    proc.on('close', async (code) => {
+      clearTimeout(timeout);
+      res.removeListener('close', onCloseHandler);
+      console.log(`[YouTube Stream] Process completed (code: ${code}, bytesSent: ${bytesSent})`);
+
+      if (code !== 0 && !headersSent) {
+        // If cookies caused an issue, retry once without cookies
+        if (useCookies && cookiesFile) {
+          console.log('[YouTube Stream] Stream failed with cookies, retrying without cookies...');
+          try {
+            const noCookieRes = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
+            return resolve(noCookieRes);
+          } catch (_) {}
+        }
+
+        // Retry with next client profile if not sent yet
+        if (clientAttempt < clientProfiles.length - 1) {
+          console.log(`[YouTube Stream] Retrying stream with client profile: ${clientProfiles[clientAttempt + 1]}`);
+          try {
+            const retryRes = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt + 1, useCookies);
+            return resolve(retryRes);
+          } catch (_) {}
+        }
+
+        const errSnippet = stderr.trim().split('\n').slice(-2).join(' ') || 'Download stream process failed';
+        return reject(new Error(errSnippet));
+      }
+
+      if (headersSent) {
+        res.end();
+        resolve({ streamed: true, bytesSent });
+      } else {
+        reject(new Error('Process ended without outputting media bytes'));
+      }
+    });
+  });
+}
+
+function fallbackStreamYtdlCore(url, isAudio, res, filename) {
+  if (!ytdlCore) return false;
+  try {
+    console.log('[YouTube Stream] Attempting ytdlCore live stream fallback...');
+    const stream = ytdlCore(url, {
+      quality: isAudio ? 'highestaudio' : 'highest',
+      filter: isAudio ? 'audioonly' : 'videoandaudio',
+    });
+
+    const contentType = isAudio ? 'audio/mpeg' : 'video/mp4';
+    const encodedFilename = encodeURIComponent(filename);
+    const asciiFilename = filename.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
+
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
+      'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
+      'X-Accel-Buffering': 'no',
+    });
+
+    stream.pipe(res);
+    return true;
+  } catch (err) {
+    console.warn('[YouTube Stream] ytdlCore stream fallback error:', err.message);
+    return false;
+  }
+}
+
 module.exports = {
   getVideoInfo,
   downloadToTempFile,
+  streamMediaToResponse,
+  fallbackStreamYtdlCore,
+  buildFormatSelector,
   isYouTubeUrl,
   sanitizeFilename,
   resolveCookiesFile,

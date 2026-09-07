@@ -1,6 +1,7 @@
 const express = require('express');
 const router  = express.Router();
 const ytService = require('../services/youtubeService');
+const analyticsService = require('../services/analyticsService');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 const { sanitizeFilename, sanitizeFormatId, sanitizeMediaType, isSafeUrl } = require('../utils/security');
 
@@ -110,28 +111,46 @@ router.get('/download', downloadLimiter, async (req, res) => {
   const safeType = sanitizeMediaType(type);
   const safeFormatId = sanitizeFormatId(formatId);
   const isAudio = safeType === 'audio' || safeFormatId === 'mp3_best';
-  const ext = isAudio ? 'mp3' : 'mp4';
-  const defaultFallback = isAudio ? 'YouTube_Audio' : 'YouTube_Video';
+  const is4K = !isAudio && safeFormatId && (safeFormatId.includes('2160') || safeFormatId.includes('4k') || safeFormatId.includes('1440') || safeFormatId.includes('2k'));
+  const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
+  const defaultFallback = isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video');
   const cleanTitle = sanitizeFilename(title, defaultFallback);
   const filename = `${cleanTitle}.${ext}`;
 
+  // Instant Zero-Wait Direct Streaming Pipeline for ALL downloads (MP3, 4K, 1080p, 720p, etc.)
+  // Sends HTTP 200 + Content-Disposition immediately so the browser download status opens instantly upon clicking!
   try {
-    const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
+    analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
+    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
+  } catch (streamErr) {
+    console.warn('[YouTube Download] Live stream pipeline failed or aborted:', streamErr.message);
 
-    res.setHeader('Content-Type', isAudio ? 'audio/mpeg' : 'video/mp4');
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+    if (res.headersSent) return;
 
-    res.download(downloaded.filePath, filename, (err) => {
-      downloaded.cleanup();
-      if (err && !res.headersSent) {
-        res.status(500).json({ error: 'Download failed during transfer' });
+    if (isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, true, res, filename)) {
+      return;
+    }
+
+    console.log('[YouTube Download] Falling back to server temp pipeline...');
+    try {
+      const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
+      const ct = isAudio ? 'audio/mpeg' : (is4K ? 'video/x-matroska' : 'video/mp4');
+      res.setHeader('Content-Type', ct);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+      res.download(downloaded.filePath, filename, (err) => {
+        downloaded.cleanup();
+        if (err && !res.headersSent) {
+          res.status(500).json({ error: 'Download failed during transfer' });
+        }
+      });
+    } catch (fallbackErr) {
+      console.error('[YouTube Download] Fallback processing failed:', fallbackErr.message);
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: 'Failed to process media. Please check the URL or try another quality format.',
+          details: fallbackErr.message,
+        });
       }
-    });
-
-  } catch (err) {
-    console.error('[YouTube Download] Processing error:', err.message);
-    if (!res.headersSent) {
-      res.status(500).json({ error: 'Failed to process media for download. Please try again.', details: err.message });
     }
   }
 });

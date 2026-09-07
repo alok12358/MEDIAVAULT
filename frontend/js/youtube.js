@@ -303,8 +303,9 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedQuality = q;
 
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
-    const ext = isAudio ? 'mp3' : 'mp4';
-    const rawTitle = currentVideo?.title || (isAudio ? 'YouTube_Audio' : 'YouTube_Video');
+    const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
+    const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
+    const rawTitle = currentVideo?.title || (isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video'));
     const safeTitle = (rawTitle || 'YouTube_Media')
       .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
       .replace(/\s+/g, ' ')
@@ -339,10 +340,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* ════════════════════════════════════════════════════════════
-     DOWNLOAD HANDLER (MOBILE-SAFE STREAMING WITH LIVE TRACKING)
+     DOWNLOAD HANDLER (MOBILE-SAFE STREAMING WITH REALISTIC TRACKING)
   ════════════════════════════════════════════════════════════ */
   let trackingInterval = null;
   let trackingTimerInterval = null;
+
+  function getExpectedDuration(qualityLabel, isAudio) {
+    if (isAudio) return 6;
+    const h = parseInt(qualityLabel, 10) || 720;
+    if (h >= 2160) return 55; // 4K ~500MB stream
+    if (h >= 1440) return 42; // 2K ~150-300MB
+    if (h >= 1080) return 28; // 1080p ~60-150MB
+    if (h >= 720)  return 16; // 720p ~20-50MB
+    if (h >= 480)  return 11; // 480p ~10-25MB
+    return 8;                 // 360p Fast
+  }
 
   function startDownloadTracking(qualityLabel, isAudio) {
     const box = document.getElementById('yt-tracking-box');
@@ -365,12 +377,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     if (stepConnect) stepConnect.classList.add('active');
 
-    let percent = 8;
+    const expectedSec = getExpectedDuration(qualityLabel, isAudio);
+    const isLarge = !isAudio && (parseInt(qualityLabel, 10) || 0) >= 1080;
+
+    let percent = 5;
     let seconds = 0;
-    if (bar) bar.style.width = '8%';
-    if (percentEl) percentEl.textContent = '8%';
+    if (bar) bar.style.width = '5%';
+    if (percentEl) percentEl.textContent = '5%';
     if (badgeText) badgeText.textContent = `Connecting to YouTube ${qualityLabel} stream…`;
-    if (detailEl) detailEl.textContent = isAudio ? 'Initiating 320kbps MP3 audio stream pipeline…' : `Allocating ${qualityLabel} video & audio stream buffers…`;
+    if (detailEl) detailEl.textContent = isAudio
+      ? 'Initiating 320kbps MP3 audio stream pipeline…'
+      : (isLarge ? `Connecting to high-bitrate ${qualityLabel} stream from YouTube CDN…` : `Allocating ${qualityLabel} video & audio buffers…`);
 
     if (timerEl) timerEl.textContent = '00:00s';
     clearInterval(trackingTimerInterval);
@@ -381,28 +398,48 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 1000);
 
     clearInterval(trackingInterval);
+    const tickMs = 250;
+    const totalTicks = (expectedSec * 1000) / tickMs;
+    const stepInc = 92 / totalTicks;
+
     trackingInterval = setInterval(() => {
-      if (percent < 28) {
-        percent += 4;
-      } else if (percent < 60) {
-        if (stepConnect) stepConnect.className = 'tracking-step done';
-        if (stepExtract) stepExtract.className = 'tracking-step active';
-        if (badgeText) badgeText.textContent = `Downloading ${qualityLabel} tracks…`;
-        if (detailEl) detailEl.textContent = isAudio ? 'Streaming high-bitrate audio packets…' : 'Extracting high-definition video frames & sound…';
-        percent += 3;
-      } else if (percent < 90) {
-        if (stepExtract) stepExtract.className = 'tracking-step done';
-        if (stepEncode) stepEncode.className = 'tracking-step active';
-        if (badgeText) badgeText.textContent = isAudio ? 'Encoding 320kbps MP3 with FFmpeg…' : 'Merging video + audio into MP4…';
-        if (detailEl) detailEl.textContent = 'Processing synchronized stream with server audio engine…';
-        percent += 2;
-      } else if (percent < 98) {
-        percent += 1;
+      if (percent < 96) {
+        percent = Math.min(96, percent + stepInc);
       }
 
-      if (bar) bar.style.width = `${percent}%`;
-      if (percentEl) percentEl.textContent = `${percent}%`;
-    }, 300);
+      const pRound = Math.round(percent);
+      if (bar) bar.style.width = `${pRound}%`;
+      if (percentEl) percentEl.textContent = `${pRound}%`;
+
+      if (percent < 25) {
+        if (stepConnect) stepConnect.className = 'tracking-step active';
+      } else if (percent < 65) {
+        if (stepConnect) stepConnect.className = 'tracking-step done';
+        if (stepExtract) stepExtract.className = 'tracking-step active';
+        if (badgeText) badgeText.textContent = `Downloading ${qualityLabel} stream from YouTube…`;
+        if (detailEl) {
+          detailEl.textContent = isAudio
+            ? 'Streaming high-bitrate MP3 packets…'
+            : (isLarge ? `Downloading large ${qualityLabel} frames (~500MB). Please keep this tab open…` : `Downloading synchronized video frames & sound…`);
+        }
+      } else if (percent < 92) {
+        if (stepExtract) stepExtract.className = 'tracking-step done';
+        if (stepEncode) stepEncode.className = 'tracking-step active';
+        if (badgeText) badgeText.textContent = isAudio
+          ? 'Finalizing 320kbps MP3 audio…'
+          : `Merging ${qualityLabel} video + AAC audio into MP4…`;
+        if (detailEl) {
+          detailEl.textContent = isAudio
+            ? 'Processing audio tags and bitrate…'
+            : 'Adding +faststart index atom so video plays smoothly on your device…';
+        }
+      } else {
+        if (stepEncode) stepEncode.className = 'tracking-step done';
+        if (stepComplete) stepComplete.className = 'tracking-step active';
+        if (badgeText) badgeText.textContent = 'Preparing browser file delivery…';
+        if (detailEl) detailEl.textContent = 'Handing merged file over to browser download manager…';
+      }
+    }, tickMs);
   }
 
   function finishDownloadTracking(qualityLabel) {
@@ -425,26 +462,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (bar) bar.style.width = '100%';
     if (percentEl) percentEl.textContent = '100%';
-    if (badgeText) badgeText.textContent = `✅ ${qualityLabel} Download Started!`;
-    if (detailEl) detailEl.textContent = 'Stream saved to your device. Check your notification bar.';
+    if (badgeText) badgeText.textContent = `✅ ${qualityLabel} Download Sent to Browser!`;
+    if (detailEl) detailEl.textContent = 'Check your browser downloads bar (top-right or bottom). File saved!';
   }
 
   if (dlBtn) {
-    dlBtn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      if (!currentVideo || !selectedQuality) {
+    dlBtn.addEventListener('click', (e) => {
+      if (!currentVideo || !selectedQuality || !dlBtn.href || dlBtn.href.endsWith('#')) {
+        e.preventDefault();
         showToast('Please select a quality format first', 'warning');
         return;
       }
 
       if (isDownloading) {
-        showToast('⏳ Download in progress, tracking pipeline active…', 'warning', 3000);
+        e.preventDefault();
+        showToast('⏳ Download in progress! Please check your browser download tray.', 'warning', 4000);
         return;
       }
 
       const isAudio = selectedQuality.type === 'audio' || selectedQuality.formatId === 'mp3_best';
-      const ext = isAudio ? 'mp3' : 'mp4';
-      const rawTitle = currentVideo.title || (isAudio ? 'YouTube_Audio' : 'YouTube_Video');
+      const is4K = !isAudio && selectedQuality.formatId && (String(selectedQuality.formatId).includes('2160') || String(selectedQuality.formatId).includes('4k') || String(selectedQuality.formatId).includes('1440') || String(selectedQuality.formatId).includes('2k'));
+      const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
+      const rawTitle = currentVideo.title || (isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video'));
       const safeTitle = (rawTitle || 'YouTube_Media')
         .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
         .replace(/\s+/g, ' ')
@@ -452,61 +491,35 @@ document.addEventListener('DOMContentLoaded', () => {
         .substring(0, 80);
       const filename = `${safeTitle}.${ext}`;
 
-      const targetUrl = currentVideo.resolvedUrl || currentVideo.webpageUrl || urlInput.value.trim();
-      const qs = new URLSearchParams({
-        url: targetUrl,
-        type: isAudio ? 'audio' : 'video',
-        title: safeTitle,
-        ...(selectedQuality.formatId ? { formatId: selectedQuality.formatId } : {}),
-      });
-      const downloadUrl = `/api/youtube/download?${qs.toString()}`;
-
       isDownloading = true;
-      startDownloadTracking(selectedQuality.label, isAudio);
-      showToast(`⚙️ Preparing ${selectedQuality.label}… Download stream starting!`, 'download', 6000);
 
+      // Visual state for button
       const origHTML = dlBtn.innerHTML;
-      dlBtn.innerHTML = `⏳ Preparing ${selectedQuality.label}…`;
-      dlBtn.style.opacity = '0.75';
+      dlBtn.innerHTML = `⏳ Downloading ${selectedQuality.label}…`;
+      dlBtn.style.opacity = '0.85';
+
+      startDownloadTracking(selectedQuality.label, isAudio);
+      showToast(`🚀 Download started! Check browser status tray (top-right or bottom) ⬇️`, 'download', 5000);
 
       // Save to tracking system
       saveToHistory({
         title: currentVideo.title,
         quality: selectedQuality.label,
         thumbnailUrl: currentVideo.thumbnail,
-        mediaUrl: targetUrl,
+        mediaUrl: currentVideo.resolvedUrl || currentVideo.webpageUrl || urlInput.value.trim(),
         filename,
         ext,
         downloadedAt: new Date().toISOString(),
       });
 
-      // Background download trigger (prevents whole tab from redirecting to raw json error)
-      try {
-        let dlFrame = document.getElementById('yt-download-iframe');
-        if (!dlFrame) {
-          dlFrame = document.createElement('iframe');
-          dlFrame.id = 'yt-download-iframe';
-          dlFrame.style.display = 'none';
-          document.body.appendChild(dlFrame);
-        }
-        dlFrame.src = downloadUrl;
-      } catch (_) {
-        const link = document.createElement('a');
-        link.href = downloadUrl;
-        link.setAttribute('download', filename);
-        document.body.appendChild(link);
-        link.click();
-        setTimeout(() => document.body.removeChild(link), 1000);
-      }
-
+      // Complete tracking and unlock button after stream handshake
       setTimeout(() => {
         isDownloading = false;
-        dlBtn.innerHTML = origHTML;
         dlBtn.style.opacity = '1';
+        dlBtn.innerHTML = origHTML;
         finishDownloadTracking(selectedQuality.label);
-        showToast('Download started! Check notification tray ⬇️', 'success', 5000);
         loadHistory();
-      }, 4000);
+      }, 5000);
     });
   }
 

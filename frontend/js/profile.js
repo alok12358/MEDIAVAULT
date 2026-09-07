@@ -95,22 +95,32 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await API.getProfile(username);
       currentProfile = data.profile;
-      if (currentProfile.isPrivate) {
-        showViewerError('This profile is private. Only publicly available information can be displayed.');
-        return;
-      }
       populateProfile(currentProfile);
       setViewerLoading(false);
       showViewerContent();
-      loadViewerTab('posts', username);
+
+      if (currentProfile.isPrivate || currentProfile.isRestricted) {
+        showProtectedProfileState(currentProfile);
+      } else {
+        loadViewerTab('posts', username);
+      }
     } catch (err) {
       showViewerError(friendlyError(err));
     }
   }
 
   function populateProfile(p) {
-    document.getElementById('profile-pic').src = p.profilePicUrl || '';
-    document.getElementById('profile-pic').alt = `@${p.username} profile picture`;
+    const picEl = document.getElementById('profile-pic');
+    if (picEl) {
+      picEl.onerror = function() {
+        if (p.profilePicUrl && !this.src.includes('/proxy/image')) {
+          this.src = `/api/profile/proxy/image?url=${encodeURIComponent(p.profilePicUrl)}`;
+        }
+      };
+      picEl.src = p.profilePicUrl || '';
+      picEl.alt = `@${p.username} profile picture`;
+    }
+
     document.getElementById('profile-username').textContent = `@${p.username}`;
     document.getElementById('profile-fullname').textContent = p.fullName || '';
     document.getElementById('profile-bio').textContent = p.bio || '';
@@ -120,6 +130,24 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('profile-category').innerHTML = p.category
       ? `<span class="badge badge-blue">${p.category}</span>`
       : '';
+
+    // Visibility Badge (Public vs Private / Restricted)
+    const visBadge = document.getElementById('profile-visibility-badge');
+    if (visBadge) {
+      if (p.isPrivate) {
+        visBadge.className = 'badge';
+        visBadge.style.cssText = 'background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);font-weight:600';
+        visBadge.textContent = '🔒 Private Account';
+      } else if (p.isRestricted) {
+        visBadge.className = 'badge';
+        visBadge.style.cssText = 'background:rgba(59,130,246,0.15);color:#3b82f6;border:1px solid rgba(59,130,246,0.3);font-weight:600';
+        visBadge.textContent = '🌐 Public Profile (13+ Age Check)';
+      } else {
+        visBadge.className = 'badge badge-green';
+        visBadge.style.cssText = '';
+        visBadge.textContent = 'Public Profile';
+      }
+    }
 
     document.getElementById('stat-posts').textContent     = formatNumber(p.postsCount);
     document.getElementById('stat-followers').textContent = formatNumber(p.followersCount);
@@ -133,11 +161,67 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('download-avatar-btn').onclick = () => {
       if (p.profilePicUrl) {
-        DownloadManager.download(p.profilePicUrl, `${p.username}_profile_pic`, { type: 'profile_pic', username: p.username });
+        window.location.href = `/api/download?url=${encodeURIComponent(p.profilePicUrl)}&filename=${p.username}_dp.jpg`;
       }
     };
 
-    document.title = `@${p.username} — MediaVault`;
+    document.title = `@${p.username} (${p.fullName || ''}) — MediaVault`;
+  }
+
+  function showProtectedProfileState(p) {
+    const isPrivate = !!p.isPrivate;
+    const title = isPrivate ? 'Private Profile' : 'Public Profile (13+ Age Check)';
+    const desc = isPrivate
+      ? 'This account is set to private. You must follow @' + p.username + ' on Instagram to view their media.'
+      : 'This account is public, but Instagram places a 13+ age gate on it for non-logged-in visitors. Log into Instagram in Chrome to load posts, stories, and highlights.';
+
+    ['posts', 'reels', 'stories', 'highlights'].forEach(tab => {
+      const emptyEl = document.getElementById(`${tab}-empty`);
+      const gridEl = document.getElementById(`${tab}-grid`);
+      if (gridEl) gridEl.innerHTML = '';
+      if (emptyEl) {
+        emptyEl.classList.remove('hidden');
+        emptyEl.innerHTML = `
+          <div style="text-align:center;padding:36px 16px;">
+            <div style="font-size:38px;margin-bottom:12px">${isPrivate ? '🔒' : '🌐'}</div>
+            <div style="font-size:18px;font-weight:700;color:var(--text-primary);margin-bottom:8px">${title}</div>
+            <div style="font-size:13.5px;color:var(--text-muted);max-width:460px;margin:0 auto;line-height:1.6">${desc}</div>
+            <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+              <button class="btn btn-primary btn-sm profile-open-chrome-btn" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">
+                <span>🌐</span> Open Instagram in Chrome to Login
+              </button>
+              <a href="https://www.instagram.com/${p.username}/" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="display:inline-flex">
+                View on Instagram ↗
+              </a>
+            </div>
+            <div class="profile-chrome-status" style="margin-top:10px;font-size:12px;color:var(--brand-primary)"></div>
+          </div>
+        `;
+
+        const openBtn = emptyEl.querySelector('.profile-open-chrome-btn');
+        const statusEl = emptyEl.querySelector('.profile-chrome-status');
+        if (openBtn) {
+          openBtn.addEventListener('click', async () => {
+            openBtn.disabled = true;
+            openBtn.textContent = 'Opening Chrome...';
+            try {
+              const r = await fetch('/api/auth/open-instagram-login', { method: 'POST' });
+              const j = await r.json();
+              if (j.success) {
+                statusEl.textContent = '✅ Instagram login opened in Chrome! Log in there, then click Refresh.';
+                openBtn.textContent = 'Opened in Chrome';
+              } else {
+                statusEl.textContent = 'Please open Chrome and log in to instagram.com.';
+                openBtn.disabled = false;
+              }
+            } catch (_) {
+              statusEl.textContent = 'Please log in to instagram.com in Chrome.';
+              openBtn.disabled = false;
+            }
+          });
+        }
+      }
+    });
   }
 
   // Content tabs
@@ -149,7 +233,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const tabName = btn.dataset.tab;
       document.getElementById(`tab-content-${tabName}`).classList.add('active');
       const username = usernameInput.value.trim().replace(/^@/, '');
-      if (!loadedTabs.has(tabName) && username) loadViewerTab(tabName, username);
+      if (currentProfile && (currentProfile.isPrivate || currentProfile.isRestricted)) {
+        showProtectedProfileState(currentProfile);
+      } else if (!loadedTabs.has(tabName) && username) {
+        loadViewerTab(tabName, username);
+      }
     });
   });
 
@@ -159,39 +247,111 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       if (tabName === 'posts') {
         const data = await API.getPosts(username);
-        renderMediaGrid('posts-grid', 'posts-empty', data.posts || [], 'image');
+        if (data.isPrivate || data.isRestricted) {
+          showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
+          return;
+        }
+        if (data.requiresLogin || data.requiresChrome) {
+          showTabInfoState('posts', data.message || 'Posts require an active browser session.');
+          return;
+        }
+        renderMediaGrid('posts-grid', 'posts-empty', data.posts || [], 'image', data.message);
       } else if (tabName === 'reels') {
         const data = await API.getReels(username);
-        renderMediaGrid('reels-grid', 'reels-empty', data.reels || [], 'video');
+        if (data.isPrivate || data.isRestricted) {
+          showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
+          return;
+        }
+        if (data.requiresLogin || data.requiresChrome) {
+          showTabInfoState('reels', data.message || 'Reels require an active browser session.');
+          return;
+        }
+        renderMediaGrid('reels-grid', 'reels-empty', data.reels || [], 'video', data.message);
       } else if (tabName === 'stories') {
         const data = await API.getStories(username);
-        renderStories(data.stories || []);
+        if (data.isPrivate || data.isRestricted) {
+          showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
+          return;
+        }
+        if (data.requiresLogin) {
+          showTabInfoState('stories', data.message || 'Stories require an Instagram login session.');
+          return;
+        }
+        renderStories(data.stories || [], data.message);
       } else if (tabName === 'highlights') {
         const data = await API.getHighlights(username);
-        renderHighlights(data.highlights || []);
+        if (data.isPrivate || data.isRestricted) {
+          showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
+          return;
+        }
+        if (data.requiresLogin) {
+          showTabInfoState('highlights', data.message || 'Highlights require an Instagram login session.');
+          return;
+        }
+        renderHighlights(data.highlights || [], data.message);
       }
-    } catch {
+    } catch (err) {
       const emptyEl = document.getElementById(`${tabName}-empty`);
       if (emptyEl) emptyEl.classList.remove('hidden');
     }
   }
 
-  function renderMediaGrid(gridId, emptyId, items, defaultType) {
+  /** Show an info state in a tab (for login-required / no-data / chrome-required) */
+  function showTabInfoState(tabName, message) {
+    const emptyEl = document.getElementById(`${tabName}-empty`);
+    const gridEl = document.getElementById(`${tabName}-grid`);
+    if (gridEl) gridEl.innerHTML = '';
+    if (emptyEl) {
+      emptyEl.classList.remove('hidden');
+      const isLogin = message && (message.toLowerCase().includes('login') || message.toLowerCase().includes('session') || message.toLowerCase().includes('cookie'));
+      const isChrome = message && message.toLowerCase().includes('chrome');
+      const icon = isLogin ? '🔐' : isChrome ? '🌐' : '📭';
+      const title = isLogin ? 'Login Required' : isChrome ? 'Live Browser Required' : 'No Content Available';
+      const actionHtml = isLogin
+        ? `<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+             <a href="/highlights.html?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open ${tabName.charAt(0).toUpperCase() + tabName.slice(1)} Page ↗</a>
+             <a href="https://www.instagram.com/${currentProfile?.username || ''}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
+           </div>`
+        : `<div style="margin-top:14px">
+             <a href="https://www.instagram.com/${currentProfile?.username || ''}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="font-size:12px">View on Instagram ↗</a>
+           </div>`;
+      emptyEl.innerHTML = `
+        <div style="text-align:center;padding:32px 16px;">
+          <div style="font-size:40px;margin-bottom:12px">${icon}</div>
+          <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:8px">${title}</div>
+          <div style="font-size:13px;color:var(--text-muted);max-width:400px;margin:0 auto;line-height:1.6">${message || 'This content is not available.'}</div>
+          ${actionHtml}
+        </div>
+      `;
+    }
+  }
+
+  function renderMediaGrid(gridId, emptyId, items, defaultType, message) {
     const grid = document.getElementById(gridId);
     const empty = document.getElementById(emptyId);
     grid.innerHTML = '';
-    if (!items.length) { empty.classList.remove('hidden'); return; }
+    if (!items.length) {
+      empty.classList.remove('hidden');
+      if (message && empty) {
+        empty.innerHTML = `
+          <div style="text-align:center;padding:24px;">
+            <div style="font-size:36px;margin-bottom:10px">📭</div>
+            <div style="font-size:14px;color:var(--text-muted);line-height:1.6">${message}</div>
+          </div>`;
+      }
+      return;
+    }
     empty.classList.add('hidden');
     items.forEach((item, i) => {
       const isVideo = item.isVideo || defaultType === 'video';
-      const thumb = item.thumbnailUrl || item.videoUrl;
+      const thumb = item.thumbnailUrl || item.imageUrl || item.videoUrl;
       const div = document.createElement('div');
       div.className = 'media-thumb';
       div.setAttribute('role', 'button');
       div.setAttribute('tabindex', '0');
       div.setAttribute('aria-label', `View ${isVideo ? 'video' : 'image'} ${i + 1}`);
       div.innerHTML = `
-        <img src="${thumb || ''}" alt="" loading="lazy" onerror="this.src=''" />
+        <img src="${thumb || ''}" alt="" loading="lazy" onerror="this.style.background='var(--surface-elevated)'" />
         <div class="media-thumb-overlay">
           <span style="color:white;font-size:12px;font-weight:600">❤️ ${formatNumber(item.likeCount)}</span>
           ${isVideo ? `<span style="color:white;font-size:12px">▶️ ${formatNumber(item.viewCount || 0)}</span>` : ''}
@@ -204,11 +364,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function renderStories(stories) {
+  function renderStories(stories, message) {
     const grid = document.getElementById('stories-grid');
     const empty = document.getElementById('stories-empty');
     grid.innerHTML = '';
-    if (!stories.length) { empty.classList.remove('hidden'); return; }
+    if (!stories.length) {
+      empty.classList.remove('hidden');
+      if (message) {
+        empty.innerHTML = `<div style="text-align:center;padding:24px;"><div style="font-size:36px;margin-bottom:8px">📖</div><div style="font-size:13px;color:var(--text-muted);line-height:1.6">${message}</div><div style="margin-top:12px"><a href="/stories.html?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open Stories Page ↗</a></div></div>`;
+      }
+      return;
+    }
     empty.classList.add('hidden');
     stories.forEach((story, i) => {
       const div = document.createElement('div');
@@ -224,11 +390,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function renderHighlights(highlights) {
+  function renderHighlights(highlights, message) {
     const grid = document.getElementById('highlights-grid');
     const empty = document.getElementById('highlights-empty');
     grid.innerHTML = '';
-    if (!highlights.length) { empty.classList.remove('hidden'); return; }
+    if (!highlights.length) {
+      empty.classList.remove('hidden');
+      if (message) {
+        empty.innerHTML = `<div style="text-align:center;padding:24px;"><div style="font-size:36px;margin-bottom:8px">⭐</div><div style="font-size:13px;color:var(--text-muted);line-height:1.6">${message}</div><div style="margin-top:12px"><a href="/highlights.html?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open Highlights Page ↗</a></div></div>`;
+      }
+      return;
+    }
     empty.classList.add('hidden');
     highlights.forEach(h => {
       const item = document.createElement('div');

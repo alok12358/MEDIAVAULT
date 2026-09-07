@@ -86,9 +86,11 @@ function normalisePost(media) {
   };
 }
 
+const freeScraper = require('../services/freeInstagramScraper');
+
 /**
  * GET /api/posts/single/info?url=…
- * Resolves any Instagram Post link (/p/ or /reel/)
+ * Resolves any Instagram Post link (/p/ or /reel/) with 100% Free Scraper
  */
 router.get('/single/info', anonLimiter, async (req, res) => {
   let { url } = req.query;
@@ -102,16 +104,15 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Please provide a valid Instagram post URL' });
   }
 
-  // Method 1: Try RapidAPI Stable single post
+  // Method 1: 100% Free Scraper (handles photos, videos, and multi-slide carousels)
   try {
-    const result = await instagramAPI.getMediaByUrl(url);
-    if (result.success && result.data) {
-      const raw = result.data;
-      const item = raw?.data?.items?.[0] || raw?.items?.[0] || raw?.data || raw;
-      const post = normalisePost(item);
-      if (post) return res.json({ success: true, post });
+    const freeResult = await freeScraper.scrapePost(url);
+    if (freeResult.success && freeResult.post) {
+      return res.json({ success: true, post: freeResult.post });
     }
-  } catch (_) {}
+  } catch (err) {
+    console.warn('[Posts] Free scraper failed:', err.message);
+  }
 
   // Method 2: Fallback to socialMediaService
   try {
@@ -146,9 +147,28 @@ router.get('/single/info', anonLimiter, async (req, res) => {
  * GET /api/posts/:username
  * Returns Instagram posts (photos, carousels, videos) for a profile
  */
-router.get('/:username', anonLimiter, cacheMiddleware('posts'), async (req, res) => {
+router.get('/:username', anonLimiter, async (req, res) => {
   const { username } = req.params;
   const cleanUsername = username.replace(/^@/, '').trim();
+
+  // Try 100% Free Scraper first
+  try {
+    const freeRes = await freeScraper.scrapeUserPosts(cleanUsername);
+    if (freeRes.success) {
+      return res.json({
+        success: true,
+        posts: freeRes.posts || [],
+        count: (freeRes.posts || []).length,
+        isPrivate: !!freeRes.isPrivate,
+        isRestricted: !!freeRes.isRestricted,
+        requiresLogin: !!freeRes.requiresLogin,
+        requiresChrome: !!freeRes.requiresChrome,
+        message: freeRes.message || ''
+      });
+    }
+  } catch (err) {
+    console.warn('[Posts] Free scraper failed:', err.message);
+  }
 
   const result = await instagramAPI.getFeed(cleanUsername);
 

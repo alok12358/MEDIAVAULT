@@ -1,0 +1,15 @@
+{
+  "adsenseEnabled": false,
+  "adsensePublisherId": "ca-pub-XXXXXXXXXX",
+  "maintenanceMode": false,
+  "rateLimitPerMin": 30,
+  "allowedPlatforms": {
+    "instagram": true,
+    "youtube": true,
+    "tiktok": true,
+    "facebook": true,
+    "twitter": true,
+    "pinterest": true
+  },
+  "lastUpdated": "2026-09-06T15:07:39.732Z"
+}

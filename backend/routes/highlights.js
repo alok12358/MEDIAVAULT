@@ -1,16 +1,37 @@
 const express = require('express');
 const router = express.Router();
+const freeScraper = require('../services/freeInstagramScraper');
 const instagramAPI = require('../services/instagramAPI');
 const { anonLimiter } = require('../middleware/rateLimit');
 
 /**
  * GET /api/highlights/:username
- * Returns highlight covers via secondary free API
+ * Returns highlight covers with 100% Free Scraper
  */
 router.get('/:username', anonLimiter, async (req, res) => {
   const { username } = req.params;
   const cleanUsername = username.replace(/^@/, '').trim();
 
+  // Method 1: Free Scraper
+  try {
+    const freeRes = await freeScraper.scrapeHighlights(cleanUsername);
+    if (freeRes.success) {
+      // Pass through ALL fields including requiresLogin, message, isPrivate, isRestricted
+      return res.json({
+        success: true,
+        highlights: freeRes.highlights || [],
+        count: (freeRes.highlights || []).length,
+        requiresLogin: freeRes.requiresLogin || false,
+        isPrivate: freeRes.isPrivate || false,
+        isRestricted: freeRes.isRestricted || false,
+        message: freeRes.message || ''
+      });
+    }
+  } catch (err) {
+    console.warn('[Highlights] Free scraper failed:', err.message);
+  }
+
+  // Method 2: Fallback to instagramAPI
   const result = await instagramAPI.getHighlights(cleanUsername);
 
   if (!result.success) {
@@ -18,7 +39,6 @@ router.get('/:username', anonLimiter, async (req, res) => {
   }
 
   const raw   = result.data;
-  // Secondary API may return: { tray: [...] } or array directly
   const items = raw?.tray || raw?.items || (Array.isArray(raw) ? raw : []);
 
   const highlights = items.map((item) => ({
@@ -35,11 +55,22 @@ router.get('/:username', anonLimiter, async (req, res) => {
 
 /**
  * GET /api/highlights/items/:highlightId
- * Returns all stories inside a specific highlight
+ * Returns all stories inside a specific highlight with 100% Free Scraper
  */
 router.get('/items/:highlightId', anonLimiter, async (req, res) => {
   const { highlightId } = req.params;
 
+  // Method 1: Free Scraper
+  try {
+    const freeRes = await freeScraper.scrapeHighlightItems(highlightId);
+    if (freeRes.success && freeRes.stories) {
+      return res.json({ success: true, stories: freeRes.stories, count: freeRes.stories.length });
+    }
+  } catch (err) {
+    console.warn('[Highlight Items] Free scraper failed:', err.message);
+  }
+
+  // Method 2: Fallback
   const result = await instagramAPI.getHighlightItems(highlightId);
 
   if (!result.success) {

@@ -1,0 +1,48 @@
+{
+  "summary": {
+    "totalDownloads": 0,
+    "totalViews": 6,
+    "todayDownloads": 0,
+    "todayViews": 6,
+    "lastUpdated": "2026-09-07T02:18:34.408Z"
+  },
+  "platforms": {
+    "instagram": 0,
+    "youtube": 0,
+    "tiktok": 0,
+    "facebook": 0,
+    "twitter": 0,
+    "pinterest": 0
+  },
+  "formats": {
+    "mp4": 0,
+    "mp3": 0,
+    "jpg": 0,
+    "carousel": 0
+  },
+  "dailyStats": [
+    {
+      "date": "2026-09-06",
+      "downloads": 0,
+      "views": 2,
+      "instagram": 0,
+      "youtube": 0,
+      "tiktok": 0,
+      "facebook": 0,
+      "twitter": 0,
+      "pinterest": 0
+    },
+    {
+      "date": "2026-09-07",
+      "downloads": 0,
+      "views": 4,
+      "instagram": 0,
+      "youtube": 0,
+      "tiktok": 0,
+      "facebook": 0,
+      "twitter": 0,
+      "pinterest": 0
+    }
+  ],
+  "recentActivity": []
+}

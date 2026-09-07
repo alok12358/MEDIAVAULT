@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaVault CMS — Admin Control Panel</title>
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="theme-color" content="#0b0e1a" />
+
+  <!-- Admin-only CSS (completely decoupled from public site) -->
+  <link rel="stylesheet" href="/css/admin.css?v=36.0" />
+
+  <!-- Chart.js for Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>" />
+</head>
+<body>
+
+  <!-- ═══════════ TOAST CONTAINER ═══════════ -->
+  <div class="adm-toast-container" id="adm-toast-container"></div>
+
+  <!-- ═══════════ LOGIN SCREEN ═══════════ -->
+  <div class="adm-login-screen" id="adm-login-screen" style="display:none;">
+    <div class="adm-login-card">
+      <span class="adm-login-logo">🔐</span>
+      <h1>MediaVault CMS</h1>
+      <p>Enter administrator credentials to access the control panel.</p>
+
+      <form id="adm-login-form" onsubmit="event.preventDefault(); admHandleLogin();">
+        <div class="adm-form-group">
+          <label class="adm-label" for="adm-login-user">Username</label>
+          <input class="adm-input" type="text" id="adm-login-user" placeholder="admin" required autocomplete="username" />
+        </div>
+
+        <div class="adm-form-group">
+          <label class="adm-label" for="adm-login-pass">Password</label>
+          <input class="adm-input" type="password" id="adm-login-pass" placeholder="••••••••" required autocomplete="current-password" />
+        </div>
+
+        <div id="adm-login-error" style="color:#ef4444; font-size:12px; margin-bottom:14px; display:none;"></div>
+
+        <button type="submit" class="adm-btn adm-btn-primary" id="adm-login-btn" style="width:100%; justify-content:center; padding:12px; font-size:14px;">
+          Sign In to CMS →
+        </button>
+
+        <div style="text-align:center; margin-top:20px;">
+          <a href="/" style="font-size:12px; color:#4b5e7e;">← Return to MediaVault</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══════════ APP SHELL ═══════════ -->
+  <div class="adm-shell" id="adm-shell" style="display:none;">
+
+    <!-- ══ SIDEBAR ══ -->
+    <aside class="adm-sidebar" id="adm-sidebar">
+      <!-- Brand -->
+      <div class="adm-sidebar-brand">
+        <div class="adm-brand-logo">
+          <div class="adm-brand-icon">⬇️</div>
+          <div>
+            <div class="adm-brand-name">MediaVault</div>
+          </div>
+        </div>
+        <span class="adm-brand-badge">Command Center</span>
+
+        <div class="adm-user-pill" style="margin-top:12px;">
+          <div class="adm-user-dot"></div>
+          <div>
+            <div class="adm-user-name" id="adm-user-name">Admin</div>
+            <div class="adm-user-role">Super Administrator</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nav -->
+      <nav class="adm-nav">
+        <div class="adm-nav-section">
+          <div class="adm-nav-label">Telemetry &amp; Metrics</div>
+          <button class="adm-nav-item active" id="adm-navbtn-overview" onclick="admSwitchPane('overview')">
+            <span class="adm-nav-icon">📊</span> Overview
+          </button>
+          <button class="adm-nav-item" id="adm-navbtn-analytics" onclick="admSwitchPane('analytics')">
+            <span class="adm-nav-icon">📈</span> Analytics &amp; Donut
+          </button>
+          <button class="adm-nav-item" id="adm-navbtn-activity" onclick="admSwitchPane('activity')">
+            <span class="adm-nav-icon">📜</span> Live Activity
+          </button>
+        </div>
+
+        <div class="adm-nav-section">
+          <div class="adm-nav-label">Blog &amp; Content</div>
+          <button class="adm-nav-item" id="adm-navbtn-posts" onclick="admSwitchPane('posts')">
+            <span class="adm-nav-icon">📝</span> Blog Posts
+          </button>
+          <button class="adm-nav-item" id="adm-navbtn-editor" onclick="admSwitchPane('editor'); admResetEditor();">
+            <span class="adm-nav-icon">✍️</span> New Blog Post
+          </button>
+          <button class="adm-nav-item" id="adm-navbtn-categories" onclick="admSwitchPane('categories')">
+            <span class="adm-nav-icon">📂</span> Blog Categories
+          </button>
+        </div>
+
+        <div class="adm-nav-section">
+          <div class="adm-nav-label">System &amp; Engine</div>
+          <button class="adm-nav-item" id="adm-navbtn-engine" onclick="admSwitchPane('engine')">
+            <span class="adm-nav-icon">⚡</span> Engine Monitor
+          </button>
+          <button class="adm-nav-item" id="adm-navbtn-settings" onclick="admSwitchPane('settings')">
+            <span class="adm-nav-icon">⚙️</span> Settings &amp; Backup
+          </button>
+          <button class="adm-nav-item" id="adm-navbtn-newsletter" onclick="admSwitchPane('newsletter')">
+            <span class="adm-nav-icon">📬</span> Newsletter
+            <span class="adm-nav-badge" id="adm-sub-badge">0</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="adm-sidebar-footer">
+        <a href="/blog" target="_blank">
+          <span>🌐</span> View Public Blog
+        </a>
+        <a href="/" target="_blank">
+          <span>⚡</span> Open Downloader
+        </a>
+        <button class="adm-logout-btn" onclick="admHandleLogout()">
+          <span>🚪</span> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- ══ MAIN ══ -->
+    <main class="adm-main">
+      <!-- Top Bar -->
+      <div class="adm-topbar">
+        <div class="adm-flex">
+          <button class="adm-mobile-toggle" onclick="document.getElementById('adm-sidebar').classList.toggle('open')">☰</button>
+          <span class="adm-topbar-title" id="adm-page-title">Overview</span>
+        </div>
+        <div class="adm-topbar-actions">
+          <span class="adm-flex" style="font-size:12px; color:var(--adm-text-sec); margin-right:8px;">
+            <span class="adm-pulse-dot" id="adm-top-pulse"></span>
+            <span id="adm-top-status-text">Live System Online</span>
+          </span>
+          <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admRefreshAll()" title="Refresh all data">🔄 Sync</button>
+        </div>
+      </div>
+
+      <div class="adm-content">
+
+        <!-- ── Real KPI Stat Cards (always visible) ── -->
+        <div class="adm-stats-grid">
+          <div class="adm-stat-card blue">
+            <div class="adm-stat-icon">⬇️</div>
+            <div class="adm-stat-label">Total Downloads</div>
+            <div class="adm-stat-value" id="stat-downloads">0</div>
+            <div class="adm-stat-sub">Across all platforms</div>
+          </div>
+          <div class="adm-stat-card green">
+            <div class="adm-stat-icon">🚀</div>
+            <div class="adm-stat-label">Today's Downloads</div>
+            <div class="adm-stat-value" id="stat-today-downloads">0</div>
+            <div class="adm-stat-sub" style="color:var(--adm-success);">Active 24h traffic</div>
+          </div>
+          <div class="adm-stat-card purple">
+            <div class="adm-stat-icon">👁️</div>
+            <div class="adm-stat-label">Total Views</div>
+            <div class="adm-stat-value" id="stat-views">0</div>
+            <div class="adm-stat-sub">Cumulative impressions</div>
+          </div>
+          <div class="adm-stat-card cyan">
+            <div class="adm-stat-icon">📝</div>
+            <div class="adm-stat-label">Published Articles</div>
+            <div class="adm-stat-value" id="stat-published">0</div>
+            <div class="adm-stat-sub">Live Blog Posts</div>
+          </div>
+          <div class="adm-stat-card yellow">
+            <div class="adm-stat-icon">📬</div>
+            <div class="adm-stat-label">Subscribers</div>
+            <div class="adm-stat-value" id="stat-subs">0</div>
+            <div class="adm-stat-sub">Newsletter list</div>
+          </div>
+          <div class="adm-stat-card" style="border-color:rgba(168,85,247,0.3);">
+            <div class="adm-stat-icon">🌐</div>
+            <div class="adm-stat-label">Chrome CDP</div>
+            <div class="adm-stat-value" id="stat-cdp-status" style="color:var(--adm-success); font-size:18px;">Online</div>
+            <div class="adm-stat-sub" id="stat-cdp-sub">Port 9222 Active</div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: OVERVIEW
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane active" id="adm-pane-overview">
+          <div class="adm-grid-2" style="margin-bottom:24px;">
+            <!-- Quick Platform Overview Card -->
+            <div class="adm-card">
+              <div class="adm-card-header">
+                <span class="adm-card-title">🌐 Platform Download Distribution</span>
+                <button class="adm-btn adm-btn-ghost adm-btn-xs" onclick="admSwitchPane('analytics')">View Charts →</button>
+              </div>
+              <div class="adm-card-body" id="adm-overview-platform-bars">
+                Loading platform distribution...
+              </div>
+            </div>
+
+            <!-- Real-Time Activity Snapshot -->
+            <div class="adm-card">
+              <div class="adm-card-header">
+                <span class="adm-card-title">⚡ Live Download Stream</span>
+                <button class="adm-btn adm-btn-ghost adm-btn-xs" onclick="admSwitchPane('activity')">Full Stream →</button>
+              </div>
+              <div class="adm-card-body" style="padding:0;">
+                <div class="adm-table-wrap">
+                  <table class="adm-table" style="font-size:12px;">
+                    <thead>
+                      <tr>
+                        <th>Platform</th>
+                        <th>Title / Format</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="adm-overview-recent-body">
+                      <tr><td colspan="4" class="adm-empty">Loading live stream...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Articles Table -->
+          <div class="adm-card">
+            <div class="adm-card-header">
+              <span class="adm-card-title">🔥 Top Blog Posts by Views</span>
+              <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admLoadStats()">🔄 Refresh</button>
+            </div>
+            <div class="adm-table-wrap">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Views</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-top-posts">
+                  <tr><td colspan="5" class="adm-empty"><div class="adm-skeleton" style="height:16px;"></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: ANALYTICS & ANIMATED DONUTS
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane" id="adm-pane-analytics">
+          <!-- Time-Series Chart Card -->
+          <div class="adm-card" style="margin-bottom:24px;">
+            <div class="adm-card-header">
+              <div class="adm-flex">
+                <span class="adm-card-title">📈 Downloads &amp; Views (30-Day Real Trend)</span>
+              </div>
+              <div class="adm-flex" style="gap:6px;">
+                <button class="adm-btn adm-btn-ghost adm-btn-xs active" id="trend-filter-30" onclick="admSetTrendFilter(30)">30 Days</button>
+                <button class="adm-btn adm-btn-ghost adm-btn-xs" id="trend-filter-14" onclick="admSetTrendFilter(14)">14 Days</button>
+                <button class="adm-btn adm-btn-ghost adm-btn-xs" id="trend-filter-7" onclick="admSetTrendFilter(7)">7 Days</button>
+                <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admLoadAnalytics()" title="Reload Data">🔄</button>
+              </div>
+            </div>
+            <div class="adm-card-body">
+              <div class="adm-chart-wrap" style="height:260px;">
+                <canvas id="adm-views-chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- The Two Animated Donut Graphs -->
+          <div class="adm-grid-2" style="margin-bottom:24px;">
+            <!-- Donut 1: Platform Share -->
+            <div class="adm-card">
+              <div class="adm-card-header">
+                <span class="adm-card-title">🍩 Platform Share (Animated Donut)</span>
+                <span style="font-size:11px; color:var(--adm-text-muted);">Real-Time Ratio</span>
+              </div>
+              <div class="adm-card-body">
+                <div class="adm-donut-container">
+                  <canvas id="adm-platform-donut"></canvas>
+                  <div class="adm-donut-center">
+                    <span class="adm-donut-center-val" id="donut-platforms-total">0</span>
+                    <span class="adm-donut-center-lbl">Downloads</span>
+                  </div>
+                </div>
+                <div class="adm-donut-legend-grid" id="adm-platform-donut-legend">
+                  <!-- Injected dynamically with live values and platform colors -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Donut 2: Media Format Ratio -->
+            <div class="adm-card">
+              <div class="adm-card-header">
+                <span class="adm-card-title">🎵 Media Format Ratio (Animated Donut)</span>
+                <span style="font-size:11px; color:var(--adm-text-muted);">Video vs Audio vs Photo</span>
+              </div>
+              <div class="adm-card-body">
+                <div class="adm-donut-container">
+                  <canvas id="adm-format-donut"></canvas>
+                  <div class="adm-donut-center">
+                    <span class="adm-donut-center-val" id="donut-formats-total">0</span>
+                    <span class="adm-donut-center-lbl">Files Saved</span>
+                  </div>
+                </div>
+                <div class="adm-donut-legend-grid" id="adm-format-donut-legend">
+                  <!-- Injected dynamically with format breakdown -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Analytics Grid -->
+          <div class="adm-grid-2">
+            <div class="adm-card">
+              <div class="adm-card-header"><span class="adm-card-title">📂 Articles by Category</span></div>
+              <div class="adm-card-body">
+                <div class="adm-chart-wrap" style="height:220px;">
+                  <canvas id="adm-cat-chart"></canvas>
+                </div>
+              </div>
+            </div>
+            <div class="adm-card">
+              <div class="adm-card-header"><span class="adm-card-title">⭐ Top 5 Most Read Guides</span></div>
+              <div class="adm-card-body" id="adm-top5-list">Loading...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: LIVE ACTIVITY STREAM
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane" id="adm-pane-activity">
+          <div class="adm-card">
+            <div class="adm-card-header">
+              <div class="adm-flex">
+                <span class="adm-card-title">📜 Real-Time Activity &amp; Download Stream</span>
+                <span class="adm-flex" style="font-size:11px; color:var(--adm-text-sec);">
+                  <span class="adm-pulse-dot"></span> Live Telemetry
+                </span>
+              </div>
+              <div class="adm-flex">
+                <span style="font-size:12px; color:var(--adm-text-muted);" id="adm-activity-count">Showing last 25 operations</span>
+                <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admLoadActivityStream()">🔄 Refresh</button>
+              </div>
+            </div>
+            <div class="adm-table-wrap">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Platform</th>
+                    <th>Operation / Title</th>
+                    <th>Format</th>
+                    <th>Speed</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-activity-table-body">
+                  <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--adm-text-muted);">Loading live activity stream...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: ENGINE MONITOR & DIAGNOSTICS
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane" id="adm-pane-engine">
+          <!-- System Resource Cards -->
+          <div class="adm-engine-grid">
+            <div class="adm-engine-card">
+              <div class="adm-engine-card-header">
+                <span class="adm-engine-title">Node.js Heap Memory</span>
+                <span class="adm-engine-icon">🧠</span>
+              </div>
+              <div class="adm-engine-val" id="metric-heap-val">0 MB</div>
+              <div class="adm-engine-sub" id="metric-heap-sub">RSS: 0 MB</div>
+              <div class="adm-meter-bar">
+                <div class="adm-meter-fill" id="metric-heap-bar" style="width:20%;"></div>
+              </div>
+            </div>
+
+            <div class="adm-engine-card">
+              <div class="adm-engine-card-header">
+                <span class="adm-engine-title">Server Uptime</span>
+                <span class="adm-engine-icon">⏱️</span>
+              </div>
+              <div class="adm-engine-val" id="metric-uptime-val">0h 0m</div>
+              <div class="adm-engine-sub" id="metric-os-sub">Node.js on win32</div>
+            </div>
+
+            <div class="adm-engine-card">
+              <div class="adm-engine-card-header">
+                <span class="adm-engine-title">Headless Chrome CDP</span>
+                <span class="adm-engine-icon">🌐</span>
+              </div>
+              <div class="adm-engine-val" id="metric-cdp-val" style="color:var(--adm-success);">Online</div>
+              <div class="adm-engine-sub">Port 9222 · Live scraper active</div>
+            </div>
+
+            <div class="adm-engine-card">
+              <div class="adm-engine-card-header">
+                <span class="adm-engine-title">Temp Media Storage</span>
+                <span class="adm-engine-icon">💾</span>
+              </div>
+              <div class="adm-engine-val" id="metric-temp-size">0.00 MB</div>
+              <div class="adm-engine-sub" id="metric-temp-count">0 temp download files</div>
+            </div>
+          </div>
+
+          <!-- Engine Status Detail Table -->
+          <div class="adm-card" style="margin-bottom:24px;">
+            <div class="adm-card-header">
+              <span class="adm-card-title">🩺 Core Download Engine Status</span>
+              <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admLoadSystemMetrics()">🔄 Refresh</button>
+            </div>
+            <div class="adm-card-body">
+              <div class="adm-grid-2" style="gap:16px;">
+                <div style="padding:16px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border-soft);">
+                  <div style="font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
+                    <span>🎬</span> yt-dlp Video Extractor:
+                    <strong id="metric-ytdlp-status" style="color:var(--adm-success);">Ready</strong>
+                  </div>
+                  <div style="font-size:12px; color:var(--adm-text-sec);" id="metric-ytdlp-sub">Local binary engine active on host machine.</div>
+                </div>
+
+                <div style="padding:16px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border-soft);">
+                  <div style="font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
+                    <span>🔊</span> FFmpeg Audio Streamer:
+                    <strong id="metric-ffmpeg-status" style="color:var(--adm-success);">Ready</strong>
+                  </div>
+                  <div style="font-size:12px; color:var(--adm-text-sec);" id="metric-ffmpeg-sub">Supports 192kbps MP3 transcoding and AAC merge.</div>
+                </div>
+
+                <div style="padding:16px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border-soft);">
+                  <div style="font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
+                    <span>🍪</span> Instagram Session Cookies:
+                    <strong id="metric-cookies-status" style="color:var(--adm-success);">Active</strong>
+                  </div>
+                  <div style="font-size:12px; color:var(--adm-text-sec);" id="metric-cookies-sub">Netscape cookies.txt auto-synced from Chrome CDP.</div>
+                </div>
+
+                <div style="padding:16px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border-soft);">
+                  <div style="font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
+                    <span>⚡</span> In-Memory Cache:
+                    <strong style="color:var(--adm-success);">Active (5m TTL)</strong>
+                  </div>
+                  <div style="font-size:12px; color:var(--adm-text-sec);">Bypasses rate limits on rapid repeated URL queries.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Command Center Operations -->
+          <div class="adm-card">
+            <div class="adm-card-header">
+              <span class="adm-card-title">🛠️ System Control &amp; Optimization Actions</span>
+            </div>
+            <div class="adm-card-body">
+              <div class="adm-grid-2" style="gap:16px;">
+                <div style="padding:18px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border);">
+                  <h4 style="margin-bottom:6px;">🔄 Sync Instagram Cookies from Chrome</h4>
+                  <p style="font-size:12px; color:var(--adm-text-sec); margin-bottom:14px;">
+                    Pulls latest authenticated session cookies from Chrome CDP into cookies.txt to bypass 401s.
+                  </p>
+                  <button class="adm-btn adm-btn-primary adm-btn-sm" id="btn-sync-cookies" onclick="admTriggerCookieSync()">
+                    🔄 Sync Cookies Now
+                  </button>
+                </div>
+
+                <div style="padding:18px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border);">
+                  <h4 style="margin-bottom:6px;">🧹 Purge Temp Video/Audio Cache</h4>
+                  <p style="font-size:12px; color:var(--adm-text-sec); margin-bottom:14px;">
+                    Safely deletes processed temporary MP4/MP3 files from server disk to reclaim disk space.
+                  </p>
+                  <button class="adm-btn adm-btn-ghost adm-btn-sm" id="btn-clean-temp" onclick="admTriggerTempClean()">
+                    🧹 Clean Temp Storage
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: POSTS MANAGER
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane" id="adm-pane-posts">
+          <!-- Bulk Actions Bar -->
+          <div class="adm-bulk-bar" id="adm-bulk-bar">
+            <span id="adm-selected-count">0 selected</span>
+            <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admBulkAction('publish')">✅ Publish All</button>
+            <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admBulkAction('draft')">🗒️ Unpublish All</button>
+            <button class="adm-btn adm-btn-danger adm-btn-sm" onclick="admBulkAction('delete')">🗑️ Delete All</button>
+            <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admClearBulk()">✕ Clear</button>
+          </div>
+
+          <div class="adm-card">
+            <div class="adm-card-header">
+              <span class="adm-card-title">All Blog Posts (<span id="adm-post-count">0</span>)</span>
+              <div class="adm-flex" style="gap:8px; flex-wrap:wrap;">
+                <select class="adm-select" id="adm-filter-status" onchange="admLoadPosts()" style="width:160px;">
+                  <option value="all">All Statuses</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Drafts</option>
+                </select>
+                <input class="adm-input" type="text" id="adm-search-input" placeholder="🔍 Search blog posts..." oninput="admDebounceSearch()" style="width:220px;" />
+              </div>
+            </div>
+            <div class="adm-table-wrap">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th><input type="checkbox" id="adm-select-all" onchange="admToggleSelectAll(this)" /></th>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Author</th>
+                    <th>Views</th>
+                    <th>Status</th>
+                    <th>Updated</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-posts-body">
+                  <tr><td colspan="8" style="text-align:center; padding:24px; color:var(--adm-text-muted);">Loading blog posts...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: BLOG ARTICLE EDITOR & SEO SUITE
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane" id="adm-pane-editor">
+
+          <!-- Auto-Saved Draft Recovery Banner -->
+          <div class="adm-draft-banner" id="adm-draft-banner" style="display:none; margin-bottom:16px;">
+            <span>💾 <strong>Unsaved draft found:</strong> We recovered an unsaved blog draft from your browser session.</span>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="adm-btn adm-btn-primary adm-btn-xs" onclick="admApplyDraft()">Restore Draft</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-xs" onclick="admDiscardDraft()">Discard</button>
+            </div>
+          </div>
+
+          <div class="adm-card">
+            <div class="adm-card-header">
+              <div>
+                <div class="adm-card-title" id="adm-editor-heading">✍️ Create New Blog Post</div>
+                <div style="font-size:12px; color:var(--adm-text-muted); margin-top:2px;" id="adm-editor-subtext">Write SEO-optimized blog posts to drive continuous organic traffic.</div>
+              </div>
+              <div class="adm-flex" style="gap:8px;">
+                <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admResetEditor()">Reset</button>
+                <button class="adm-btn adm-btn-primary adm-btn-sm" id="adm-save-btn" onclick="admHandleSave()">
+                  💾 Save &amp; Publish Post
+                </button>
+              </div>
+            </div>
+
+            <div class="adm-card-body">
+              <form id="adm-post-form" onsubmit="event.preventDefault(); admHandleSave();">
+                <input type="hidden" id="adm-edit-id" />
+
+                <div class="adm-editor-layout">
+                  <!-- Left: Content & Structure -->
+                  <div>
+                    <!-- Title -->
+                    <div class="adm-form-group">
+                      <label class="adm-label" for="adm-title">Blog Post Title *</label>
+                      <input class="adm-input" type="text" id="adm-title" placeholder="e.g. How to Download Instagram Reels with Audio in 2026" required oninput="admUpdateSerp(); admCalculateSeoScore();" />
+                    </div>
+
+                    <!-- Slug -->
+                    <div class="adm-form-group">
+                      <div class="adm-flex-between" style="margin-bottom:6px;">
+                        <label class="adm-label" style="margin-bottom:0;">URL Slug *</label>
+                        <button type="button" class="adm-btn adm-btn-ghost adm-btn-xs" onclick="admAutoSlug()">⚡ Auto-generate Slug</button>
+                      </div>
+                      <input class="adm-input" type="text" id="adm-slug" placeholder="how-to-download-instagram-reels-2026" required oninput="admUpdateSerp(); admCalculateSeoScore();" />
+                      <div style="font-size:11px; color:var(--adm-text-muted); margin-top:4px;">
+                        Live at: <strong>https://mediavault.app/blog/<span id="adm-slug-preview">your-slug</span></strong>
+                      </div>
+                    </div>
+
+                    <!-- Excerpt -->
+                    <div class="adm-form-group">
+                      <label class="adm-label" for="adm-excerpt">Short Excerpt (Cards &amp; Snippets) *</label>
+                      <textarea class="adm-textarea" id="adm-excerpt" rows="2" placeholder="Brief 1-2 sentence hook for blog cards and Google snippets..." required oninput="admUpdateSerp(); admCalculateSeoScore();"></textarea>
+                    </div>
+
+                    <!-- Content Editor & Mode Tabs -->
+                    <div class="adm-form-group">
+                      <div class="adm-flex-between" style="margin-bottom:8px;">
+                        <label class="adm-label" style="margin-bottom:0;">Article Body (HTML / Markdown) *</label>
+                        <!-- Edit vs Live Preview Tabs -->
+                        <div class="adm-editor-tabs">
+                          <button type="button" class="adm-editor-tab active" id="adm-tab-edit" onclick="admToggleEditorTab('edit')">✍️ Write / Edit</button>
+                          <button type="button" class="adm-editor-tab" id="adm-tab-preview" onclick="admToggleEditorTab('preview')">👁️ Live Blog Preview</button>
+                        </div>
+                      </div>
+
+                      <!-- High-Traffic Conversion Toolbars -->
+                      <div id="adm-editor-write-section">
+                        <!-- Standard Formatting Toolbar -->
+                        <div class="adm-editor-toolbar">
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('h2')">H2</button>
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('h3')">H3</button>
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('bold')"><b>B</b></button>
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('italic')"><i>I</i></button>
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('quote')">" Quote</button>
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('ul')">• Bullet List</button>
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('ol')">1. Num List</button>
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('link')">🔗 Internal Link</button>
+                          <button type="button" class="adm-tool-btn" onclick="admInsert('code')">{'</>'} Code</button>
+                        </div>
+
+                        <!-- 1-Click High-Converting Tool CTAs Bar -->
+                        <div class="adm-cta-toolbar">
+                          <span style="font-size:11px; font-weight:700; color:var(--adm-primary); display:flex; align-items:center; gap:4px;">🎯 Traffic CTAs:</span>
+                          <button type="button" class="adm-cta-btn" onclick="admInsertCta('reels')">🎬 Reel Downloader CTA</button>
+                          <button type="button" class="adm-cta-btn" onclick="admInsertCta('youtube')">▶️ YouTube Downloader CTA</button>
+                          <button type="button" class="adm-cta-btn" onclick="admInsertCta('tiktok')">🎵 TikTok Downloader CTA</button>
+                          <button type="button" class="adm-cta-btn" onclick="admInsertCta('table')">📊 Comparison Table</button>
+                          <button type="button" class="adm-cta-btn" onclick="admInsertCta('faq')">❓ FAQ Schema Box</button>
+                        </div>
+
+                        <!-- Textarea Content -->
+                        <textarea class="adm-content-textarea" id="adm-content" placeholder="Write your blog post in HTML or Markdown..." required oninput="admUpdateWordCount(); admCalculateSeoScore();"></textarea>
+                      </div>
+
+                      <!-- Live Formatted Preview Container -->
+                      <div class="adm-live-preview-box" id="adm-live-preview-box" style="display:none;">
+                        <div class="adm-live-preview-content" id="adm-live-preview-content"></div>
+                      </div>
+
+                      <div class="adm-editor-meta">
+                        <span>Words: <strong id="adm-word-count">0</strong></span>
+                        <span>Est. read time: <strong id="adm-read-time">0 min</strong></span>
+                        <span style="color:var(--adm-success); font-size:11px;" id="adm-draft-indicator">● Auto-saving draft</span>
+                        <span style="color:var(--adm-text-muted); font-size:10px;">Ctrl+S to save</span>
+                      </div>
+                    </div>
+
+                    <!-- SERP Preview -->
+                    <div class="adm-form-group">
+                      <label class="adm-label">Google SERP Snippet Preview</label>
+                      <div class="adm-serp">
+                        <div class="adm-serp-url">https://mediavault.app › blog › <span id="adm-serp-slug">your-slug</span></div>
+                        <div class="adm-serp-title" id="adm-serp-title">Your Blog Post Title — MediaVault</div>
+                        <div class="adm-serp-desc" id="adm-serp-desc">Your excerpt or meta description will appear here as the Google search snippet.</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Right: Meta Sidebar & SEO Traffic Suite -->
+                  <div>
+                    <!-- Status -->
+                    <div class="adm-form-group">
+                      <label class="adm-label" for="adm-status">Publishing Status</label>
+                      <select class="adm-select" id="adm-status">
+                        <option value="published">🟢 Published (Live)</option>
+                        <option value="draft">🟡 Draft (Hidden)</option>
+                      </select>
+                    </div>
+
+                    <!-- Featured -->
+                    <div class="adm-form-group">
+                      <label class="adm-checkbox">
+                        <input type="checkbox" id="adm-featured" />
+                        ⭐ Mark as Featured Story
+                      </label>
+                    </div>
+
+                    <!-- Category -->
+                    <div class="adm-form-group">
+                      <label class="adm-label" for="adm-category">Category *</label>
+                      <select class="adm-select" id="adm-category" required>
+                        <option value="instagram-guides">📸 Instagram Guides</option>
+                        <option value="youtube-tips">▶️ YouTube Tips</option>
+                        <option value="tiktok-tricks">🎵 TikTok Tricks</option>
+                        <option value="social-media-growth">🚀 Social Media Growth</option>
+                        <option value="tech-tutorials">💡 Tech &amp; Tutorials</option>
+                      </select>
+                    </div>
+
+                    <!-- Tags -->
+                    <div class="adm-form-group">
+                      <label class="adm-label" for="adm-tags">Tags (comma separated)</label>
+                      <input class="adm-input" type="text" id="adm-tags" placeholder="Instagram, Reels, Audio, Guide" />
+                    </div>
+
+                    <!-- Cover Image -->
+                    <div class="adm-form-group">
+                      <label class="adm-label" for="adm-cover">Cover Image URL</label>
+                      <input class="adm-input" type="url" id="adm-cover" placeholder="https://images.unsplash.com/..." oninput="admUpdateCoverPreview()" />
+                      <div class="adm-cover-preview" id="adm-cover-preview-wrap">
+                        <img id="adm-cover-img" src="" alt="Cover preview" />
+                        <span id="adm-cover-placeholder">Image Preview</span>
+                      </div>
+                    </div>
+
+                    <!-- Author -->
+                    <div class="adm-form-group">
+                      <label class="adm-label" for="adm-author">Author Name</label>
+                      <input class="adm-input" type="text" id="adm-author" value="MediaVault Team" />
+                    </div>
+
+                    <div class="adm-form-group">
+                      <label class="adm-label" for="adm-role">Author Role</label>
+                      <input class="adm-input" type="text" id="adm-role" value="Social Media Specialist" />
+                    </div>
+
+                    <!-- Real-Time On-Page SEO Traffic Score Card -->
+                    <div class="adm-seo-card">
+                      <div class="adm-flex-between" style="margin-bottom:12px;">
+                        <div style="font-size:14px; font-weight:800; display:flex; align-items:center; gap:6px;">
+                          <span>🚀</span> On-Page SEO Score
+                        </div>
+                        <button type="button" class="adm-btn adm-btn-primary adm-btn-xs" id="adm-btn-auto-seo" onclick="admAutoGenerateSeo()">
+                          ⚡ Auto SEO
+                        </button>
+                      </div>
+
+                      <div class="adm-seo-score-circle" id="adm-seo-circle">
+                        <span class="score-num" id="adm-seo-score">0</span>
+                        <span class="score-lbl">SEO Score</span>
+                      </div>
+
+                      <div class="adm-seo-checklist" id="adm-seo-checklist">
+                        <div class="adm-seo-check-item" id="seo-chk-title"><span class="icon">⚪</span> Title length (40–65 chars)</div>
+                        <div class="adm-seo-check-item" id="seo-chk-slug"><span class="icon">⚪</span> Clean URL slug with keywords</div>
+                        <div class="adm-seo-check-item" id="seo-chk-desc"><span class="icon">⚪</span> Meta description (120–160 chars)</div>
+                        <div class="adm-seo-check-item" id="seo-chk-kw"><span class="icon">⚪</span> Focus keyword in Title &amp; Desc</div>
+                        <div class="adm-seo-check-item" id="seo-chk-length"><span class="icon">⚪</span> Content length (600+ words)</div>
+                        <div class="adm-seo-check-item" id="seo-chk-headings"><span class="icon">⚪</span> H2/H3 structure used</div>
+                        <div class="adm-seo-check-item" id="seo-chk-links"><span class="icon">⚪</span> Downloader tool CTA included</div>
+                      </div>
+                    </div>
+
+                    <!-- SEO Meta Box -->
+                    <div class="adm-seo-box" style="margin-top:16px;">
+                      <h4>🎯 SEO Meta Tags</h4>
+
+                      <div class="adm-form-group">
+                        <div class="adm-flex-between" style="margin-bottom:6px;">
+                          <label class="adm-label" style="margin-bottom:0;">SEO Title</label>
+                          <span class="adm-char-count" id="adm-seo-title-count">0/60</span>
+                        </div>
+                        <input class="adm-input" type="text" id="adm-seo-title" placeholder="Custom SEO Title (defaults to article title)" oninput="admUpdateSerp(); admUpdateCharCount('adm-seo-title', 'adm-seo-title-count', 60); admCalculateSeoScore();" />
+                      </div>
+
+                      <div class="adm-form-group">
+                        <div class="adm-flex-between" style="margin-bottom:6px;">
+                          <label class="adm-label" style="margin-bottom:0;">Meta Description</label>
+                          <span class="adm-char-count" id="adm-seo-desc-count">0/160</span>
+                        </div>
+                        <textarea class="adm-textarea" id="adm-seo-desc" rows="3" placeholder="Keyword-rich description for Google snippets" oninput="admUpdateSerp(); admUpdateCharCount('adm-seo-desc', 'adm-seo-desc-count', 160); admCalculateSeoScore();"></textarea>
+                      </div>
+
+                      <div class="adm-form-group" style="margin-bottom:0;">
+                        <label class="adm-label" for="adm-seo-kw">Focus Keywords</label>
+                        <input class="adm-input" type="text" id="adm-seo-kw" placeholder="reel download, insta audio" oninput="admCalculateSeoScore();" />
+                      </div>
+                    </div>
+
+                    <!-- Instant Indexing & Traffic Hub -->
+                    <div class="adm-traffic-box" style="margin-top:16px;">
+                      <h4 style="font-size:13px; font-weight:800; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                        <span>📡</span> Google Indexing &amp; Social Traffic
+                      </h4>
+                      <p style="font-size:11px; color:var(--adm-text-sec); margin-bottom:12px; line-height:1.4;">
+                        Ping search engines to crawl your sitemap immediately and distribute across social networks for fast indexing.
+                      </p>
+                      <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" style="width:100%; margin-bottom:12px;" onclick="admPingSearchEngines()">
+                        🌐 Ping Google &amp; Bing Sitemaps
+                      </button>
+                      <div style="font-size:11px; font-weight:700; color:var(--adm-text-muted); margin-bottom:6px;">1-Click Social Traffic:</div>
+                      <div class="adm-share-row" style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="adm-btn adm-btn-xs" style="background:#1d9bf0; color:#fff;" onclick="admSharePost('twitter')">𝕏 Post</button>
+                        <button type="button" class="adm-btn adm-btn-xs" style="background:#25d366; color:#fff;" onclick="admSharePost('whatsapp')">💬 WhatsApp</button>
+                        <button type="button" class="adm-btn adm-btn-xs" style="background:#0a66c2; color:#fff;" onclick="admSharePost('linkedin')">💼 LinkedIn</button>
+                        <button type="button" class="adm-btn adm-btn-xs" style="background:#1877f2; color:#fff;" onclick="admSharePost('facebook')">👥 Facebook</button>
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: CATEGORIES
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane" id="adm-pane-categories">
+          <div class="adm-card">
+            <div class="adm-card-header">
+              <span class="adm-card-title">📂 Category Management</span>
+              <button class="adm-btn adm-btn-primary adm-btn-sm" onclick="admShowAddCatForm()">➕ Add Category</button>
+            </div>
+            <div class="adm-card-body">
+              <div id="adm-add-cat-form" style="display:none; margin-bottom:20px; padding:16px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border);">
+                <div class="adm-flex-between" style="margin-bottom:12px;">
+                  <strong>New Category</strong>
+                  <button class="adm-btn adm-btn-ghost adm-btn-xs" onclick="admHideAddCatForm()">✕</button>
+                </div>
+                <div class="adm-grid-2">
+                  <div class="adm-form-group" style="margin-bottom:0;">
+                    <label class="adm-label">Name</label>
+                    <input class="adm-input" type="text" id="adm-new-cat-name" placeholder="e.g. Video Tips" />
+                  </div>
+                  <div class="adm-form-group" style="margin-bottom:0;">
+                    <label class="adm-label">Emoji Icon</label>
+                    <input class="adm-input" type="text" id="adm-new-cat-icon" placeholder="🎬" maxlength="4" />
+                  </div>
+                </div>
+                <div class="adm-form-group" style="margin-top:12px; margin-bottom:0;">
+                  <button class="adm-btn adm-btn-primary adm-btn-sm" onclick="admCreateCategory()">Create Category</button>
+                </div>
+              </div>
+
+              <div class="adm-cat-grid" id="adm-cat-grid">
+                <div style="color:var(--adm-text-muted);">Loading categories...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: NEWSLETTER
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane" id="adm-pane-newsletter">
+          <div class="adm-card">
+            <div class="adm-card-header">
+              <span class="adm-card-title">📬 Newsletter Subscribers</span>
+              <div class="adm-flex">
+                <span style="font-size:12px; color:var(--adm-text-muted);" id="adm-sub-total">Total: 0</span>
+                <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admExportSubs()">📥 Export CSV</button>
+              </div>
+            </div>
+            <div class="adm-card-body">
+              <div class="adm-subs-list" id="adm-subs-list">
+                <div style="color:var(--adm-text-muted);">Loading subscribers...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════
+             PANE: SETTINGS & BACKUP
+        ═══════════════════════════════════════════ -->
+        <div class="adm-pane" id="adm-pane-settings">
+          <div class="adm-card" style="margin-bottom:24px;">
+            <div class="adm-card-header">
+              <span class="adm-card-title">⚙️ Site &amp; Monetization Settings</span>
+              <button class="adm-btn adm-btn-primary adm-btn-sm" onclick="admSaveSettings()">💾 Save Settings</button>
+            </div>
+            <div class="adm-card-body">
+              <div class="adm-grid-2">
+                <div class="adm-form-group">
+                  <label class="adm-label" for="setting-adsense-id">Google AdSense Publisher ID</label>
+                  <input class="adm-input" type="text" id="setting-adsense-id" placeholder="ca-pub-XXXXXXXXXXXXXXX" />
+                  <div style="font-size:11px; color:var(--adm-text-muted); margin-top:4px;">Appears on site ad slots when active.</div>
+                </div>
+
+                <div class="adm-form-group">
+                  <label class="adm-label" for="setting-ratelimit">Rate Limit (Requests / Min)</label>
+                  <input class="adm-input" type="number" id="setting-ratelimit" value="30" min="5" max="500" />
+                  <div style="font-size:11px; color:var(--adm-text-muted); margin-top:4px;">Prevents abuse while allowing natural browsing.</div>
+                </div>
+              </div>
+
+              <div class="adm-flex" style="gap:24px; margin-top:10px;">
+                <label class="adm-checkbox">
+                  <input type="checkbox" id="setting-adsense-enable" />
+                  📢 Enable Google AdSense Banners
+                </label>
+                <label class="adm-checkbox">
+                  <input type="checkbox" id="setting-maintenance" />
+                  🚧 Maintenance Mode
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-card">
+            <div class="adm-card-header">
+              <span class="adm-card-title">💾 Data Backup &amp; Restore</span>
+            </div>
+            <div class="adm-card-body">
+              <div class="adm-grid-2">
+                <!-- Export -->
+                <div style="padding:20px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border);">
+                  <h3 style="font-size:15px; font-weight:800; margin-bottom:8px;">📥 Export All Articles &amp; Data</h3>
+                  <p style="font-size:13px; color:var(--adm-text-sec); margin-bottom:16px; line-height:1.5;">
+                    Download a complete JSON backup of all articles, views, categories, and SEO configurations.
+                  </p>
+                  <button class="adm-btn adm-btn-primary adm-btn-sm" onclick="admExportBlog()">
+                    Download JSON Backup
+                  </button>
+                </div>
+
+                <!-- Import -->
+                <div style="padding:20px; background:var(--adm-surface2); border-radius:var(--adm-radius); border:1px solid var(--adm-border);">
+                  <h3 style="font-size:15px; font-weight:800; margin-bottom:8px;">📤 Restore from Backup</h3>
+                  <p style="font-size:13px; color:var(--adm-text-sec); margin-bottom:16px; line-height:1.5;">
+                    Select a previously exported JSON backup file to restore your articles.
+                  </p>
+                  <input type="file" id="adm-import-file" accept=".json" style="font-size:12px; margin-bottom:12px; color:var(--adm-text-sec);" />
+                  <br />
+                  <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admImportBlog()">
+                    Upload &amp; Restore
+                  </button>
+                </div>
+              </div>
+
+              <div class="adm-divider"></div>
+
+              <!-- Security Info -->
+              <div>
+                <h3 style="font-size:15px; font-weight:800; margin-bottom:8px;">🔒 Security &amp; Session</h3>
+                <p style="font-size:13px; color:var(--adm-text-sec); line-height:1.5;">
+                  Logged in as: <strong id="adm-settings-user" style="color:var(--adm-text);">admin</strong>.
+                  Session expires in <strong id="adm-session-countdown" style="color:var(--adm-warn);">72h</strong>.
+                  Credentials managed via <code style="background:var(--adm-surface2); padding:1px 6px; border-radius:4px;">.env</code> file.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /.adm-content -->
+    </main>
+  </div><!-- /.adm-shell -->
+
+  <!-- Admin JS -->
+  <script src="/js/blog-admin.js?v=37.0"></script>
+
+</body>
+</html>

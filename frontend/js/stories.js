@@ -52,9 +52,70 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await API.getStories(username);
       stories = data.stories || [];
 
+      // Handle requiresLogin state
+      if (data.requiresLogin) {
+        setState('error');
+        errorMsg.innerHTML = `
+          <div style="text-align:center;padding:12px 0">
+            <div style="font-size:42px;margin-bottom:12px">🔐</div>
+            <div style="font-weight:700;font-size:17px;margin-bottom:8px;color:var(--text-primary)">
+              ${data.isPrivate ? 'Private Profile Stories' : 'Instagram Session Required'}
+            </div>
+            <div style="color:var(--text-muted);font-size:13px;line-height:1.6;max-width:440px;margin:0 auto">
+              ${data.message || 'Stories require an Instagram login session.'}
+            </div>
+            <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+              <button id="openIgLoginBtn" class="btn btn-primary btn-sm" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">
+                <span>🌐</span> Open Instagram in Chrome to Login
+              </button>
+              <button id="reloadStoriesBtn" class="btn btn-secondary btn-sm" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">
+                <span>🔄</span> Reload Stories
+              </button>
+              <a href="https://www.instagram.com/stories/${username}/" target="_blank" rel="noopener" 
+                 class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
+            </div>
+            <div id="loginStatusFeedback" style="margin-top:10px;font-size:12px;color:var(--brand-primary)"></div>
+          </div>
+        `;
+
+        const openBtn = errorMsg.querySelector('#openIgLoginBtn');
+        const reloadBtn = errorMsg.querySelector('#reloadStoriesBtn');
+        const statusFeedback = errorMsg.querySelector('#loginStatusFeedback');
+
+        if (openBtn) {
+          openBtn.addEventListener('click', async () => {
+            openBtn.disabled = true;
+            openBtn.innerHTML = '<span>⏳</span> Opening Chrome...';
+            try {
+              const res = await fetch('/api/auth/open-instagram-login', { method: 'POST' });
+              const j = await res.json();
+              if (j.success) {
+                statusFeedback.textContent = '✅ Instagram opened in Chrome! Log in there, then click Reload Stories.';
+                openBtn.innerHTML = '<span>✓</span> Opened in Chrome';
+              } else {
+                statusFeedback.textContent = 'Please open your Chrome and log into instagram.com manually.';
+                openBtn.disabled = false;
+                openBtn.innerHTML = '<span>🌐</span> Open Instagram in Chrome';
+              }
+            } catch (_) {
+              statusFeedback.textContent = 'Please log into instagram.com in Chrome, then reload.';
+              openBtn.disabled = false;
+            }
+          });
+        }
+
+        if (reloadBtn) {
+          reloadBtn.addEventListener('click', () => {
+            loadStories(username);
+          });
+        }
+
+        return;
+      }
+
       if (!stories.length) {
         setState('error');
-        errorMsg.textContent = 'No active stories found for this profile. They may be private or have no stories right now.';
+        errorMsg.textContent = data.message || 'No active stories found for this profile. They may be private or have no stories right now.';
         return;
       }
 

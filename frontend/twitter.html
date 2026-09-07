@@ -39,9 +39,9 @@
   </script>
 
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐦</text></svg>" />
-  <link rel="stylesheet" href="/css/main.css?v=30.0" />
-  <link rel="stylesheet" href="/css/components.css?v=30.0" />
-  <link rel="stylesheet" href="/css/animations.css?v=30.0" />
+  <link rel="stylesheet" href="/css/main.css?v=31.0" />
+  <link rel="stylesheet" href="/css/components.css?v=31.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=31.0" />
 
   <style>
     .tw-card {
@@ -119,31 +119,165 @@
 <!-- ═══════════ NAVBAR ═══════════ -->
 <nav class="navbar" id="main-navbar">
   <div class="container navbar-inner">
-    <a href="/" class="navbar-logo">
+    <!-- Left: Brand Logo -->
+    <a href="/" class="navbar-logo" id="nav-logo" aria-label="MediaVault Home">
       <div class="logo-icon">⬇️</div>
       <span class="logo-text">MediaVault</span>
     </a>
 
+    <!-- Center: Simplified Clean Navigation with Dropdowns -->
     <div class="navbar-nav">
-      <a href="/" class="nav-link">🏠 Home</a>
-      <a href="/reels.html" class="nav-link">🎬 Reels</a>
-      <a href="/stories.html" class="nav-link">📖 Stories</a>
-      <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
-      <a href="/profile.html" class="nav-link">📸 Instagram</a>
-      <a href="/youtube.html" class="nav-link">▶️ YouTube</a>
-      <a href="/facebook.html" class="nav-link">📘 Facebook</a>
-      <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
-      <a href="/twitter.html" class="nav-link active">🐦 Twitter/X</a>
-      <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+      <a href="/" class="nav-link">Home</a>
+      <a href="/reels.html" class="nav-link active">Download</a>
+
+      <!-- Platforms Dropdown -->
+      <div class="nav-dropdown" id="dropdown-platforms">
+        <button class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true">
+          <span>Platforms</span>
+          <svg class="dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="nav-dropdown-menu">
+          <div class="dropdown-grid-platforms">
+            <div class="dropdown-col">
+              <div class="dropdown-col-title">Instagram &amp; YouTube</div>
+              <a href="/reels.html" class="dropdown-item">
+                <div class="dropdown-item-icon">🎬</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Reels</span>
+                  <span class="dropdown-item-desc">Full sound guaranteed</span>
+                </div>
+                <span class="dropdown-pill badge-purple">Popular</span>
+              </a>
+              <a href="/posts.html" class="dropdown-item">
+                <div class="dropdown-item-icon">🖼️</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Posts</span>
+                  <span class="dropdown-item-desc">Photos &amp; Carousels</span>
+                </div>
+              </a>
+              <a href="/stories.html" class="dropdown-item">
+                <div class="dropdown-item-icon">📖</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Stories</span>
+                  <span class="dropdown-item-desc">Anonymous viewer</span>
+                </div>
+              </a>
+              <a href="/highlights.html" class="dropdown-item">
+                <div class="dropdown-item-icon">⭐</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Highlights</span>
+                  <span class="dropdown-item-desc">Full story archives</span>
+                </div>
+              </a>
+              <a href="/youtube.html" class="dropdown-item">
+                <div class="dropdown-item-icon">▶️</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">YouTube Video &amp; MP3</span>
+                  <span class="dropdown-item-desc">4K, 1080p &amp; Studio Audio</span>
+                </div>
+                <span class="dropdown-pill badge-blue">HD</span>
+              </a>
+            </div>
+            <div class="dropdown-col">
+              <div class="dropdown-col-title">Other Platforms</div>
+              <a href="/tiktok.html" class="dropdown-item">
+                <div class="dropdown-item-icon">🎵</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">TikTok</span>
+                  <span class="dropdown-item-desc">No watermark MP4</span>
+                </div>
+              </a>
+              <a href="/facebook.html" class="dropdown-item">
+                <div class="dropdown-item-icon">📘</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Facebook</span>
+                  <span class="dropdown-item-desc">HD Reels &amp; Watch videos</span>
+                </div>
+              </a>
+              <a href="/twitter.html" class="dropdown-item active">
+                <div class="dropdown-item-icon">🐦</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">X / Twitter</span>
+                  <span class="dropdown-item-desc">Video clips &amp; GIFs</span>
+                </div>
+              </a>
+              <a href="/pinterest.html" class="dropdown-item">
+                <div class="dropdown-item-icon">📌</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Pinterest</span>
+                  <span class="dropdown-item-desc">Pins &amp; Video ideas</span>
+                </div>
+              </a>
+              <a href="/profile.html" class="dropdown-item">
+                <div class="dropdown-item-icon">📸</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Profile</span>
+                  <span class="dropdown-item-desc">Public account gathering</span>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tools Dropdown -->
+      <div class="nav-dropdown" id="dropdown-tools">
+        <button class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true">
+          <span>Tools</span>
+          <svg class="dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="nav-dropdown-menu">
+          <div class="dropdown-grid-tools">
+            <div class="dropdown-col-title">Browser Media Utilities</div>
+            <a href="/#tools-preview" class="dropdown-item">
+              <div class="dropdown-item-icon">⚡</div>
+              <div class="dropdown-item-content">
+                <span class="dropdown-item-title">Video Compressor</span>
+                <span class="dropdown-item-desc">Reduce size without loss</span>
+              </div>
+              <span class="dropdown-pill badge-green">Preview</span>
+            </a>
+            <a href="/#tools-preview" class="dropdown-item">
+              <div class="dropdown-item-icon">🔄</div>
+              <div class="dropdown-item-content">
+                <span class="dropdown-item-title">Video Converter</span>
+                <span class="dropdown-item-desc">MP4, WebM, MOV</span>
+              </div>
+            </a>
+            <a href="/#tools-preview" class="dropdown-item">
+              <div class="dropdown-item-icon">🎧</div>
+              <div class="dropdown-item-content">
+                <span class="dropdown-item-title">Audio Extractor</span>
+                <span class="dropdown-item-desc">Extract studio MP3</span>
+              </div>
+            </a>
+            <a href="/#creator-section" class="dropdown-item">
+              <div class="dropdown-item-icon">🎨</div>
+              <div class="dropdown-item-content">
+                <span class="dropdown-item-title">Creator Tools</span>
+                <span class="dropdown-item-desc">Repurpose social media</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <a href="/blog" class="nav-link">Guides</a>
+      <a href="/dashboard.html" class="nav-link" data-auth="show" style="display:none">Dashboard</a>
     </div>
 
+    <!-- Right: Actions -->
     <div class="navbar-actions">
-      <button class="theme-toggle" id="theme-btn" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
-      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false" onclick="window.toggleMobileMenu && window.toggleMobileMenu(event)">
+      <button class="theme-toggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open mobile menu" aria-expanded="false" onclick="window.toggleMobileMenu && window.toggleMobileMenu(event)">
         <span></span><span></span><span></span>
       </button>
       <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
-      <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
+      <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Get Started</a>
       <div data-auth="show" style="display:none; align-items:center; gap:8px;" id="nav-user-info">
         <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
         <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
@@ -151,18 +285,25 @@
     </div>
   </div>
 
-  <!-- Mobile Drawer -->
+  <!-- Mobile Drawer Menu -->
   <div class="nav-mobile-menu" id="nav-mobile-menu">
     <a href="/" class="nav-link">🏠 Home</a>
-    <a href="/twitter.html" class="nav-link active">🐦 Twitter / X Video</a>
     <a href="/reels.html" class="nav-link">🎬 Instagram Reels</a>
+    <a href="/youtube.html" class="nav-link">▶️ YouTube HD &amp; MP3</a>
+    <a href="/tiktok.html" class="nav-link">🎵 TikTok (No Watermark)</a>
+    <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
+    <a href="/twitter.html" class="nav-link active">🐦 Twitter/X</a>
+    <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+    <a href="/posts.html" class="nav-link">🖼️ Instagram Posts</a>
     <a href="/stories.html" class="nav-link">📖 Instagram Stories</a>
     <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
-    <a href="/profile.html" class="nav-link">📸 Instagram Profile</a>
-    <a href="/youtube.html" class="nav-link">▶️ YouTube HD &amp; MP3</a>
-    <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
-    <a href="/tiktok.html" class="nav-link">🎵 TikTok</a>
-    <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+    <a href="/blog" class="nav-link">📚 Guides &amp; Tutorials</a>
+    <a href="/support.html" class="nav-link">💬 Help &amp; Support</a>
+    <div class="nav-mobile-divider"></div>
+    <div class="nav-mobile-auth">
+      <a href="/login.html" class="btn btn-ghost btn-sm w-full" data-auth="hide">Sign In</a>
+      <a href="/signup.html" class="btn btn-primary btn-sm w-full" data-auth="hide">Get Started Free</a>
+    </div>
   </div>
 </nav>
 
@@ -239,10 +380,107 @@
   </div>
 </main>
 
+
+<!-- ═══════════ FOOTER ═══════════ -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-grid">
+      <!-- Column 1: Brand -->
+      <div class="footer-col footer-brand-col">
+        <a href="/" class="navbar-logo" aria-label="MediaVault Home">
+          <div class="logo-icon">⬇️</div>
+          <span class="logo-text">MediaVault</span>
+        </a>
+        <p class="footer-brand-desc">
+          Simple, reliable media download tools for the modern web. Fast browser-based extraction with zero watermark.
+        </p>
+        <div class="footer-trust-badge">
+          <span>⚡ Lightning Fast</span>
+          <span class="dot-sep">&bull;</span>
+          <span>🔒 Privacy First</span>
+        </div>
+      </div>
+
+      <!-- Column 2: Platforms -->
+      <div class="footer-col">
+        <h4 class="footer-col-title">Platforms</h4>
+        <ul class="footer-links-list">
+          <li><a href="/reels.html">Instagram Reels</a></li>
+          <li><a href="/youtube.html">YouTube Video &amp; MP3</a></li>
+          <li><a href="/tiktok.html">TikTok (No Watermark)</a></li>
+          <li><a href="/facebook.html">Facebook Video</a></li>
+          <li><a href="/twitter.html">X / Twitter</a></li>
+          <li><a href="/pinterest.html">Pinterest</a></li>
+        </ul>
+      </div>
+
+      <!-- Column 3: Resources -->
+      <div class="footer-col">
+        <h4 class="footer-col-title">Resources</h4>
+        <ul class="footer-links-list">
+          <li><a href="/#faq">FAQ</a></li>
+          <li><a href="/support.html">Support</a></li>
+          <li><a href="/blog">Blog Hub</a></li>
+          <li><a href="/admin">CMS Admin</a></li>
+        </ul>
+      </div>
+
+      <!-- Column 4: Legal -->
+      <div class="footer-col">
+        <h4 class="footer-col-title">Legal</h4>
+        <ul class="footer-links-list">
+          <li><a href="/privacy.html">Privacy Policy</a></li>
+          <li><a href="/privacy.html#terms">Terms of Service</a></li>
+          <li><a href="/privacy.html#cookies">Cookie Policy</a></li>
+          <li><a href="/privacy.html#copyright">Copyright / DMCA</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer Bottom Row -->
+    <div class="footer-bottom">
+      <div class="footer-copyright">
+        &copy; 2026 MediaVault. All rights reserved.
+      </div>
+      <div class="footer-disclaimer">
+        MediaVault is an independent browser utility and is not affiliated with Instagram, Meta, YouTube, Google, TikTok, Twitter/X, or Pinterest. Users are responsible for complying with content copyright laws.
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- ═══════════ MOBILE BOTTOM NAVIGATION ═══════════ -->
+<nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+  <a href="/" class="bottom-nav-item" id="bnav-home">
+    <span class="bottom-icon">🏠</span>
+    <span>Home</span>
+  </a>
+  <a href="/twitter.html" class="bottom-nav-item highlight active" id="bnav-download" aria-label="Quick Download">
+    <div class="bottom-icon-wrap">🐦</div>
+    <span>Twitter/X</span>
+  </a>
+  <a href="/#tools-preview" class="bottom-nav-item" id="bnav-tools">
+    <span class="bottom-icon">⚡</span>
+    <span>Tools</span>
+  </a>
+  <a href="/blog" class="bottom-nav-item" id="bnav-blog">
+    <span class="bottom-icon">📰</span>
+    <span>Blog</span>
+  </a>
+  <a href="/support.html" class="bottom-nav-item" id="bnav-more">
+    <span class="bottom-icon">💬</span>
+    <span>Support</span>
+  </a>
+</nav>
+
+
+
+
 <script src="/js/api.js?v=30.0"></script>
 <script src="/js/theme.js?v=30.0"></script>
 <script src="/js/auth.js?v=30.0"></script>
 <script src="/js/download.js?v=30.0"></script>
 <script src="/js/twitter.js?v=30.0"></script>
+<script src="/js/cookie-consent.js?v=4.0"></script>
 </body>
 </html>

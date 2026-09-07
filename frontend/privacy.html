@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Privacy Policy — MediaVault</title>
+  <meta name="description" content="MediaVault Privacy Policy. We never collect, store or sell your personal data. Downloads are 100% private and secure." />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.app/privacy.html" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⬇️</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/css/main.css?v=31.0" />
+  <link rel="stylesheet" href="/css/components.css?v=31.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=31.0" />
+
+  <style>
+    /* ── Hero Banner ── */
+    .pp-hero {
+      background: var(--gradient-main);
+      padding: 40px var(--space-lg) 32px;
+      text-align: center;
+      color: #fff;
+    }
+    .pp-hero h1 { font-size: clamp(22px, 4vw, 34px); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 8px; color: #fff; }
+    .pp-hero p { font-size: 14px; opacity: .85; max-width: 440px; margin: 0 auto 16px; color: #fff; }
+    .pp-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .pp-chip {
+      background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3);
+      color: #fff; border-radius: var(--radius-full); padding: 4px 12px;
+      font-size: var(--font-size-xs); font-weight: 600;
+    }
+
+    /* ── Stats Row ── */
+    .pp-stats {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-primary); border-bottom: 1px solid var(--border-subtle);
+    }
+    .pp-stat {
+      padding: 16px 12px; text-align: center;
+      border-right: 1px solid var(--border-subtle);
+    }
+    .pp-stat:last-child { border-right: none; }
+    .pp-stat-v { font-size: 22px; font-weight: 900; color: var(--primary); margin-bottom: 2px; }
+    .pp-stat-l { font-size: 10px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+
+    /* ── Content ── */
+    .pp-wrap { max-width: 720px; margin: 0 auto; padding: 32px var(--space-lg) 48px; }
+
+    /* TL;DR */
+    .pp-tldr {
+      display: flex; align-items: flex-start; gap: 12px;
+      background: var(--primary-light); border: 1px solid var(--primary-border);
+      border-left: 4px solid var(--primary); border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      padding: 14px 16px; margin-bottom: 28px;
+    }
+    .pp-tldr-ic { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+    .pp-tldr-t { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+    .pp-tldr-t strong { color: var(--primary); }
+
+    /* Section */
+    .pp-sec { margin-bottom: 28px; }
+    .pp-sec-h {
+      display: flex; align-items: center; gap: 10px;
+      padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 10px;
+    }
+    .pp-num {
+      width: 26px; height: 26px; border-radius: var(--radius-sm);
+      background: var(--gradient-main); color: #fff;
+      font-size: 11px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .pp-sec-h h2 { font-size: 16px; font-weight: 700; margin: 0; color: var(--text-primary); }
+    .pp-sec p { font-size: 13.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 8px; }
+    .pp-sec a { color: var(--primary); font-weight: 600; }
+
+    /* Checklist */
+    .pp-list { margin: 6px 0 10px; }
+    .pp-list li {
+      display: flex; align-items: flex-start; gap: 8px;
+      font-size: 13px; color: var(--text-secondary);
+      padding: 6px 0; border-bottom: 1px solid var(--border-subtle);
+      line-height: 1.5;
+    }
+    .pp-list li:last-child { border-bottom: none; }
+    .ic-y { color: #16a34a; font-size: 12px; margin-top: 2px; flex-shrink: 0; }
+    .ic-n { color: #ef4444; font-size: 12px; margin-top: 2px; flex-shrink: 0; }
+
+    /* Contact card */
+    .pp-contact {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md); padding: 14px 16px;
+      margin-top: 8px; box-shadow: var(--shadow-card);
+      transition: border-color var(--transition-fast);
+    }
+    .pp-contact:hover { border-color: var(--border-accent); }
+    .pp-contact-ic { font-size: 24px; }
+    .pp-contact-lbl { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+    .pp-contact-val { font-size: 14px; font-weight: 700; color: var(--primary); text-decoration: none; }
+    .pp-contact-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+    .pp-contact-sub a { color: var(--primary); }
+
+    /* Ad slot */
+    .ad-slot {
+      min-height: 90px; background: var(--bg-secondary);
+      border: 1.5px dashed var(--border-subtle); border-radius: var(--radius-md);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); font-size: var(--font-size-xs); gap: 5px;
+      margin: 24px 0;
+    }
+
+    @media (max-width: 480px) {
+      .pp-stats { grid-template-columns: 1fr 1fr 1fr; }
+      .pp-stat { padding: 12px 8px; }
+      .pp-stat-v { font-size: 18px; }
+      .pp-wrap { padding: 24px 16px 36px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════ NAVBAR (shared) ═══════════ -->
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
+  <div class="container navbar-inner">
+    <!-- Left: Brand Logo -->
+    <a href="/" class="navbar-logo" id="nav-logo" aria-label="MediaVault Home">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
+    <!-- Center: Simplified Clean Navigation with Dropdowns -->
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/reels.html" class="nav-link">Download</a>
+
+      <!-- Platforms Dropdown -->
+      <div class="nav-dropdown" id="dropdown-platforms">
+        <button class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true">
+          <span>Platforms</span>
+          <svg class="dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="nav-dropdown-menu">
+          <div class="dropdown-grid-platforms">
+            <div class="dropdown-col">
+              <div class="dropdown-col-title">Instagram &amp; YouTube</div>
+              <a href="/reels.html" class="dropdown-item">
+                <div class="dropdown-item-icon">🎬</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Reels</span>
+                  <span class="dropdown-item-desc">Full sound guaranteed</span>
+                </div>
+                <span class="dropdown-pill badge-purple">Popular</span>
+              </a>
+              <a href="/posts.html" class="dropdown-item">
+                <div class="dropdown-item-icon">🖼️</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Posts</span>
+                  <span class="dropdown-item-desc">Photos &amp; Carousels</span>
+                </div>
+              </a>
+              <a href="/stories.html" class="dropdown-item">
+                <div class="dropdown-item-icon">📖</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Stories</span>
+                  <span class="dropdown-item-desc">Anonymous viewer</span>
+                </div>
+              </a>
+              <a href="/highlights.html" class="dropdown-item">
+                <div class="dropdown-item-icon">⭐</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Highlights</span>
+                  <span class="dropdown-item-desc">Full story archives</span>
+                </div>
+              </a>
+              <a href="/youtube.html" class="dropdown-item">
+                <div class="dropdown-item-icon">▶️</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">YouTube Video &amp; MP3</span>
+                  <span class="dropdown-item-desc">4K, 1080p &amp; Studio Audio</span>
+                </div>
+                <span class="dropdown-pill badge-blue">HD</span>
+              </a>
+            </div>
+            <div class="dropdown-col">
+              <div class="dropdown-col-title">Other Platforms</div>
+              <a href="/tiktok.html" class="dropdown-item">
+                <div class="dropdown-item-icon">🎵</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">TikTok</span>
+                  <span class="dropdown-item-desc">No watermark MP4</span>
+                </div>
+              </a>
+              <a href="/facebook.html" class="dropdown-item">
+                <div class="dropdown-item-icon">📘</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Facebook</span>
+                  <span class="dropdown-item-desc">HD Reels &amp; Watch videos</span>
+                </div>
+              </a>
+              <a href="/twitter.html" class="dropdown-item">
+                <div class="dropdown-item-icon">🐦</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">X / Twitter</span>
+                  <span class="dropdown-item-desc">Video clips &amp; GIFs</span>
+                </div>
+              </a>
+              <a href="/pinterest.html" class="dropdown-item">
+                <div class="dropdown-item-icon">📌</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Pinterest</span>
+                  <span class="dropdown-item-desc">Pins &amp; Video ideas</span>
+                </div>
+              </a>
+              <a href="/profile.html" class="dropdown-item">
+                <div class="dropdown-item-icon">📸</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Instagram Profile</span>
+                  <span class="dropdown-item-desc">Public account gathering</span>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tools Dropdown -->
+      <div class="nav-dropdown" id="dropdown-tools">
+        <button class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true">
+          <span>Tools</span>
+          <svg class="dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="nav-dropdown-menu">
+          <div class="dropdown-grid-tools">
+            <div class="dropdown-col-title">Browser Media Utilities</div>
+            <a href="/#tools-preview" class="dropdown-item">
+              <div class="dropdown-item-icon">⚡</div>
+              <div class="dropdown-item-content">
+                <span class="dropdown-item-title">Video Compressor</span>
+                <span class="dropdown-item-desc">Reduce size without loss</span>
+              </div>
+              <span class="dropdown-pill badge-green">Preview</span>
+            </a>
+            <a href="/#tools-preview" class="dropdown-item">
+              <div class="dropdown-item-icon">🔄</div>
+              <div class="dropdown-item-content">
+                <span class="dropdown-item-title">Video Converter</span>
+                <span class="dropdown-item-desc">MP4, WebM, MOV</span>
+              </div>
+            </a>
+            <a href="/#tools-preview" class="dropdown-item">
+              <div class="dropdown-item-icon">🎧</div>
+              <div class="dropdown-item-content">
+                <span class="dropdown-item-title">Audio Extractor</span>
+                <span class="dropdown-item-desc">Extract studio MP3</span>
+              </div>
+            </a>
+            <a href="/#creator-section" class="dropdown-item">
+              <div class="dropdown-item-icon">🎨</div>
+              <div class="dropdown-item-content">
+                <span class="dropdown-item-title">Creator Tools</span>
+                <span class="dropdown-item-desc">Repurpose social media</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <a href="/blog" class="nav-link">Guides</a>
+      <a href="/dashboard.html" class="nav-link" data-auth="show" style="display:none">Dashboard</a>
+    </div>
+
+    <!-- Right: Actions -->
+    <div class="navbar-actions">
+      <button class="theme-toggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">🌙</button>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open mobile menu" aria-expanded="false" onclick="window.toggleMobileMenu && window.toggleMobileMenu(event)">
+        <span></span><span></span><span></span>
+      </button>
+      <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
+      <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Get Started</a>
+      <div data-auth="show" style="display:none; align-items:center; gap:8px;" id="nav-user-info">
+        <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
+        <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Drawer Menu -->
+  <div class="nav-mobile-menu" id="nav-mobile-menu">
+    <a href="/" class="nav-link">🏠 Home</a>
+    <a href="/reels.html" class="nav-link">🎬 Instagram Reels</a>
+    <a href="/youtube.html" class="nav-link">▶️ YouTube HD &amp; MP3</a>
+    <a href="/tiktok.html" class="nav-link">🎵 TikTok (No Watermark)</a>
+    <a href="/facebook.html" class="nav-link">📘 Facebook Video</a>
+    <a href="/twitter.html" class="nav-link">🐦 Twitter/X</a>
+    <a href="/pinterest.html" class="nav-link">📌 Pinterest</a>
+    <a href="/posts.html" class="nav-link">🖼️ Instagram Posts</a>
+    <a href="/stories.html" class="nav-link">📖 Instagram Stories</a>
+    <a href="/highlights.html" class="nav-link">⭐ Highlights</a>
+    <a href="/blog" class="nav-link">📚 Guides &amp; Tutorials</a>
+    <a href="/support.html" class="nav-link">💬 Help &amp; Support</a>
+    <div class="nav-mobile-divider"></div>
+    <div class="nav-mobile-auth">
+      <a href="/login.html" class="btn btn-ghost btn-sm w-full" data-auth="hide">Sign In</a>
+      <a href="/signup.html" class="btn btn-primary btn-sm w-full" data-auth="hide">Get Started Free</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════ HERO ═══════════ -->
+<div class="pp-hero">
+  <h1>🔒 Privacy Policy</h1>
+  <p>Your data is safe. Here's exactly what we collect — and what we never will.</p>
+  <div class="pp-chips">
+    <span class="pp-chip">✅ Zero Data Collection</span>
+    <span class="pp-chip">🔒 HTTPS Encrypted</span>
+    <span class="pp-chip">📅 Updated Sept 2026</span>
+  </div>
+</div>
+
+<!-- ═══════════ STATS ═══════════ -->
+<div class="pp-stats">
+  <div class="pp-stat"><div class="pp-stat-v">0</div><div class="pp-stat-l">Files Stored</div></div>
+  <div class="pp-stat"><div class="pp-stat-v">0</div><div class="pp-stat-l">Data Sold</div></div>
+  <div class="pp-stat"><div class="pp-stat-v">100%</div><div class="pp-stat-l">Encrypted</div></div>
+</div>
+
+<!-- ═══════════ CONTENT ═══════════ -->
+<div class="pp-wrap">
+
+  <div class="ad-slot">📢 Advertisement</div>
+
+  <div class="pp-tldr">
+    <div class="pp-tldr-ic">💡</div>
+    <div class="pp-tldr-t">
+      <strong>Short Version:</strong> MediaVault ek download tool hai. Hum aapka koi personal data collect, store ya sell nahi karte. Downloads sirf aapke browser tak stream hote hain — hamare server pe kuch nahi rukta.
+    </div>
+  </div>
+
+  <div class="pp-sec" id="s1">
+    <div class="pp-sec-h"><div class="pp-num">1</div><h2>What We Collect</h2></div>
+    <p>MediaVault <strong>zero-data-collection</strong> policy follow karta hai:</p>
+    <ul class="pp-list">
+      <li><span class="ic-n">✗</span> Naam, email ya phone number (optional login ke alawa)</li>
+      <li><span class="ic-n">✗</span> Paste kiye gaye URLs (stored nahi hote)</li>
+      <li><span class="ic-n">✗</span> Downloaded media files (kabhi nahi)</li>
+      <li><span class="ic-n">✗</span> Payment information (service free hai)</li>
+      <li><span class="ic-y">✓</span> Optional account: sirf email, kabhi sell nahi</li>
+    </ul>
+  </div>
+
+  <div class="pp-sec" id="s2">
+    <div class="pp-sec-h"><div class="pp-num">2</div><h2>Cookies & Local Storage</h2></div>
+    <p>Hum minimal, non-tracking cookies use karte hain:</p>
+    <ul class="pp-list">
+      <li><span class="ic-y">✓</span> Theme preference (dark/light mode)</li>
+      <li><span class="ic-y">✓</span> Recent search history (sirf aapke device pe)</li>
+      <li><span class="ic-y">✓</span> Login session (agar account banate ho)</li>
+    </ul>
+    <p>Ye tracking cookies nahi hain. Browser settings se anytime delete kar sakte ho.</p>
+  </div>
+
+  <div class="ad-slot">📢 In-Article Advertisement</div>
+
+  <div class="pp-sec" id="s3">
+    <div class="pp-sec-h"><div class="pp-num">3</div><h2>Google AdSense & Analytics</h2></div>
+    <p>MediaVault <strong>Google AdSense</strong> use karta hai ads display karne ke liye. Google cookies use kar sakta hai.</p>
+    <ul class="pp-list">
+      <li><span class="ic-y">✓</span> <a href="https://adssettings.google.com" target="_blank" rel="noopener">Google Ad Settings</a> se personalized ads band karo</li>
+      <li><span class="ic-y">✓</span> Google Analytics — sirf anonymous traffic data</li>
+      <li><span class="ic-n">✗</span> Koi personally identifiable info nahi</li>
+    </ul>
+  </div>
+
+  <div class="pp-sec" id="s4">
+    <div class="pp-sec-h"><div class="pp-num">4</div><h2>Third-Party Platforms</h2></div>
+    <p>MediaVault Instagram, YouTube, Facebook, TikTok, Twitter/X, Pinterest se media fetch karta hai. In platforms ki privacy policies ke liye hum responsible nahi hain.</p>
+  </div>
+
+  <div class="pp-sec" id="s5">
+    <div class="pp-sec-h"><div class="pp-num">5</div><h2>Data Security</h2></div>
+    <p>Saare connections <strong>HTTPS (TLS)</strong> encrypted hain. Download requests real-time mein process hoti hain aur hamare servers pe store nahi hoti.</p>
+  </div>
+
+  <div class="pp-sec" id="s6">
+    <div class="pp-sec-h"><div class="pp-num">6</div><h2>Downloads & Files</h2></div>
+    <p>MediaVault kabhi bhi downloaded files store, cache ya access nahi karta. File directly source → proxy → aapke browser. Sirf public content support hota hai.</p>
+  </div>
+
+  <div class="pp-sec" id="s7">
+    <div class="pp-sec-h"><div class="pp-num">7</div><h2>Children's Privacy</h2></div>
+    <p>MediaVault 13 saal se kam umar ke liye nahi hai. Hum bacho ka data collect nahi karte.</p>
+  </div>
+
+  <div class="pp-sec" id="s8">
+    <div class="pp-sec-h"><div class="pp-num">8</div><h2>Policy Changes</h2></div>
+    <p>Hum is policy ko update kar sakte hain. Page ke upar "Updated" date se latest version pata chalega.</p>
+  </div>
+
+  <div class="pp-sec" id="s9">
+    <div class="pp-sec-h"><div class="pp-num">9</div><h2>Contact Us</h2></div>
+    <p>Privacy se related koi bhi sawaal ke liye:</p>
+    <div class="pp-contact">
+      <div class="pp-contact-ic">📧</div>
+      <div>
+        <div class="pp-contact-lbl">Email</div>
+        <a href="mailto:alokpatel1944@gmail.com" class="pp-contact-val">alokpatel1944@gmail.com</a>
+        <div class="pp-contact-sub">Ya <a href="/support.html">Support Center</a> pe jao</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ad-slot">📢 Advertisement</div>
+
+</div>
+
+<!-- ═══════════ FOOTER (shared) ═══════════ -->
+<!-- ═══════════ FOOTER ═══════════ -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-grid">
+      <!-- Column 1: Brand -->
+      <div class="footer-col footer-brand-col">
+        <a href="/" class="navbar-logo" aria-label="MediaVault Home">
+          <div class="logo-icon">⬇️</div>
+          <span class="logo-text">MediaVault</span>
+        </a>
+        <p class="footer-brand-desc">
+          Simple, reliable media download tools for the modern web. Fast browser-based extraction with zero watermark.
+        </p>
+        <div class="footer-trust-badge">
+          <span>⚡ Lightning Fast</span>
+          <span class="dot-sep">&bull;</span>
+          <span>🔒 Privacy First</span>
+        </div>
+      </div>
+
+      <!-- Column 2: Platforms -->
+      <div class="footer-col">
+        <h4 class="footer-col-title">Platforms</h4>
+        <ul class="footer-links-list">
+          <li><a href="/reels.html">Instagram Reels</a></li>
+          <li><a href="/youtube.html">YouTube Video &amp; MP3</a></li>
+          <li><a href="/tiktok.html">TikTok (No Watermark)</a></li>
+          <li><a href="/facebook.html">Facebook Video</a></li>
+          <li><a href="/twitter.html">X / Twitter</a></li>
+          <li><a href="/pinterest.html">Pinterest</a></li>
+        </ul>
+      </div>
+
+      <!-- Column 3: Resources -->
+      <div class="footer-col">
+        <h4 class="footer-col-title">Resources</h4>
+        <ul class="footer-links-list">
+          <li><a href="/#faq">FAQ</a></li>
+          <li><a href="/support.html">Support</a></li>
+          <li><a href="/blog">Blog Hub</a></li>
+          <li><a href="/admin">CMS Admin</a></li>
+        </ul>
+      </div>
+
+      <!-- Column 4: Legal -->
+      <div class="footer-col">
+        <h4 class="footer-col-title">Legal</h4>
+        <ul class="footer-links-list">
+          <li><a href="/privacy.html">Privacy Policy</a></li>
+          <li><a href="/privacy.html#terms">Terms of Service</a></li>
+          <li><a href="/privacy.html#cookies">Cookie Policy</a></li>
+          <li><a href="/privacy.html#copyright">Copyright / DMCA</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer Bottom Row -->
+    <div class="footer-bottom">
+      <div class="footer-copyright">
+        &copy; 2026 MediaVault. All rights reserved.
+      </div>
+      <div class="footer-disclaimer">
+        MediaVault is an independent browser utility and is not affiliated with Instagram, Meta, YouTube, Google, TikTok, Twitter/X, or Pinterest. Users are responsible for complying with content copyright laws.
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- ═══════════ MOBILE BOTTOM NAVIGATION ═══════════ -->
+<nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+  <a href="/" class="bottom-nav-item" id="bnav-home">
+    <span class="bottom-icon">🏠</span>
+    <span>Home</span>
+  </a>
+  <a href="/reels.html" class="bottom-nav-item highlight" id="bnav-download" aria-label="Quick Download">
+    <div class="bottom-icon-wrap">⬇️</div>
+    <span>Download</span>
+  </a>
+  <a href="/#tools-preview" class="bottom-nav-item" id="bnav-tools">
+    <span class="bottom-icon">⚡</span>
+    <span>Tools</span>
+  </a>
+  <a href="/blog" class="bottom-nav-item" id="bnav-blog">
+    <span class="bottom-icon">📰</span>
+    <span>Blog</span>
+  </a>
+  <a href="/support.html" class="bottom-nav-item" id="bnav-more">
+    <span class="bottom-icon">💬</span>
+    <span>Support</span>
+  </a>
+</nav>
+
+
+
+
+
+<script src="/js/api.js?v=30.0"></script>
+<script src="/js/theme.js?v=30.0"></script>
+<script src="/js/auth.js?v=30.0"></script>
+<script src="/js/cookie-consent.js?v=4.0"></script>
+</body>
+</html>
