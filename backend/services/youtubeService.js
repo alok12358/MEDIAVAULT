@@ -391,8 +391,8 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
     }
 
     const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-    const clientProfiles = ['android,web', 'ios,mweb', 'web'];
-    const playerClients = clientProfiles[clientAttempt] || 'android,web';
+    const clientProfiles = ['web_embedded,android', 'android', 'web'];
+    const playerClients = clientProfiles[clientAttempt] || 'web_embedded,android';
 
     const args = [
       '--cache-dir', YT_CACHE_DIR,
@@ -648,8 +648,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['android,web', 'ios,mweb', 'web'];
-    const selectedProfile = clientProfiles[clientAttempt] || 'android,web';
+    const clientProfiles = ['web_embedded,android', 'android', 'web'];
+    const selectedProfile = clientProfiles[clientAttempt] || 'web_embedded,android';
 
     const tempId = crypto.randomBytes(8).toString('hex');
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
@@ -848,7 +848,7 @@ function isYouTubeUrl(url) {
 
 function buildFormatSelector(formatId, isAudio) {
   if (isAudio) {
-    return 'bestaudio/140/251/18/best';
+    return '140/bestaudio[ext=m4a]/bestaudio/251/best';
   }
   const aacAudio = '(140/bestaudio[ext=m4a]/bestaudio)';
   if (!formatId) {
@@ -871,7 +871,7 @@ function buildFormatSelector(formatId, isAudio) {
     return `bestvideo[height<=480][vcodec^=avc1]+${aacAudio}/bestvideo[height<=480]+${aacAudio}/best[height<=480]/best`;
   }
   if (f.includes('360')) {
-    return `bestvideo[height<=360][vcodec^=avc1]+${aacAudio}/bestvideo[height<=360]+${aacAudio}/18/best[height<=360]/best`;
+    return `18/bestvideo[height<=360][vcodec^=avc1]+${aacAudio}/bestvideo[height<=360]+${aacAudio}/best[height<=360]/best`;
   }
   if (formatId.includes('+')) {
     return `${formatId}/bestvideo+${aacAudio}/best`;
@@ -920,8 +920,8 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  const clientProfiles = ['android,web', 'ios,mweb', 'web'];
-  const selectedProfile = clientProfiles[clientAttempt] || 'android,web';
+  const clientProfiles = ['web_embedded,android', 'android', 'web'];
+  const selectedProfile = clientProfiles[clientAttempt] || 'web_embedded,android';
 
   const formatSelector = buildFormatSelector(formatId, isAudio);
 

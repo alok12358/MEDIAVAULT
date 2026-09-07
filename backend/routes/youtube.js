@@ -30,10 +30,9 @@ router.get('/diagnostics', async (req, res) => {
     const testUrl = req.query.url || 'https://www.youtube.com/watch?v=IEnCPUOl2UM';
     const { spawnSync } = require('child_process');
     const tests = [
+      { name: 'warp_embedded_android', args: [...(ytService.getProxyArgs ? ytService.getProxyArgs(true) : []), '--extractor-args', 'youtube:player_client=web_embedded,android'] },
       { name: 'warp_android_web', args: [...(ytService.getProxyArgs ? ytService.getProxyArgs(true) : []), '--extractor-args', 'youtube:player_client=android,web'] },
-      { name: 'direct_android_web', args: ['--extractor-args', 'youtube:player_client=android,web'] },
-      { name: 'direct_ios', args: ['--extractor-args', 'youtube:player_client=ios'] },
-      { name: 'direct_web', args: ['--extractor-args', 'youtube:player_client=web'] },
+      { name: 'direct_embedded_android', args: ['--extractor-args', 'youtube:player_client=web_embedded,android'] },
     ];
     if (cookiesFile && require('fs').existsSync(cookiesFile)) {
       tests.push({ name: 'with_cookies', args: ['--cookies', cookiesFile, '--extractor-args', 'youtube:player_client=android,web'] });
