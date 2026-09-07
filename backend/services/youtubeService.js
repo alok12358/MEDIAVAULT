@@ -260,10 +260,36 @@ function generateFuzzyCandidates(urlStr) {
   return candidates;
 }
 
+function cleanAndNormalizeYouTubeUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  let u = rawUrl.trim();
+  try {
+    if (/%[0-9a-fA-F]{2}/.test(u)) {
+      u = decodeURIComponent(u);
+    }
+  } catch (_) {}
+  if (u.startsWith('//')) u = 'https:' + u;
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  // Clean corrupt "youtu.be/2F..." or "youtu.be/%2F..." (common from double encoding / bad copy-pastes)
+  u = u.replace(/youtu\.be\/(?:2F|%2F|\/)+/gi, 'youtu.be/');
+  return u;
+}
+
 function extractVideoId(url) {
   if (!url || typeof url !== 'string') return null;
-  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/|v\/))([\w-]{11})/i);
-  return m ? m[1] : null;
+  const cleaned = cleanAndNormalizeYouTubeUrl(url);
+  const m = cleaned.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|live\/|embed\/|v\/))([\w-]{11})/i);
+  if (m) return m[1];
+  try {
+    const parsed = new URL(cleaned);
+    const v = parsed.searchParams.get('v');
+    if (v && /^[\w-]{11}$/.test(v)) return v;
+  } catch (_) {}
+  if (cleaned.includes('youtu')) {
+    const any11 = cleaned.match(/(?:[\/=])([\w-]{11})(?:[?&/#]|$)/);
+    if (any11) return any11[1];
+  }
+  return null;
 }
 
 async function fetchFastOEmbedInfo(url) {
@@ -314,12 +340,13 @@ async function fetchFastOEmbedInfo(url) {
  * Fetches video metadata and available qualities from YouTube
  */
 async function getVideoInfo(url) {
-  if (!isSafeUrl(url)) {
+  const cleanUrl = cleanAndNormalizeYouTubeUrl(url);
+  if (!isSafeUrl(cleanUrl)) {
     return { success: false, error: 'Invalid or restricted URL format' };
   }
 
-  const videoId = extractVideoId(url);
-  const cacheKey = videoId || url;
+  const videoId = extractVideoId(cleanUrl);
+  const cacheKey = videoId || cleanUrl;
   if (ytInfoCache) {
     const cached = ytInfoCache.get(cacheKey);
     if (cached) {
@@ -329,7 +356,7 @@ async function getVideoInfo(url) {
   }
 
   // FAST PATH 1: Instant oEmbed lookup (<200ms)
-  const fastInfo = await fetchFastOEmbedInfo(url);
+  const fastInfo = await fetchFastOEmbedInfo(cleanUrl);
   if (fastInfo) {
     console.log(`[YouTube FastPath] ✅ Loaded via oEmbed in <200ms: "${fastInfo.title}"`);
     if (ytInfoCache) ytInfoCache.set(cacheKey, fastInfo);
@@ -337,7 +364,7 @@ async function getVideoInfo(url) {
   }
 
   // FAST PATH 2: Instant oEmbed candidate lookup (for URLs with typos)
-  const candidates = generateFuzzyCandidates(url);
+  const candidates = generateFuzzyCandidates(cleanUrl);
   for (const altUrl of candidates) {
     const altFast = await fetchFastOEmbedInfo(altUrl);
     if (altFast) {
@@ -614,7 +641,8 @@ function extractQualities(formats) {
 /**
  * Downloads a video or extracts genuine MP3 audio to a temporary file
  */
-async function downloadToTempFile(url, formatId = null, type = 'video') {
+async function downloadToTempFile(rawUrl, formatId = null, type = 'video') {
+  const url = cleanAndNormalizeYouTubeUrl(rawUrl);
   try {
     await ensureYtDlpReady();
   } catch (_) {}
@@ -887,7 +915,8 @@ function buildFormatSelector(formatId, isAudio) {
  * Streams merged MP4 or transcoded MP3 directly from stdout to the HTTP response.
  * Browser download begins immediately without waiting for server disk downloads.
  */
-async function streamMediaToResponse(url, formatId = null, type = 'video', res, filename) {
+async function streamMediaToResponse(rawUrl, formatId = null, type = 'video', res, filename) {
+  const url = cleanAndNormalizeYouTubeUrl(rawUrl);
   try {
     await ensureYtDlpReady();
   } catch (_) {}
@@ -1099,6 +1128,7 @@ module.exports = {
   fallbackStreamYtdlCore,
   buildFormatSelector,
   isYouTubeUrl,
+  cleanAndNormalizeYouTubeUrl,
   sanitizeFilename,
   resolveCookiesFile,
   getProxyArgs,

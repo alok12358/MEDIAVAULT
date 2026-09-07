@@ -83,9 +83,7 @@ router.get('/diagnostics', async (req, res) => {
 router.get('/info', anonLimiter, async (req, res) => {
   let { url } = req.query;
   if (!url) return res.status(400).json({ error: 'Valid YouTube URL is required' });
-  url = url.trim();
-  if (url.startsWith('//')) url = 'https:' + url;
-  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  url = ytService.cleanAndNormalizeYouTubeUrl ? ytService.cleanAndNormalizeYouTubeUrl(url) : url.trim();
 
   if (!isSafeUrl(url)) return res.status(400).json({ error: 'Valid YouTube URL is required' });
   if (!ytService.isYouTubeUrl(url)) return res.status(400).json({ error: 'Please provide a valid YouTube video URL' });
@@ -107,9 +105,7 @@ router.get('/info', anonLimiter, async (req, res) => {
 router.get('/download', downloadLimiter, async (req, res) => {
   let { url, formatId, type, title } = req.query;
   if (!url) return res.status(400).json({ error: 'Valid YouTube URL is required' });
-  url = url.trim();
-  if (url.startsWith('//')) url = 'https:' + url;
-  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  url = ytService.cleanAndNormalizeYouTubeUrl ? ytService.cleanAndNormalizeYouTubeUrl(url) : url.trim();
 
   if (!isSafeUrl(url) || !ytService.isYouTubeUrl(url)) {
     return res.status(400).json({ error: 'Valid YouTube URL is required' });

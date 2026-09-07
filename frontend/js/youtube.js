@@ -22,8 +22,9 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ── Auto-fill from URL param ── */
   const params = new URLSearchParams(window.location.search);
   if (params.get('url')) {
-    urlInput.value = params.get('url');
-    fetchVideo(params.get('url'));
+    const cleanParamUrl = normalizeUrl(params.get('url'));
+    urlInput.value = cleanParamUrl;
+    fetchVideo(cleanParamUrl);
   }
 
   /* ── Trigger on button / enter / paste ── */
@@ -35,8 +36,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function normalizeUrl(input) {
     let u = (input || '').trim();
+    try {
+      if (/%[0-9a-fA-F]{2}/.test(u)) {
+        u = decodeURIComponent(u);
+      }
+    } catch (_) {}
     if (u.startsWith('//')) u = 'https:' + u;
     if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+    // Clean accidental "youtu.be/2F..." caused by corrupted %2F
+    u = u.replace(/youtu\.be\/(?:2F|%2F|\/)+/gi, 'youtu.be/');
     return u;
   }
 
@@ -631,9 +639,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function extractVideoId(url) {
     if (!url) return null;
+    const cleanUrl = normalizeUrl(url);
     try {
-      // Clean string
-      const cleanUrl = url.trim();
       const u = new URL(cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`);
 
       if (u.hostname.includes('youtu.be')) {
@@ -651,7 +658,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return u.searchParams.get('v');
     } catch {
       // Regex fallback
-      const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|live\/))([a-zA-Z0-9_-]{11})/);
+      const match = cleanUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|live\/))([a-zA-Z0-9_-]{11})/);
       return match ? match[1] : null;
     }
   }
@@ -662,11 +669,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function fmtNum(n) {
-    if (!n || isNaN(n)) return '0';
-    if (n >= 1e9) return (n/1e9).toFixed(1)+'B';
-    if (n >= 1e6) return (n/1e6).toFixed(1)+'M';
-    if (n >= 1e3) return (n/1e3).toFixed(1)+'K';
-    return String(n);
+    if (!n) return '';
+    if (isNaN(n)) return String(n);
+    const num = Number(n);
+    if (num >= 1e9) return (num / 1e9).toFixed(1) + 'B';
+    if (num >= 1e6) return (num / 1e6).toFixed(1) + 'M';
+    if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+    return String(num);
   }
 
   function fmtDate(dateStr) {
