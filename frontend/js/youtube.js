@@ -17,14 +17,12 @@ document.addEventListener('DOMContentLoaded', () => {
   let selectedQuality = null;
   let playerOpen      = false;
   let isDownloading   = false;
-  let lastDownloadTime = 0;
 
   /* ── Auto-fill from URL param ── */
   const params = new URLSearchParams(window.location.search);
   if (params.get('url')) {
-    const cleanParamUrl = normalizeUrl(params.get('url'));
-    urlInput.value = cleanParamUrl;
-    fetchVideo(cleanParamUrl);
+    urlInput.value = params.get('url');
+    fetchVideo(params.get('url'));
   }
 
   /* ── Trigger on button / enter / paste ── */
@@ -36,15 +34,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function normalizeUrl(input) {
     let u = (input || '').trim();
-    try {
-      if (/%[0-9a-fA-F]{2}/.test(u)) {
-        u = decodeURIComponent(u);
-      }
-    } catch (_) {}
     if (u.startsWith('//')) u = 'https:' + u;
     if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
-    // Clean accidental "youtu.be/2F..." caused by corrupted %2F
-    u = u.replace(/youtu\.be\/(?:2F|%2F|\/)+/gi, 'youtu.be/');
     return u;
   }
 
@@ -66,13 +57,6 @@ document.addEventListener('DOMContentLoaded', () => {
   async function fetchVideo(url) {
     setState('loading');
     closePlayer();
-    isDownloading = false;
-    lastDownloadTime = 0;
-    clearInterval(trackingInterval);
-    clearInterval(trackingTimerInterval);
-    const box = document.getElementById('yt-tracking-box');
-    if (box) box.style.display = 'none';
-
     selectedQuality = null;
     if (dlBtn) {
       dlBtn.style.pointerEvents = 'none';
@@ -83,19 +67,18 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await API.getYouTubeInfo(url);
       currentVideo = {
-        id:             data.id || data.videoId || extractVideoId(url),
+        id:             data.id || extractVideoId(url),
         title:          data.title || 'YouTube Video',
         thumbnail:      data.thumbnail || '',
-        channel:        data.channel || data.uploader || '',
-        channelUrl:     data.channelUrl || data.uploaderUrl || '',
+        channel:        data.channel || '',
+        channelUrl:     data.channelUrl || '',
         viewCount:      data.viewCount || 0,
         likeCount:      data.likeCount || null,
         uploadDate:     data.uploadDate || '',
         duration:       data.duration || 0,
-        durationFmt:    data.durationFormatted || data.durationStr || '',
+        durationFmt:    data.durationFormatted || '',
         description:    data.description || '',
         webpageUrl:     data.webpageUrl || url,
-        resolvedUrl:    data.resolvedUrl || data.webpageUrl || url,
         isLive:         data.isLive || false,
         qualities:      data.qualities || [],
       };
@@ -319,10 +302,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.classList.add('active');
     selectedQuality = q;
 
-    // Reset download locks so user can immediately download newly selected quality
-    isDownloading = false;
-    lastDownloadTime = 0;
-
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
     const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
     const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
@@ -495,15 +474,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const now = Date.now();
-      // Debounce rapid double-clicks within 2 seconds
-      if (lastDownloadTime && (now - lastDownloadTime) < 2000) {
+      if (isDownloading) {
         e.preventDefault();
-        showToast('⏳ Download is starting! Please check your browser download bar.', 'info', 3000);
+        showToast('⏳ Download in progress! Please check your browser download tray.', 'warning', 4000);
         return;
       }
-      lastDownloadTime = now;
-      isDownloading = true;
 
       const isAudio = selectedQuality.type === 'audio' || selectedQuality.formatId === 'mp3_best';
       const is4K = !isAudio && selectedQuality.formatId && (String(selectedQuality.formatId).includes('2160') || String(selectedQuality.formatId).includes('4k') || String(selectedQuality.formatId).includes('1440') || String(selectedQuality.formatId).includes('2k'));
@@ -516,19 +491,14 @@ document.addEventListener('DOMContentLoaded', () => {
         .substring(0, 80);
       const filename = `${safeTitle}.${ext}`;
 
-      const expectedSec = getExpectedDuration(selectedQuality.label, isAudio);
+      isDownloading = true;
 
       // Visual state for button
       const origHTML = dlBtn.innerHTML;
       dlBtn.innerHTML = `⏳ Downloading ${selectedQuality.label}…`;
       dlBtn.style.opacity = '0.85';
 
-      try {
-        startDownloadTracking(selectedQuality.label, isAudio);
-      } catch (trackErr) {
-        console.warn('Tracking animation error:', trackErr);
-      }
-
+      startDownloadTracking(selectedQuality.label, isAudio);
       showToast(`🚀 Download started! Check browser status tray (top-right or bottom) ⬇️`, 'download', 5000);
 
       // Save to tracking system
@@ -542,19 +512,14 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadedAt: new Date().toISOString(),
       });
 
-      // Complete tracking and unlock button after realistic preparation time
-      const unlockTime = Math.min(expectedSec * 1000, 8000);
+      // Complete tracking and unlock button after stream handshake
       setTimeout(() => {
         isDownloading = false;
-        if (dlBtn) {
-          dlBtn.style.opacity = '1';
-          dlBtn.innerHTML = origHTML;
-        }
-        try {
-          finishDownloadTracking(selectedQuality.label);
-        } catch (_) {}
+        dlBtn.style.opacity = '1';
+        dlBtn.innerHTML = origHTML;
+        finishDownloadTracking(selectedQuality.label);
         loadHistory();
-      }, unlockTime);
+      }, 5000);
     });
   }
 
@@ -639,8 +604,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function extractVideoId(url) {
     if (!url) return null;
-    const cleanUrl = normalizeUrl(url);
     try {
+      // Clean string
+      const cleanUrl = url.trim();
       const u = new URL(cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`);
 
       if (u.hostname.includes('youtu.be')) {
@@ -658,7 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return u.searchParams.get('v');
     } catch {
       // Regex fallback
-      const match = cleanUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|live\/))([a-zA-Z0-9_-]{11})/);
+      const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|live\/))([a-zA-Z0-9_-]{11})/);
       return match ? match[1] : null;
     }
   }
@@ -669,13 +635,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function fmtNum(n) {
-    if (!n) return '';
-    if (isNaN(n)) return String(n);
-    const num = Number(n);
-    if (num >= 1e9) return (num / 1e9).toFixed(1) + 'B';
-    if (num >= 1e6) return (num / 1e6).toFixed(1) + 'M';
-    if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
-    return String(num);
+    if (!n || isNaN(n)) return '0';
+    if (n >= 1e9) return (n/1e9).toFixed(1)+'B';
+    if (n >= 1e6) return (n/1e6).toFixed(1)+'M';
+    if (n >= 1e3) return (n/1e3).toFixed(1)+'K';
+    return String(n);
   }
 
   function fmtDate(dateStr) {

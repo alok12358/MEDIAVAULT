@@ -29,27 +29,21 @@ router.get('/diagnostics', async (req, res) => {
   try {
     const testUrl = req.query.url || 'https://www.youtube.com/watch?v=IEnCPUOl2UM';
     const { spawnSync } = require('child_process');
-    const tests = [
-      { name: 'warp_embedded_android', args: [...(ytService.getProxyArgs ? ytService.getProxyArgs(true) : []), '--extractor-args', 'youtube:player_client=web_embedded,android'] },
-      { name: 'warp_android_web', args: [...(ytService.getProxyArgs ? ytService.getProxyArgs(true) : []), '--extractor-args', 'youtube:player_client=android,web'] },
-      { name: 'direct_embedded_android', args: ['--extractor-args', 'youtube:player_client=web_embedded,android'] },
-    ];
-    if (cookiesFile && require('fs').existsSync(cookiesFile)) {
-      tests.push({ name: 'with_cookies', args: ['--cookies', cookiesFile, '--extractor-args', 'youtube:player_client=android,web'] });
-    }
+    const clients = ['android', 'ios', 'mweb', 'web', 'tv', 'web_safari', 'default'];
     const results = {};
-    for (const t of tests) {
+    for (const c of clients) {
       const clientArgs = [
         '--dump-json',
         '--no-playlist',
         '--no-warnings',
-        '--js-runtimes', 'node',
         '--socket-timeout', '10',
-        ...t.args,
+        ...(ytService.getProxyArgs ? ytService.getProxyArgs() : []),
+        ...(c !== 'default' ? ['--extractor-args', `youtube:player_client=${c}`] : []),
+        ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
         testUrl
       ];
       const res = spawnSync(ytPath, clientArgs);
-      results[t.name] = {
+      results[c] = {
         exitCode: res.status,
         stdoutLen: res.stdout.toString().length,
         stderr: res.stderr.toString().split('\n')[0]
@@ -83,7 +77,9 @@ router.get('/diagnostics', async (req, res) => {
 router.get('/info', anonLimiter, async (req, res) => {
   let { url } = req.query;
   if (!url) return res.status(400).json({ error: 'Valid YouTube URL is required' });
-  url = ytService.cleanAndNormalizeYouTubeUrl ? ytService.cleanAndNormalizeYouTubeUrl(url) : url.trim();
+  url = url.trim();
+  if (url.startsWith('//')) url = 'https:' + url;
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
 
   if (!isSafeUrl(url)) return res.status(400).json({ error: 'Valid YouTube URL is required' });
   if (!ytService.isYouTubeUrl(url)) return res.status(400).json({ error: 'Please provide a valid YouTube video URL' });
@@ -105,7 +101,9 @@ router.get('/info', anonLimiter, async (req, res) => {
 router.get('/download', downloadLimiter, async (req, res) => {
   let { url, formatId, type, title } = req.query;
   if (!url) return res.status(400).json({ error: 'Valid YouTube URL is required' });
-  url = ytService.cleanAndNormalizeYouTubeUrl ? ytService.cleanAndNormalizeYouTubeUrl(url) : url.trim();
+  url = url.trim();
+  if (url.startsWith('//')) url = 'https:' + url;
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
 
   if (!isSafeUrl(url) || !ytService.isYouTubeUrl(url)) {
     return res.status(400).json({ error: 'Valid YouTube URL is required' });
@@ -117,54 +115,63 @@ router.get('/download', downloadLimiter, async (req, res) => {
   const defaultFallback = isAudio ? 'YouTube_Audio' : 'YouTube_Video';
   const cleanTitle = sanitizeFilename(title, defaultFallback);
 
-  const ext = isAudio ? 'mp3' : 'mp4';
-  const filename = `${cleanTitle}.${ext}`;
-  const is4K = !isAudio && safeFormatId && (
-    String(safeFormatId).includes('2160') ||
-    String(safeFormatId).toLowerCase().includes('4k') ||
-    String(safeFormatId).includes('1440') ||
-    String(safeFormatId).toLowerCase().includes('2k')
-  );
-
-  // ── AUDIO ONLY: Stream-first (MP3 stdout streaming, instant start) ──
-  if (isAudio) {
+  // For ALL video resolutions (4K, 2K, 1080p, 720p, 480p, 360p), separate high-res video and audio tracks
+  // MUST be merged by ffmpeg into an MP4 file so the user receives pristine quality without streaming errors!
+  if (!isAudio) {
     try {
-      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: 'mp3', title: cleanTitle, success: true });
-      await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
-      return;
-    } catch (streamErr) {
-      console.warn('[YouTube Download] Audio stream pipeline failed, falling back to temp file:', streamErr.message);
-      if (res.headersSent) return;
+      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: 'mp4', title: cleanTitle, success: true });
+      const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
+      const fileExt = downloaded.ext || (downloaded.filePath && downloaded.filePath.endsWith('.mkv') ? 'mkv' : (downloaded.filePath && downloaded.filePath.endsWith('.webm') ? 'webm' : 'mp4'));
+      const finalFilename = `${cleanTitle}.${fileExt}`;
+      const ct = fileExt === 'mkv' ? 'video/x-matroska' : (fileExt === 'webm' ? 'video/webm' : 'video/mp4');
+      res.setHeader('Content-Type', ct);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+      return res.download(downloaded.filePath, finalFilename, (err) => {
+        downloaded.cleanup();
+      });
+    } catch (hdErr) {
+      console.warn('[YouTube Download] Video temp merge failed, trying stream fallback...', hdErr.message);
     }
   }
 
-  // ── ALL VIDEO RESOLUTIONS (4K, 2K, 1080p, 720p, 480p, 360p): Reliable Temp-file Merge to MP4 ──
-  // MP4 container CANNOT be streamed to stdout (requires moov atom seek).
-  // Must download fully to disk, then transfer. This is the ONLY reliable path for MP4.
+  // Instant Zero-Wait Direct Streaming Pipeline for audio
+  const ext = isAudio ? 'mp3' : 'mp4';
+  const filename = `${cleanTitle}.${ext}`;
+
   try {
     analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
-    const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
-    const fileExt = downloaded.ext || (isAudio ? 'mp3' : 'mp4');
-    const finalFilename = `${cleanTitle}.${fileExt}`;
-    const ct = isAudio ? 'audio/mpeg' : (fileExt === 'mkv' ? 'video/x-matroska' : (fileExt === 'webm' ? 'video/webm' : 'video/mp4'));
-    res.setHeader('Content-Type', ct);
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
-    return res.download(downloaded.filePath, finalFilename, (err) => {
-      downloaded.cleanup();
-      if (err && !res.headersSent) {
-        res.status(500).json({ error: 'Download failed during transfer' });
-      }
-    });
-  } catch (fallbackErr) {
-    console.error('[YouTube Download] Download failed:', fallbackErr.message);
-    if (!res.headersSent) {
-      if (ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, isAudio, res, filename)) {
-        return;
-      }
-      res.status(500).json({
-        error: 'Failed to process media. Please check the URL or try another quality format.',
-        details: fallbackErr.message,
+    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
+  } catch (streamErr) {
+    console.warn('[YouTube Download] Live stream pipeline failed or aborted:', streamErr.message);
+
+    if (res.headersSent) return;
+
+    if (isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, true, res, filename)) {
+      return;
+    }
+
+    console.log('[YouTube Download] Falling back to server temp pipeline...');
+    try {
+      const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
+      const fileExt = downloaded.ext || (isAudio ? 'mp3' : 'mp4');
+      const finalFilename = `${cleanTitle}.${fileExt}`;
+      const ct = isAudio ? 'audio/mpeg' : (fileExt === 'mkv' ? 'video/x-matroska' : 'video/mp4');
+      res.setHeader('Content-Type', ct);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+      res.download(downloaded.filePath, finalFilename, (err) => {
+        downloaded.cleanup();
+        if (err && !res.headersSent) {
+          res.status(500).json({ error: 'Download failed during transfer' });
+        }
       });
+    } catch (fallbackErr) {
+      console.error('[YouTube Download] Fallback processing failed:', fallbackErr.message);
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: 'Failed to process media. Please check the URL or try another quality format.',
+          details: fallbackErr.message,
+        });
+      }
     }
   }
 });

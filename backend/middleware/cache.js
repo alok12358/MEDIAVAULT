@@ -1,7 +1,7 @@
 const NodeCache = require('node-cache');
 
-// TTL: 10 minutes, check period: 2 minutes
-const cache = new NodeCache({ stdTTL: 600, checkperiod: 120 });
+// TTL: 5 minutes, check period: 60 seconds
+const cache = new NodeCache({ stdTTL: 300, checkperiod: 60 });
 
 /**
  * Cache middleware factory

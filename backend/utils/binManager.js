@@ -157,7 +157,11 @@ function getYtDlpPathSync() {
   }
 
   // Linux / Cloud / Lightsail
-  // Step 1: If /tmp/yt-dlp exists and is valid (> 10MB standalone binary), use it (Guaranteed latest release)
+  // Step 0: Check standard system install paths
+  if (fs.existsSync('/usr/local/bin/yt-dlp')) return '/usr/local/bin/yt-dlp';
+  if (fs.existsSync('/usr/bin/yt-dlp')) return '/usr/bin/yt-dlp';
+
+  // Step 1: If /tmp/yt-dlp exists and is valid (> 10MB standalone binary), use it
   if (fs.existsSync(TMP_YT_DLP)) {
     try {
       const stat = fs.statSync(TMP_YT_DLP);
@@ -181,11 +185,7 @@ function getYtDlpPathSync() {
     } catch (_) {}
   }
 
-  // Step 3: Check standard system install paths
-  if (fs.existsSync('/usr/local/bin/yt-dlp')) return '/usr/local/bin/yt-dlp';
-  if (fs.existsSync('/usr/bin/yt-dlp')) return '/usr/bin/yt-dlp';
-
-  // Step 4: Check system PATH
+  // Step 3: Check system PATH
   try {
     const test = spawnSync('which', ['yt-dlp']);
     if (test.status === 0 && test.stdout.toString().trim()) {

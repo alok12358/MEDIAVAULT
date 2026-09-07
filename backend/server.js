@@ -61,37 +61,11 @@ app.use(helmet({
 app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  // Disable reverse-proxy (Nginx/Azure) response buffering for download routes
-  // This ensures streaming downloads start instantly instead of buffering on proxy
-  if (req.path.startsWith('/api/youtube/download') ||
-      req.path.startsWith('/api/download') ||
-      req.path.startsWith('/api/reels/download') ||
-      req.path.startsWith('/api/social/download') ||
-      req.path.startsWith('/api/facebook/download')) {
-    res.setHeader('X-Accel-Buffering', 'no');
-    res.setHeader('Cache-Control', 'no-cache, no-transform');
-  }
   next();
 });
 
 // ─── Compression ─────────────────────────────────────────────────────────────
-// Skip compression for video/audio/binary downloads — compressing already-compressed
-// media wastes CPU and slows downloads. Only compress text responses.
-app.use(compression({
-  filter: (req, res) => {
-    const ct = res.getHeader('Content-Type') || '';
-    if (
-      ct.includes('video/') ||
-      ct.includes('audio/') ||
-      ct.includes('application/octet-stream') ||
-      ct.includes('image/')
-    ) {
-      return false; // Don't compress binary media
-    }
-    return compression.filter(req, res);
-  },
-  level: 6, // Balanced speed vs compression ratio for text
-}));
+app.use(compression());
 
 // ─── Global Rate Limiter for all API routes ──────────────────────────────────
 const { globalLimiter } = require('./middleware/rateLimit');
@@ -368,11 +342,6 @@ const server = app.listen(config.PORT, '0.0.0.0', () => {
     if (ok) console.log('[Server Boot] ✅ Dedicated CDP Chrome is online on port 9222');
   }).catch(() => {});
 });
-
-// Set generous socket timeouts for large 4K / 1080p video transfers
-server.timeout = 10 * 60 * 1000;          // 10 minutes
-server.keepAliveTimeout = 65 * 1000;      // 65 seconds
-server.headersTimeout = 66 * 1000;        // 66 seconds
 
 // ─── Graceful Shutdown ────────────────────────────────────────────────────────
 process.on('SIGTERM', () => {

@@ -406,7 +406,6 @@ function streamReelAudio(videoUrlOrPageUrl, res, filename = 'reel_audio.mp3') {
 
   const args = [
     '--no-playlist',
-    '--no-warnings',
     ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
     '-x',
     '--audio-format', 'mp3',
@@ -501,7 +500,6 @@ async function scrapeViaYtDlp(url) {
     '--dump-json',
     '--no-playlist',
     '--no-warnings',
-    '--socket-timeout', '15',  // yt-dlp internal network timeout
     ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
     '--add-header', 'User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     '--',
@@ -511,28 +509,10 @@ async function scrapeViaYtDlp(url) {
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
-    let settled = false;
-
     const proc = spawn(ytdlpBin, args);
-
-    // Hard 25-second timeout — kill yt-dlp if it hangs
-    const killTimer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        console.warn('[FreeScraper] yt-dlp timed out after 25s, killing process...');
-        try { proc.kill('SIGKILL'); } catch (_) {}
-        resolve(null);
-      }
-    }, 25000);
-
     proc.stdout.on('data', d => stdout += d);
     proc.stderr.on('data', d => stderr += d);
-
     proc.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(killTimer);
-
       if (code === 0 && stdout) {
         try {
           const raw = JSON.parse(stdout.split('\n')[0]);
@@ -567,14 +547,6 @@ async function scrapeViaYtDlp(url) {
           resolve(null);
         }
       } else {
-        resolve(null);
-      }
-    });
-
-    proc.on('error', () => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(killTimer);
         resolve(null);
       }
     });

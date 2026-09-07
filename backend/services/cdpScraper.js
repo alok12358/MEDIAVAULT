@@ -25,7 +25,7 @@ async function isCdpAvailable() {
 /**
  * Helper to run a page evaluation inside Chrome via CDP and close tab automatically
  */
-async function runCdpEvaluation(url, expression, waitMs = 1500, timeoutMs = 8000) {
+async function runCdpEvaluation(url, expression, waitMs = 3500, timeoutMs = 8000) {
   let target = null;
   let ws = null;
 
@@ -169,7 +169,7 @@ async function scrapeProfileCDP(username) {
   })()`;
 
   console.log(`[CDP] Scraping profile for @${cleanUsername}...`);
-  const data = await runCdpEvaluation(url, expression, 1500, 8000);
+  const data = await runCdpEvaluation(url, expression, 3500, 8000);
   if (!data) return null;
 
   return {
@@ -255,7 +255,7 @@ async function scrapeUserPostsCDP(username) {
   })()`;
 
   console.log(`[CDP] Scraping posts grid for @${cleanUsername}...`);
-  const data = await runCdpEvaluation(url, expression, 1500, 8500);
+  const data = await runCdpEvaluation(url, expression, 3500, 8500);
   if (!data) return { success: false, posts: [] };
 
   return {
@@ -289,7 +289,7 @@ async function scrapeMediaCDP(mediaUrl) {
     };
   })()`;
 
-  const data = await runCdpEvaluation(mediaUrl, expression, 1500, 8000);
+  const data = await runCdpEvaluation(mediaUrl, expression, 3500, 8000);
   return data;
 }
 
@@ -397,7 +397,7 @@ async function scrapeStoriesCDP(username) {
   })()`;
 
   console.log(`[CDP] Scraping stories for @${cleanUsername}...`);
-  const data = await runCdpEvaluation(url, expression, 2000, 9000);
+  const data = await runCdpEvaluation(url, expression, 4000, 9000);
   if (!data) return { success: false, stories: [] };
 
   return {
@@ -478,7 +478,7 @@ async function scrapeHighlightsCDP(username) {
   })()`;
 
   console.log(`[CDP] Scraping highlights tray for @${cleanUsername}...`);
-  const data = await runCdpEvaluation(url, expression, 1500, 8500);
+  const data = await runCdpEvaluation(url, expression, 3500, 8500);
   if (!data) return { success: false, highlights: [] };
 
   return {
@@ -542,7 +542,7 @@ async function scrapeHighlightItemsCDP(highlightId) {
   })()`;
 
   console.log(`[CDP] Scraping highlight items for highlight:${cleanId}...`);
-  const data = await runCdpEvaluation(url, expression, 2000, 9000);
+  const data = await runCdpEvaluation(url, expression, 4000, 9000);
   if (!data) return { success: false, stories: [] };
 
   return {
