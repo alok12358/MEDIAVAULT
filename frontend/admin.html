@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0b0e1a" />
 
   <!-- Admin-only CSS (completely decoupled from public site) -->
-  <link rel="stylesheet" href="/css/admin.css?v=36.0" />
+  <link rel="stylesheet" href="/css/admin.css?v=40.0" />
 
   <!-- Chart.js for Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -24,6 +24,9 @@
 
   <!-- ═══════════ TOAST CONTAINER ═══════════ -->
   <div class="adm-toast-container" id="adm-toast-container"></div>
+
+  <!-- ═══════════ SIDEBAR OVERLAY (mobile) ═══════════ -->
+  <div class="adm-sidebar-overlay" id="adm-sidebar-overlay" onclick="admCloseSidebar()"></div>
 
   <!-- ═══════════ LOGIN SCREEN ═══════════ -->
   <div class="adm-login-screen" id="adm-login-screen" style="display:none;">
@@ -63,6 +66,9 @@
     <aside class="adm-sidebar" id="adm-sidebar">
       <!-- Brand -->
       <div class="adm-sidebar-brand">
+        <!-- Close button for mobile -->
+        <button class="adm-sidebar-close" id="adm-sidebar-close" onclick="admCloseSidebar()" aria-label="Close sidebar">✕</button>
+
         <div class="adm-brand-logo">
           <div class="adm-brand-icon">⬇️</div>
           <div>
@@ -141,16 +147,21 @@
     <main class="adm-main">
       <!-- Top Bar -->
       <div class="adm-topbar">
-        <div class="adm-flex">
-          <button class="adm-mobile-toggle" onclick="document.getElementById('adm-sidebar').classList.toggle('open')">☰</button>
+        <div class="adm-flex" style="gap:8px; min-width:0;">
+          <button class="adm-mobile-toggle" id="adm-mobile-toggle" onclick="admOpenSidebar()" aria-label="Open sidebar">☰</button>
           <span class="adm-topbar-title" id="adm-page-title">Overview</span>
         </div>
+        <!-- Search bar (hidden on mobile) -->
+        <div class="adm-topbar-search" id="adm-topbar-search">
+          <span>🔍</span>
+          <input type="text" placeholder="Search posts, sections..." id="adm-global-search" oninput="admGlobalSearch(this.value)" />
+        </div>
         <div class="adm-topbar-actions">
-          <span class="adm-flex" style="font-size:12px; color:var(--adm-text-sec); margin-right:8px;">
+          <span class="adm-topbar-status" id="adm-top-status-wrap">
             <span class="adm-pulse-dot" id="adm-top-pulse"></span>
-            <span id="adm-top-status-text">Live System Online</span>
+            <span id="adm-top-status-text">Live</span>
           </span>
-          <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admRefreshAll()" title="Refresh all data">🔄 Sync</button>
+          <button class="adm-btn adm-btn-ghost adm-btn-sm" onclick="admRefreshAll()" title="Refresh all data">🔄</button>
         </div>
       </div>
 
@@ -956,8 +967,78 @@
     </main>
   </div><!-- /.adm-shell -->
 
+  <!-- ═══════════ BOTTOM NAV (Mobile only) ═══════════ -->
+  <nav class="adm-bottom-nav" id="adm-bottom-nav" aria-label="Mobile navigation">
+    <button class="adm-bottom-nav-item active" id="adm-bnav-overview" onclick="admSwitchPane('overview'); admBnavActive('overview')">
+      <span class="nav-icon">📊</span>
+      <span>Overview</span>
+    </button>
+    <button class="adm-bottom-nav-item" id="adm-bnav-analytics" onclick="admSwitchPane('analytics'); admBnavActive('analytics')">
+      <span class="nav-icon">📈</span>
+      <span>Analytics</span>
+    </button>
+    <button class="adm-bottom-nav-item" id="adm-bnav-posts" onclick="admSwitchPane('posts'); admBnavActive('posts')">
+      <span class="nav-icon">📝</span>
+      <span>Posts</span>
+    </button>
+    <button class="adm-bottom-nav-item" id="adm-bnav-editor" onclick="admSwitchPane('editor'); admResetEditor(); admBnavActive('editor')">
+      <span class="nav-icon">✍️</span>
+      <span>Write</span>
+    </button>
+    <button class="adm-bottom-nav-item" id="adm-bnav-settings" onclick="admSwitchPane('settings'); admBnavActive('settings')">
+      <span class="nav-icon">⚙️</span>
+      <span>Settings</span>
+    </button>
+  </nav>
+
   <!-- Admin JS -->
-  <script src="/js/blog-admin.js?v=37.0"></script>
+  <script src="/js/blog-admin.js?v=40.0"></script>
+  <script>
+    // ── Mobile Sidebar helpers ──
+    function admOpenSidebar() {
+      document.getElementById('adm-sidebar').classList.add('open');
+      document.getElementById('adm-sidebar-overlay').classList.add('visible');
+      document.body.style.overflow = 'hidden';
+    }
+    function admCloseSidebar() {
+      document.getElementById('adm-sidebar').classList.remove('open');
+      document.getElementById('adm-sidebar-overlay').classList.remove('visible');
+      document.body.style.overflow = '';
+    }
+    // Close sidebar on nav item click (mobile)
+    document.querySelectorAll('.adm-nav-item').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        if (window.innerWidth <= 900) admCloseSidebar();
+      });
+    });
+    // Bottom nav active state
+    function admBnavActive(pane) {
+      document.querySelectorAll('.adm-bottom-nav-item').forEach(function(b) {
+        b.classList.remove('active');
+      });
+      var el = document.getElementById('adm-bnav-' + pane);
+      if (el) el.classList.add('active');
+    }
+    // Global search (basic highlight)
+    function admGlobalSearch(val) {
+      if (!val.trim()) return;
+      // Navigate to posts pane and search
+      var search = document.getElementById('adm-search-input');
+      if (search) {
+        admSwitchPane('posts');
+        search.value = val;
+        if (typeof admDebounceSearch === 'function') admDebounceSearch();
+      }
+    }
+    // Keyboard shortcut: Ctrl+K for search
+    document.addEventListener('keydown', function(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        var gs = document.getElementById('adm-global-search');
+        if (gs) gs.focus();
+      }
+    });
+  </script>
 
 </body>
 </html>
