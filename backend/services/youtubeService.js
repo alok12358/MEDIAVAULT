@@ -628,10 +628,13 @@ async function downloadToTempFile(url, formatId = null, type = 'video') {
     } catch (retryErr) {
       const candidates = generateFuzzyCandidates(url);
       for (const altUrl of candidates) {
-        try {
-          console.log(`[YouTube Download] Retrying with candidate URL: ${altUrl}`);
-          return await downloadToTempFileInternal(altUrl, formatId, type, 0, false);
-        } catch (_) {}
+        const altFast = await fetchFastOEmbedInfo(altUrl);
+        if (altFast) {
+          try {
+            console.log(`[YouTube Download] Retrying with verified candidate URL: ${altUrl}`);
+            return await downloadToTempFileInternal(altUrl, formatId, type, 0, false);
+          } catch (_) {}
+        }
       }
       throw retryErr;
     }
@@ -900,10 +903,13 @@ async function streamMediaToResponse(url, formatId = null, type = 'video', res, 
       if (res.headersSent) throw retryErr;
       const candidates = generateFuzzyCandidates(url);
       for (const altUrl of candidates) {
-        try {
-          console.log(`[YouTube Stream] Retrying with candidate URL: ${altUrl}`);
-          return await streamMediaToResponseInternal(altUrl, formatId, type, res, filename, 0, false);
-        } catch (_) {}
+        const altFast = await fetchFastOEmbedInfo(altUrl);
+        if (altFast) {
+          try {
+            console.log(`[YouTube Stream] Retrying with verified candidate URL: ${altUrl}`);
+            return await streamMediaToResponseInternal(altUrl, formatId, type, res, filename, 0, false);
+          } catch (_) {}
+        }
       }
       throw retryErr;
     }

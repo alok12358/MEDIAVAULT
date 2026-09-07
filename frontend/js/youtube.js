@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let selectedQuality = null;
   let playerOpen      = false;
   let isDownloading   = false;
+  let lastDownloadTime = 0;
 
   /* ── Auto-fill from URL param ── */
   const params = new URLSearchParams(window.location.search);
@@ -57,6 +58,13 @@ document.addEventListener('DOMContentLoaded', () => {
   async function fetchVideo(url) {
     setState('loading');
     closePlayer();
+    isDownloading = false;
+    lastDownloadTime = 0;
+    clearInterval(trackingInterval);
+    clearInterval(trackingTimerInterval);
+    const box = document.getElementById('yt-tracking-box');
+    if (box) box.style.display = 'none';
+
     selectedQuality = null;
     if (dlBtn) {
       dlBtn.style.pointerEvents = 'none';
@@ -67,18 +75,19 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await API.getYouTubeInfo(url);
       currentVideo = {
-        id:             data.id || extractVideoId(url),
+        id:             data.id || data.videoId || extractVideoId(url),
         title:          data.title || 'YouTube Video',
         thumbnail:      data.thumbnail || '',
-        channel:        data.channel || '',
-        channelUrl:     data.channelUrl || '',
+        channel:        data.channel || data.uploader || '',
+        channelUrl:     data.channelUrl || data.uploaderUrl || '',
         viewCount:      data.viewCount || 0,
         likeCount:      data.likeCount || null,
         uploadDate:     data.uploadDate || '',
         duration:       data.duration || 0,
-        durationFmt:    data.durationFormatted || '',
+        durationFmt:    data.durationFormatted || data.durationStr || '',
         description:    data.description || '',
         webpageUrl:     data.webpageUrl || url,
+        resolvedUrl:    data.resolvedUrl || data.webpageUrl || url,
         isLive:         data.isLive || false,
         qualities:      data.qualities || [],
       };
@@ -302,6 +311,10 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.classList.add('active');
     selectedQuality = q;
 
+    // Reset download locks so user can immediately download newly selected quality
+    isDownloading = false;
+    lastDownloadTime = 0;
+
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
     const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
     const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
@@ -474,11 +487,15 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      if (isDownloading) {
+      const now = Date.now();
+      // Debounce rapid double-clicks within 2 seconds
+      if (lastDownloadTime && (now - lastDownloadTime) < 2000) {
         e.preventDefault();
-        showToast('⏳ Download in progress! Please check your browser download tray.', 'warning', 4000);
+        showToast('⏳ Download is starting! Please check your browser download bar.', 'info', 3000);
         return;
       }
+      lastDownloadTime = now;
+      isDownloading = true;
 
       const isAudio = selectedQuality.type === 'audio' || selectedQuality.formatId === 'mp3_best';
       const is4K = !isAudio && selectedQuality.formatId && (String(selectedQuality.formatId).includes('2160') || String(selectedQuality.formatId).includes('4k') || String(selectedQuality.formatId).includes('1440') || String(selectedQuality.formatId).includes('2k'));
@@ -491,14 +508,19 @@ document.addEventListener('DOMContentLoaded', () => {
         .substring(0, 80);
       const filename = `${safeTitle}.${ext}`;
 
-      isDownloading = true;
+      const expectedSec = getExpectedDuration(selectedQuality.label, isAudio);
 
       // Visual state for button
       const origHTML = dlBtn.innerHTML;
       dlBtn.innerHTML = `⏳ Downloading ${selectedQuality.label}…`;
       dlBtn.style.opacity = '0.85';
 
-      startDownloadTracking(selectedQuality.label, isAudio);
+      try {
+        startDownloadTracking(selectedQuality.label, isAudio);
+      } catch (trackErr) {
+        console.warn('Tracking animation error:', trackErr);
+      }
+
       showToast(`🚀 Download started! Check browser status tray (top-right or bottom) ⬇️`, 'download', 5000);
 
       // Save to tracking system
@@ -513,12 +535,16 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       // Complete tracking and unlock button after realistic preparation time
-      const unlockTime = Math.min(expectedSec * 1000, 12000);
+      const unlockTime = Math.min(expectedSec * 1000, 8000);
       setTimeout(() => {
         isDownloading = false;
-        dlBtn.style.opacity = '1';
-        dlBtn.innerHTML = origHTML;
-        finishDownloadTracking(selectedQuality.label);
+        if (dlBtn) {
+          dlBtn.style.opacity = '1';
+          dlBtn.innerHTML = origHTML;
+        }
+        try {
+          finishDownloadTracking(selectedQuality.label);
+        } catch (_) {}
         loadHistory();
       }, unlockTime);
     });
