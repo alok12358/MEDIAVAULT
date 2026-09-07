@@ -20,6 +20,6 @@ Disallow: /signup.html
 Crawl-delay: 2
 
 # Sitemaps — submit sitemap index to Google Search Console
-Sitemap: https://mediavault.app/sitemap-index.xml
-Sitemap: https://mediavault.app/sitemap.xml
-Sitemap: https://mediavault.app/sitemap-blog.xml
+Sitemap: https://mediavault.social/sitemap-index.xml
+Sitemap: https://mediavault.social/sitemap.xml
+Sitemap: https://mediavault.social/sitemap-blog.xml

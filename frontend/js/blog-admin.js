@@ -1772,7 +1772,7 @@ window.admPingSearchEngines = async function() {
 window.admSharePost = function(network) {
   const title = encodeURIComponent(document.getElementById('adm-title')?.value.trim() || 'Download Social Videos & Audio Free — MediaVault');
   const slug = document.getElementById('adm-slug')?.value.trim() || '';
-  const url = encodeURIComponent(`https://mediavault.app/blog/${slug}`);
+  const url = encodeURIComponent(`https://mediavault.social/blog/${slug}`);
 
   let shareUrl = '';
   switch (network) {

@@ -180,7 +180,7 @@ router.patch('/blog/posts/:id/toggle-status', authenticateAdmin, async (req, res
  */
 router.post('/blog/ping-sitemap', authenticateAdmin, (req, res) => {
   try {
-    const sitemapUrl = encodeURIComponent('https://mediavault.app/sitemap-blog.xml');
+    const sitemapUrl = encodeURIComponent('https://mediavault.social/sitemap-blog.xml');
     const blogStats = blogService.getStats();
 
     res.json({

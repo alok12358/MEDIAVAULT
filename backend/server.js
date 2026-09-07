@@ -169,8 +169,8 @@ app.get('/blog/:slug', async (req, res, next) => {
     // Dynamic SEO Metadata Injection
     const title = `${post.seo?.metaTitle || post.title} — MediaVault`;
     const desc = (post.seo?.metaDescription || post.excerpt || '').replace(/"/g, '&quot;');
-    const pageUrl = `https://mediavault.app/blog/${post.slug}`;
-    const imgUrl = post.coverImage || 'https://mediavault.app/assets/banner.jpg';
+    const pageUrl = `https://mediavault.social/blog/${post.slug}`;
+    const imgUrl = post.coverImage || 'https://mediavault.social/assets/banner.jpg';
     const keywords = post.seo?.keywords || (Array.isArray(post.tags) ? post.tags.join(', ') : 'video downloader, instagram reel');
 
     const schemaLd = {
@@ -194,7 +194,7 @@ app.get('/blog/:slug', async (req, res, next) => {
         "name": "MediaVault",
         "logo": {
           "@type": "ImageObject",
-          "url": "https://mediavault.app/assets/banner.jpg"
+          "url": "https://mediavault.social/assets/banner.jpg"
         }
       }
     };
@@ -227,11 +227,11 @@ app.get('/sitemap-index.xml', (req, res) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap>
-    <loc>https://mediavault.app/sitemap.xml</loc>
+    <loc>https://mediavault.social/sitemap.xml</loc>
     <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://mediavault.app/sitemap-blog.xml</loc>
+    <loc>https://mediavault.social/sitemap-blog.xml</loc>
     <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
   </sitemap>
 </sitemapindex>`;
@@ -246,11 +246,11 @@ app.get('/sitemap-blog.xml', (req, res) => {
     const { posts } = blogService.getPosts({ status: 'published', limit: 500 });
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
     xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
-    xml += `  <url>\n    <loc>https://mediavault.app/blog</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n`;
+    xml += `  <url>\n    <loc>https://mediavault.social/blog</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n`;
 
     for (const p of posts) {
       const lastMod = p.updatedAt ? p.updatedAt.split('T')[0] : (p.createdAt ? p.createdAt.split('T')[0] : '2026-09-04');
-      xml += `  <url>\n    <loc>https://mediavault.app/blog/${p.slug}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+      xml += `  <url>\n    <loc>https://mediavault.social/blog/${p.slug}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
     }
 
     xml += `</urlset>`;
