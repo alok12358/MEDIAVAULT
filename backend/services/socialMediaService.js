@@ -13,11 +13,12 @@ if (!fs.existsSync(TEMP_DIR)) {
 }
 
 function getProxyArgs() {
-  // Only apply explicit proxy if configured via environment variables
   if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
     return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
   }
-  // NOTE: Do NOT hardcode a socks5 proxy — breaks all downloads if no proxy is running
+  if (process.platform === 'linux') {
+    return ['--proxy', 'socks5://127.0.0.1:40000'];
+  }
   return [];
 }
 
@@ -216,9 +217,6 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
     ...getProxyArgs(),
     ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
     ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
-    '--concurrent-fragments', '4',
-    '--http-chunk-size', '10M',
-    '--retries', '3',
     '-o', outputTemplate,
   ];
 

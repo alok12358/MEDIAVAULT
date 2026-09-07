@@ -512,14 +512,15 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadedAt: new Date().toISOString(),
       });
 
-      // Complete tracking and unlock button after stream handshake
+      // Complete tracking and unlock button after realistic preparation time
+      const unlockTime = Math.min(expectedSec * 1000, 12000);
       setTimeout(() => {
         isDownloading = false;
         dlBtn.style.opacity = '1';
         dlBtn.innerHTML = origHTML;
         finishDownloadTracking(selectedQuality.label);
         loadHistory();
-      }, 5000);
+      }, unlockTime);
     });
   }
 

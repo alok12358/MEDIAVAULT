@@ -369,6 +369,11 @@ const server = app.listen(config.PORT, '0.0.0.0', () => {
   }).catch(() => {});
 });
 
+// Set generous socket timeouts for large 4K / 1080p video transfers
+server.timeout = 10 * 60 * 1000;          // 10 minutes
+server.keepAliveTimeout = 65 * 1000;      // 65 seconds
+server.headersTimeout = 66 * 1000;        // 66 seconds
+
 // ─── Graceful Shutdown ────────────────────────────────────────────────────────
 process.on('SIGTERM', () => {
   console.log('\n[Server] SIGTERM received — graceful shutdown...');

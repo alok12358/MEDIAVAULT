@@ -29,21 +29,28 @@ router.get('/diagnostics', async (req, res) => {
   try {
     const testUrl = req.query.url || 'https://www.youtube.com/watch?v=IEnCPUOl2UM';
     const { spawnSync } = require('child_process');
-    const clients = ['android', 'ios', 'mweb', 'web', 'tv', 'web_safari', 'default'];
+    const tests = [
+      { name: 'warp_android_web', args: [...(ytService.getProxyArgs ? ytService.getProxyArgs(true) : []), '--extractor-args', 'youtube:player_client=android,web'] },
+      { name: 'direct_android_web', args: ['--extractor-args', 'youtube:player_client=android,web'] },
+      { name: 'direct_ios', args: ['--extractor-args', 'youtube:player_client=ios'] },
+      { name: 'direct_web', args: ['--extractor-args', 'youtube:player_client=web'] },
+    ];
+    if (cookiesFile && require('fs').existsSync(cookiesFile)) {
+      tests.push({ name: 'with_cookies', args: ['--cookies', cookiesFile, '--extractor-args', 'youtube:player_client=android,web'] });
+    }
     const results = {};
-    for (const c of clients) {
+    for (const t of tests) {
       const clientArgs = [
         '--dump-json',
         '--no-playlist',
         '--no-warnings',
+        '--js-runtimes', 'node',
         '--socket-timeout', '10',
-        ...(ytService.getProxyArgs ? ytService.getProxyArgs() : []),
-        ...(c !== 'default' ? ['--extractor-args', `youtube:player_client=${c}`] : []),
-        ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
+        ...t.args,
         testUrl
       ];
       const res = spawnSync(ytPath, clientArgs);
-      results[c] = {
+      results[t.name] = {
         exitCode: res.status,
         stdoutLen: res.stdout.toString().length,
         stderr: res.stderr.toString().split('\n')[0]
@@ -124,22 +131,19 @@ router.get('/download', downloadLimiter, async (req, res) => {
     String(safeFormatId).toLowerCase().includes('2k')
   );
 
-  // ── AUDIO: Stream-first (MP3 pipes to stdout perfectly, instant start) ──
-  // ── 4K/2K: Stream-first (MKV container IS streamable to stdout) ──
-  if (isAudio || is4K) {
-    const streamExt = isAudio ? 'mp3' : 'mkv';
-    const streamFilename = `${cleanTitle}.${streamExt}`;
+  // ── AUDIO ONLY: Stream-first (MP3 stdout streaming, instant start) ──
+  if (isAudio) {
     try {
-      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: streamExt, title: cleanTitle, success: true });
-      await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, streamFilename);
+      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: 'mp3', title: cleanTitle, success: true });
+      await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
       return;
     } catch (streamErr) {
-      console.warn('[YouTube Download] Stream pipeline failed, falling back to temp file:', streamErr.message);
+      console.warn('[YouTube Download] Audio stream pipeline failed, falling back to temp file:', streamErr.message);
       if (res.headersSent) return;
     }
   }
 
-  // ── VIDEO (1080p, 720p, 480p, 360p): Temp-file-first ──
+  // ── ALL VIDEO RESOLUTIONS (4K, 2K, 1080p, 720p, 480p, 360p): Reliable Temp-file Merge to MP4 ──
   // MP4 container CANNOT be streamed to stdout (requires moov atom seek).
   // Must download fully to disk, then transfer. This is the ONLY reliable path for MP4.
   try {
@@ -159,8 +163,7 @@ router.get('/download', downloadLimiter, async (req, res) => {
   } catch (fallbackErr) {
     console.error('[YouTube Download] Download failed:', fallbackErr.message);
     if (!res.headersSent) {
-      // Last resort: ytdl-core JS library (no binary needed)
-      if (isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, true, res, filename)) {
+      if (ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, isAudio, res, filename)) {
         return;
       }
       res.status(500).json({

@@ -29,60 +29,74 @@ function resolveCookiesFile() {
   }
   const tmpCookies = path.join(cookieDir, `cookies_${process.pid}.txt`);
 
-  // Support Environment Variable (e.g. set in Azure App Service Application Settings)
+  // Support Environment Variable (e.g. set in Azure App Service or server env)
   if (process.env.YOUTUBE_COOKIES && process.env.YOUTUBE_COOKIES.trim().length > 50) {
     try {
       let raw = process.env.YOUTUBE_COOKIES.trim();
       if (raw.includes('\\n') && !raw.includes('\n')) {
         raw = raw.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n');
       }
-      try { if (fs.existsSync(tmpCookies)) fs.unlinkSync(tmpCookies); } catch (_) {}
-      fs.writeFileSync(tmpCookies, raw, { mode: 0o666, encoding: 'utf8' });
-      try { fs.chmodSync(tmpCookies, 0o666); } catch (_) {}
-      return tmpCookies;
+      // Strictly accept ONLY real Google session tokens
+      if (raw.includes('\tSID\t') || raw.includes('\tLOGIN_INFO\t') || raw.includes('\tSAPISID\t') || raw.includes('\tHSID\t')) {
+        try { if (fs.existsSync(tmpCookies)) fs.unlinkSync(tmpCookies); } catch (_) {}
+        fs.writeFileSync(tmpCookies, raw, { mode: 0o666, encoding: 'utf8' });
+        try { fs.chmodSync(tmpCookies, 0o666); } catch (_) {}
+        return tmpCookies;
+      }
     } catch (_) {}
   }
   if (process.env.YOUTUBE_COOKIES_BASE64) {
     try {
       const decoded = Buffer.from(process.env.YOUTUBE_COOKIES_BASE64, 'base64').toString('utf8');
-      try { if (fs.existsSync(tmpCookies)) fs.unlinkSync(tmpCookies); } catch (_) {}
-      fs.writeFileSync(tmpCookies, decoded, { mode: 0o666, encoding: 'utf8' });
-      try { fs.chmodSync(tmpCookies, 0o666); } catch (_) {}
-      return tmpCookies;
+      if (decoded.includes('\tSID\t') || decoded.includes('\tLOGIN_INFO\t') || decoded.includes('\tSAPISID\t') || decoded.includes('\tHSID\t')) {
+        try { if (fs.existsSync(tmpCookies)) fs.unlinkSync(tmpCookies); } catch (_) {}
+        fs.writeFileSync(tmpCookies, decoded, { mode: 0o666, encoding: 'utf8' });
+        try { fs.chmodSync(tmpCookies, 0o666); } catch (_) {}
+        return tmpCookies;
+      }
     } catch (_) {}
   }
 
   const candidates = [
-    path.join(BIN_DIR, 'youtube_cookies.txt'),
     path.join(__dirname, '..', '..', 'frontend', 'Export.txt'),
     path.join(__dirname, '..', '..', 'frontend', 'export.txt'),
-    path.join(__dirname, '..', 'youtube_cookies.txt'),
   ];
   for (const c of candidates) {
     try {
       if (fs.existsSync(c) && fs.statSync(c).size > 50) {
-        return c;
+        const text = fs.readFileSync(c, 'utf8');
+        // Only use cookies if they contain genuine Google authentication (SID/LOGIN_INFO/SAPISID/HSID)
+        // Passing dummy guest cookies triggers YouTube bot-check on servers!
+        if (text.includes('\tSID\t') || text.includes('\tLOGIN_INFO\t') || text.includes('\tSAPISID\t') || text.includes('\tHSID\t')) {
+          return c;
+        }
       }
     } catch (_) {}
   }
   if (fs.existsSync(tmpCookies) && fs.statSync(tmpCookies).size > 50) {
-    return tmpCookies;
+    try {
+      const text = fs.readFileSync(tmpCookies, 'utf8');
+      if (text.includes('\tSID\t') || text.includes('\tLOGIN_INFO\t') || text.includes('\tSAPISID\t') || text.includes('\tHSID\t')) {
+        return tmpCookies;
+      }
+    } catch (_) {}
   }
   return null;
 }
 
 const initialCookies = resolveCookiesFile();
 if (initialCookies) {
-  console.log(`[YouTube Service] 🍪 Using cookies from: ${initialCookies}`);
+  console.log(`[YouTube Service] 🍪 Using verified authentication cookies from: ${initialCookies}`);
 }
 
-function getProxyArgs() {
-  // Only apply explicit proxy if configured via environment variables
+function getProxyArgs(useProxy = true) {
+  if (!useProxy) return [];
   if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
     return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
   }
-  // NOTE: Do NOT add a hardcoded socks5 proxy — it breaks all downloads
-  // on servers where no local proxy is running.
+  if (process.platform === 'linux') {
+    return ['--proxy', 'socks5://127.0.0.1:40000'];
+  }
   return [];
 }
 
@@ -377,17 +391,17 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
     }
 
     const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-    const clientProfiles = ['default', 'web', 'android'];
-    const playerClients = clientProfiles[clientAttempt] || 'default';
+    const clientProfiles = ['android,web', 'ios,mweb', 'web'];
+    const playerClients = clientProfiles[clientAttempt] || 'android,web';
 
     const args = [
       '--cache-dir', YT_CACHE_DIR,
       ...getProxyArgs(),
+      '--js-runtimes', 'node',
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
       ...(playerClients !== 'default' ? ['--extractor-args', `youtube:player_client=${playerClients}`] : []),
-      '--js-runtimes', `node:${process.execPath}`,
       ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '20',
@@ -608,18 +622,23 @@ async function downloadToTempFile(url, formatId = null, type = 'video') {
   try {
     return await downloadToTempFileInternal(url, formatId, type);
   } catch (err) {
-    const candidates = generateFuzzyCandidates(url);
-    for (const altUrl of candidates) {
-      try {
-        console.log(`[YouTube Download] Retrying with candidate URL: ${altUrl}`);
-        return await downloadToTempFileInternal(altUrl, formatId, type);
-      } catch (_) {}
+    console.warn('[YouTube Download] First attempt failed, retrying cleanly without cookies:', err.message);
+    try {
+      return await downloadToTempFileInternal(url, formatId, type, 0, false);
+    } catch (retryErr) {
+      const candidates = generateFuzzyCandidates(url);
+      for (const altUrl of candidates) {
+        try {
+          console.log(`[YouTube Download] Retrying with candidate URL: ${altUrl}`);
+          return await downloadToTempFileInternal(altUrl, formatId, type, 0, false);
+        } catch (_) {}
+      }
+      throw retryErr;
     }
-    throw err;
   }
 }
 
-function downloadToTempFileInternal(url, formatId = null, type = 'video', clientAttempt = 0, useCookies = true) {
+function downloadToTempFileInternal(url, formatId = null, type = 'video', clientAttempt = 0, useCookies = false, useProxy = true) {
   const ytdlpBin = getYtDlpPathSync();
   const ffmpegBin = getFfmpegPath();
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
@@ -629,8 +648,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['default', 'web', 'android'];
-    const selectedProfile = clientProfiles[clientAttempt] || 'default';
+    const clientProfiles = ['android,web', 'ios,mweb', 'web'];
+    const selectedProfile = clientProfiles[clientAttempt] || 'android,web';
 
     const tempId = crypto.randomBytes(8).toString('hex');
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
@@ -640,7 +659,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
 
     let args = [
       '--cache-dir', YT_CACHE_DIR,
-      ...getProxyArgs(),
+      ...getProxyArgs(useProxy),
+      '--js-runtimes', 'node',
       ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       '--no-playlist',
       '--no-warnings',
@@ -648,12 +668,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       '--no-part',
       ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
       ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
-      '--js-runtimes', `node:${process.execPath}`,
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '60',
-      '--concurrent-fragments', '8',
-      '--http-chunk-size', '10M',    // Fetch 10MB chunks — much faster on fast connections
-      '--retries', '3',              // Auto-retry failed chunks
       '--buffer-size', '1024K',
       '-o', tempTemplate,
     ];
@@ -705,7 +721,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       clearTimeout(timeout);
 
       if (code !== 0) {
-        console.warn(`[YouTube] Download failed with code ${code}, stderr:`, stderr.trim());
+        console.warn(`[YouTube Download] yt-dlp (${selectedProfile}, proxy:${useProxy}) exited with code ${code}. Error snippet:`, stderr.trim().slice(0, 300));
 
         const errLower = (stderr || '').toLowerCase();
         const isUnavailable = errLower.includes('unavailable') || errLower.includes('does not exist');
@@ -715,14 +731,22 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
           return reject(new Error('Video unavailable. This video is unavailable'));
         }
 
-        // Retry with next client profile while keeping cookies
+        // Retry with next client profile
         if (clientAttempt < clientProfiles.length - 1) {
           cleanupTempFiles(tempId);
-          return downloadToTempFileInternal(url, formatId, type, clientAttempt + 1, useCookies).then(resolve).catch(reject);
+          return downloadToTempFileInternal(url, formatId, type, clientAttempt + 1, false, useProxy).then(resolve).catch(reject);
+        }
+
+        // Fallback retry cleanly without proxy if proxy was used on Linux
+        if (useProxy && process.platform === 'linux') {
+          console.log('[YouTube Download] Download failed with proxy, retrying direct without proxy...');
+          cleanupTempFiles(tempId);
+          return downloadToTempFileInternal(url, formatId, type, 0, false, false).then(resolve).catch(reject);
         }
 
         cleanupTempFiles(tempId);
-        return reject(new Error(stderr.trim() || 'Download failed'));
+        const errDetail = stderr.trim().split('\n').slice(-2).join(' ') || 'Download failed';
+        return reject(new Error(errDetail));
       }
 
       let finalFilePath = expectedPath;
@@ -750,7 +774,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
         console.log(`[YouTube Download] Attempt with ${selectedProfile} failed, retrying with ${nextProfile}...`);
         cleanupTempFiles(tempId);
         try {
-          const retryRes = await downloadToTempFileInternal(url, formatId, type, clientAttempt + 1);
+          const retryRes = await downloadToTempFileInternal(url, formatId, type, clientAttempt + 1, false, useProxy);
           return resolve(retryRes);
         } catch (_) {}
       }
@@ -759,7 +783,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       if (isAudio) {
         fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
       } else {
-        reject(new Error('Could not process video with the requested resolution. Please try another quality.'));
+        const errDetail = stderr.trim().split('\n').slice(-2).join(' ') || 'Could not process video with the requested resolution. Please try another quality.';
+        reject(new Error(errDetail));
       }
     });
   });
@@ -868,14 +893,20 @@ async function streamMediaToResponse(url, formatId = null, type = 'video', res, 
     return await streamMediaToResponseInternal(url, formatId, type, res, filename);
   } catch (err) {
     if (res.headersSent) throw err;
-    const candidates = generateFuzzyCandidates(url);
-    for (const altUrl of candidates) {
-      try {
-        console.log(`[YouTube Stream] Retrying with candidate URL: ${altUrl}`);
-        return await streamMediaToResponseInternal(altUrl, formatId, type, res, filename);
-      } catch (_) {}
+    console.warn('[YouTube Stream] First stream attempt failed, retrying without cookies:', err.message);
+    try {
+      return await streamMediaToResponseInternal(url, formatId, type, res, filename, 0, false);
+    } catch (retryErr) {
+      if (res.headersSent) throw retryErr;
+      const candidates = generateFuzzyCandidates(url);
+      for (const altUrl of candidates) {
+        try {
+          console.log(`[YouTube Stream] Retrying with candidate URL: ${altUrl}`);
+          return await streamMediaToResponseInternal(altUrl, formatId, type, res, filename, 0, false);
+        } catch (_) {}
+      }
+      throw retryErr;
     }
-    throw err;
   }
 }
 
@@ -889,15 +920,15 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  const clientProfiles = ['default', 'web', 'android'];
-  const selectedProfile = clientProfiles[clientAttempt] || 'default';
+  const clientProfiles = ['android,web', 'ios,mweb', 'web'];
+  const selectedProfile = clientProfiles[clientAttempt] || 'android,web';
 
   const formatSelector = buildFormatSelector(formatId, isAudio);
 
   const args = [
     '--cache-dir', YT_CACHE_DIR,
     ...getProxyArgs(),
-    '--js-runtimes', `node:${process.execPath}`,
+    '--js-runtimes', 'node',
     ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
     '--no-playlist',
     '--no-warnings',
@@ -907,9 +938,6 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
     ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
     '--socket-timeout', '35',
-    '--concurrent-fragments', '8',
-    '--http-chunk-size', '10M',    // Fetch 10MB chunks — much faster on fast connections
-    '--retries', '3',              // Auto-retry failed chunks
     '--buffer-size', '1024K',
   ];
 
@@ -1035,6 +1063,13 @@ function fallbackStreamYtdlCore(url, isAudio, res, filename) {
     const contentType = isAudio ? 'audio/mpeg' : 'video/mp4';
     const encodedFilename = encodeURIComponent(filename);
     const asciiFilename = filename.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
+
+    stream.on('error', (streamErr) => {
+      console.warn('[YouTube Stream] ytdlCore stream error:', streamErr.message);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Fallback stream failed: ' + streamErr.message });
+      }
+    });
 
     res.writeHead(200, {
       'Content-Type': contentType,

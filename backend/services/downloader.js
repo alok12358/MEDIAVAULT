@@ -63,6 +63,11 @@ async function proxyDownload(res, mediaUrl, filename) {
     response.data.pipe(passthrough);
     passthrough.pipe(res);
 
+    response.data.on('error', (err) => {
+      console.error('[Downloader] Upstream stream error:', err.message);
+      passthrough.destroy(err);
+    });
+
     passthrough.on('error', (err) => {
       console.error('[Downloader] Stream error:', err.message);
       if (!res.headersSent) {
