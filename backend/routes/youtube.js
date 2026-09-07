@@ -115,63 +115,46 @@ router.get('/download', downloadLimiter, async (req, res) => {
   const defaultFallback = isAudio ? 'YouTube_Audio' : 'YouTube_Video';
   const cleanTitle = sanitizeFilename(title, defaultFallback);
 
-  // For ALL video resolutions (4K, 2K, 1080p, 720p, 480p, 360p), separate high-res video and audio tracks
-  // MUST be merged by ffmpeg into an MP4 file so the user receives pristine quality without streaming errors!
-  if (!isAudio) {
-    try {
-      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: 'mp4', title: cleanTitle, success: true });
-      const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
-      const fileExt = downloaded.ext || (downloaded.filePath && downloaded.filePath.endsWith('.mkv') ? 'mkv' : (downloaded.filePath && downloaded.filePath.endsWith('.webm') ? 'webm' : 'mp4'));
-      const finalFilename = `${cleanTitle}.${fileExt}`;
-      const ct = fileExt === 'mkv' ? 'video/x-matroska' : (fileExt === 'webm' ? 'video/webm' : 'video/mp4');
-      res.setHeader('Content-Type', ct);
-      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
-      return res.download(downloaded.filePath, finalFilename, (err) => {
-        downloaded.cleanup();
-      });
-    } catch (hdErr) {
-      console.warn('[YouTube Download] Video temp merge failed, trying stream fallback...', hdErr.message);
-    }
-  }
-
-  // Instant Zero-Wait Direct Streaming Pipeline for audio
   const ext = isAudio ? 'mp3' : 'mp4';
   const filename = `${cleanTitle}.${ext}`;
 
+  // ── STREAM-FIRST: Pipe yt-dlp stdout directly to client (zero wait, instant start) ──
+  // User download begins immediately. No disk I/O, no double transfer.
   try {
     analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
     await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
+    return;
   } catch (streamErr) {
-    console.warn('[YouTube Download] Live stream pipeline failed or aborted:', streamErr.message);
-
+    console.warn('[YouTube Download] Live stream pipeline failed, falling back to temp file...', streamErr.message);
     if (res.headersSent) return;
+  }
 
-    if (isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, true, res, filename)) {
-      return;
-    }
-
-    console.log('[YouTube Download] Falling back to server temp pipeline...');
-    try {
-      const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
-      const fileExt = downloaded.ext || (isAudio ? 'mp3' : 'mp4');
-      const finalFilename = `${cleanTitle}.${fileExt}`;
-      const ct = isAudio ? 'audio/mpeg' : (fileExt === 'mkv' ? 'video/x-matroska' : 'video/mp4');
-      res.setHeader('Content-Type', ct);
-      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
-      res.download(downloaded.filePath, finalFilename, (err) => {
-        downloaded.cleanup();
-        if (err && !res.headersSent) {
-          res.status(500).json({ error: 'Download failed during transfer' });
-        }
-      });
-    } catch (fallbackErr) {
-      console.error('[YouTube Download] Fallback processing failed:', fallbackErr.message);
-      if (!res.headersSent) {
-        res.status(500).json({
-          error: 'Failed to process media. Please check the URL or try another quality format.',
-          details: fallbackErr.message,
-        });
+  // ── FALLBACK: Download to temp file, then transfer (slower but more compatible) ──
+  try {
+    analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
+    const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
+    const fileExt = downloaded.ext || (isAudio ? 'mp3' : 'mp4');
+    const finalFilename = `${cleanTitle}.${fileExt}`;
+    const ct = isAudio ? 'audio/mpeg' : (fileExt === 'mkv' ? 'video/x-matroska' : (fileExt === 'webm' ? 'video/webm' : 'video/mp4'));
+    res.setHeader('Content-Type', ct);
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+    return res.download(downloaded.filePath, finalFilename, (err) => {
+      downloaded.cleanup();
+      if (err && !res.headersSent) {
+        res.status(500).json({ error: 'Download failed during transfer' });
       }
+    });
+  } catch (fallbackErr) {
+    console.error('[YouTube Download] All download methods failed:', fallbackErr.message);
+    if (!res.headersSent) {
+      // Last resort: ytdl-core JS fallback
+      if (!isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, false, res, filename)) {
+        return;
+      }
+      res.status(500).json({
+        error: 'Failed to process media. Please check the URL or try another quality format.',
+        details: fallbackErr.message,
+      });
     }
   }
 });

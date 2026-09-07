@@ -20,7 +20,7 @@ let NodeCache = null;
 try {
   NodeCache = require('node-cache');
 } catch (_) {}
-const ytInfoCache = NodeCache ? new NodeCache({ stdTTL: 900, checkperiod: 120 }) : null;
+const ytInfoCache = NodeCache ? new NodeCache({ stdTTL: 1800, checkperiod: 120 }) : null;
 
 function resolveCookiesFile() {
   const cookieDir = path.join(process.platform === 'win32' ? TEMP_DIR : '/tmp', 'yt_cookies');
@@ -77,12 +77,12 @@ if (initialCookies) {
 }
 
 function getProxyArgs() {
+  // Only apply explicit proxy if configured via environment variables
   if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
     return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
   }
-  if (process.platform === 'linux') {
-    return ['--proxy', 'socks5://127.0.0.1:40000'];
-  }
+  // NOTE: Do NOT add a hardcoded socks5 proxy — it breaks all downloads
+  // on servers where no local proxy is running.
   return [];
 }
 
@@ -367,10 +367,12 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
 
   return new Promise((resolve) => {
     let resolved = false;
+    let timeoutHandle = null;
 
     function safeResolve(data) {
       if (resolved) return;
       resolved = true;
+      if (timeoutHandle) { clearTimeout(timeoutHandle); timeoutHandle = null; }
       resolve(data);
     }
 
@@ -418,23 +420,25 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
       safeResolve({ success: false, error: 'Video extraction service is initializing. Please try again in 10 seconds.' });
     });
 
-    // Increased timeout: 40s so player JS extraction can finish without early abortion
-    const timeout = setTimeout(async () => {
-      if (proc.exitCode === null) {
+    // 40s timeout so player JS extraction can finish without early abortion
+    timeoutHandle = setTimeout(async () => {
+      timeoutHandle = null;
+      if (resolved) return;
+      if (proc && proc.exitCode === null) {
         try { proc.kill('SIGKILL'); } catch (_) {}
-        if (clientAttempt < clientProfiles.length - 1) {
-          console.log(`[YouTube] Timeout with ${playerClients}, retrying next client profile...`);
-          const retryResult = await fetchVideoInfoInternal(url, clientAttempt + 1);
-          return safeResolve(retryResult);
-        }
-        const fallback = await getInfoViaYtdlCore(url);
-        if (fallback) return safeResolve(fallback);
-        safeResolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
       }
+      if (clientAttempt < clientProfiles.length - 1) {
+        console.log(`[YouTube] Timeout with ${playerClients}, retrying next client profile...`);
+        const retryResult = await fetchVideoInfoInternal(url, clientAttempt + 1);
+        return safeResolve(retryResult);
+      }
+      const fallback = await getInfoViaYtdlCore(url);
+      if (fallback) return safeResolve(fallback);
+      safeResolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
     }, 40000);
 
     proc.on('close', async (code) => {
-      clearTimeout(timeout);
+      if (timeoutHandle) { clearTimeout(timeoutHandle); timeoutHandle = null; }
       if (code !== 0 || !stdout.trim()) {
         console.warn(`[YouTube] yt-dlp (${playerClients}) closed with error, code:`, code, 'stderr:', stderr.trim());
 
@@ -648,6 +652,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '60',
       '--concurrent-fragments', '8',
+      '--http-chunk-size', '10M',    // Fetch 10MB chunks — much faster on fast connections
+      '--retries', '3',              // Auto-retry failed chunks
       '--buffer-size', '1024K',
       '-o', tempTemplate,
     ];
@@ -902,6 +908,8 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
     '--socket-timeout', '35',
     '--concurrent-fragments', '8',
+    '--http-chunk-size', '10M',    // Fetch 10MB chunks — much faster on fast connections
+    '--retries', '3',              // Auto-retry failed chunks
     '--buffer-size', '1024K',
   ];
 
