@@ -375,8 +375,8 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
     }
 
     const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-    const clientProfiles = ['android', 'default', 'web'];
-    const playerClients = clientProfiles[clientAttempt] || 'android';
+    const clientProfiles = ['default', 'web', 'android'];
+    const playerClients = clientProfiles[clientAttempt] || 'default';
 
     const args = [
       '--cache-dir', YT_CACHE_DIR,
@@ -625,8 +625,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['android', 'default', 'web'];
-    const selectedProfile = clientProfiles[clientAttempt] || 'android';
+    const clientProfiles = ['default', 'web', 'android'];
+    const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
     const tempId = crypto.randomBytes(8).toString('hex');
     const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
@@ -882,8 +882,8 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  const clientProfiles = ['android', 'default', 'web'];
-  const selectedProfile = clientProfiles[clientAttempt] || 'android';
+  const clientProfiles = ['default', 'web', 'android'];
+  const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
   const formatSelector = buildFormatSelector(formatId, isAudio);
 

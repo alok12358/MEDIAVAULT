@@ -118,8 +118,28 @@ router.get('/download', downloadLimiter, async (req, res) => {
   const cleanTitle = sanitizeFilename(title, defaultFallback);
   const filename = `${cleanTitle}.${ext}`;
 
-  // Instant Zero-Wait Direct Streaming Pipeline for ALL downloads (MP3, 4K, 1080p, 720p, etc.)
-  // Sends HTTP 200 + Content-Disposition immediately so the browser download status opens instantly upon clicking!
+  // For HD resolutions (1080p, 720p, 4K, 2K, 480p), DASH separate high-res video and audio tracks
+  // MUST be merged by ffmpeg into an MP4 file so the user receives pristine, crystal-clear 1080p resolution!
+  const isHDVideo = !isAudio && safeFormatId && (
+    safeFormatId.includes('1080') || safeFormatId.includes('720') || safeFormatId.includes('1440') || safeFormatId.includes('2160') || safeFormatId.includes('4k') || safeFormatId.includes('2k') || safeFormatId.includes('480')
+  );
+
+  if (isHDVideo) {
+    try {
+      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
+      const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
+      const ct = is4K ? 'video/x-matroska' : 'video/mp4';
+      res.setHeader('Content-Type', ct);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+      return res.download(downloaded.filePath, filename, (err) => {
+        downloaded.cleanup();
+      });
+    } catch (hdErr) {
+      console.warn('[YouTube Download] HD temp merge failed, trying stream fallback...', hdErr.message);
+    }
+  }
+
+  // Instant Zero-Wait Direct Streaming Pipeline for audio or fast progressive formats
   try {
     analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
     await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
