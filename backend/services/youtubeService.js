@@ -76,6 +76,17 @@ if (initialCookies) {
   console.log(`[YouTube Service] 🍪 Using cookies from: ${initialCookies}`);
 }
 
+function getProxyArgs() {
+  if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
+    return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
+  }
+  if (process.platform === 'linux') {
+    return ['--proxy', 'socks5://127.0.0.1:40000'];
+  }
+  return [];
+}
+
+
 // Ensure temp_downloads directory exists
 if (!fs.existsSync(TEMP_DIR)) {
   fs.mkdirSync(TEMP_DIR, { recursive: true });
@@ -369,6 +380,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
 
     const args = [
       '--cache-dir', YT_CACHE_DIR,
+      ...getProxyArgs(),
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
@@ -624,6 +636,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
 
     let args = [
       '--cache-dir', YT_CACHE_DIR,
+      ...getProxyArgs(),
       ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       '--no-playlist',
       '--no-warnings',
@@ -876,6 +889,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
 
   const args = [
     '--cache-dir', YT_CACHE_DIR,
+    ...getProxyArgs(),
     '--js-runtimes', `node:${process.execPath}`,
     ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
     '--no-playlist',
@@ -1037,4 +1051,5 @@ module.exports = {
   isYouTubeUrl,
   sanitizeFilename,
   resolveCookiesFile,
+  getProxyArgs,
 };

@@ -37,6 +37,7 @@ router.get('/diagnostics', async (req, res) => {
         '--no-playlist',
         '--no-warnings',
         '--socket-timeout', '10',
+        ...(ytService.getProxyArgs ? ytService.getProxyArgs() : []),
         ...(c !== 'default' ? ['--extractor-args', `youtube:player_client=${c}`] : []),
         ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
         testUrl

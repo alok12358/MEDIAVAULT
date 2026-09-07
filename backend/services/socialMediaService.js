@@ -12,6 +12,17 @@ if (!fs.existsSync(TEMP_DIR)) {
   fs.mkdirSync(TEMP_DIR, { recursive: true });
 }
 
+function getProxyArgs() {
+  if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
+    return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
+  }
+  if (process.platform === 'linux') {
+    return ['--proxy', 'socks5://127.0.0.1:40000'];
+  }
+  return [];
+}
+
+
 /**
  * Fetch metadata for any social video (TikTok, Twitter/X, Pinterest, etc.)
  */
@@ -36,6 +47,7 @@ async function getSocialVideoInfo(url) {
       '--dump-json',
       '--no-playlist',
       '--no-warnings',
+      ...getProxyArgs(),
       ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
       ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       '--socket-timeout', '25',
@@ -202,6 +214,7 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
   const args = [
     '--no-playlist',
     '--no-warnings',
+    ...getProxyArgs(),
     ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
     ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
     '-o', outputTemplate,
