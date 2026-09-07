@@ -117,19 +117,31 @@ router.get('/download', downloadLimiter, async (req, res) => {
 
   const ext = isAudio ? 'mp3' : 'mp4';
   const filename = `${cleanTitle}.${ext}`;
+  const is4K = !isAudio && safeFormatId && (
+    String(safeFormatId).includes('2160') ||
+    String(safeFormatId).toLowerCase().includes('4k') ||
+    String(safeFormatId).includes('1440') ||
+    String(safeFormatId).toLowerCase().includes('2k')
+  );
 
-  // ── STREAM-FIRST: Pipe yt-dlp stdout directly to client (zero wait, instant start) ──
-  // User download begins immediately. No disk I/O, no double transfer.
-  try {
-    analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
-    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
-    return;
-  } catch (streamErr) {
-    console.warn('[YouTube Download] Live stream pipeline failed, falling back to temp file...', streamErr.message);
-    if (res.headersSent) return;
+  // ── AUDIO: Stream-first (MP3 pipes to stdout perfectly, instant start) ──
+  // ── 4K/2K: Stream-first (MKV container IS streamable to stdout) ──
+  if (isAudio || is4K) {
+    const streamExt = isAudio ? 'mp3' : 'mkv';
+    const streamFilename = `${cleanTitle}.${streamExt}`;
+    try {
+      analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: streamExt, title: cleanTitle, success: true });
+      await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, streamFilename);
+      return;
+    } catch (streamErr) {
+      console.warn('[YouTube Download] Stream pipeline failed, falling back to temp file:', streamErr.message);
+      if (res.headersSent) return;
+    }
   }
 
-  // ── FALLBACK: Download to temp file, then transfer (slower but more compatible) ──
+  // ── VIDEO (1080p, 720p, 480p, 360p): Temp-file-first ──
+  // MP4 container CANNOT be streamed to stdout (requires moov atom seek).
+  // Must download fully to disk, then transfer. This is the ONLY reliable path for MP4.
   try {
     analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
     const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
@@ -145,10 +157,10 @@ router.get('/download', downloadLimiter, async (req, res) => {
       }
     });
   } catch (fallbackErr) {
-    console.error('[YouTube Download] All download methods failed:', fallbackErr.message);
+    console.error('[YouTube Download] Download failed:', fallbackErr.message);
     if (!res.headersSent) {
-      // Last resort: ytdl-core JS fallback
-      if (!isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, false, res, filename)) {
+      // Last resort: ytdl-core JS library (no binary needed)
+      if (isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, true, res, filename)) {
         return;
       }
       res.status(500).json({
