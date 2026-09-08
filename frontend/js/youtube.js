@@ -134,6 +134,27 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ── Thumbnail Download strip ── */
     buildThumbStrip(videoId, video.thumbnail);
 
+    /* ── Long Video Tip ── */
+    const longVideoTip = document.getElementById('yt-long-video-tip');
+    if (longVideoTip) {
+      const isLong = (video.duration && video.duration >= 1200) ||
+                     (video.durationFmt && video.durationFmt.split(':').length >= 3) ||
+                     (video.durationFmt && parseInt(video.durationFmt, 10) >= 20);
+      if (isLong) {
+        longVideoTip.style.display = 'block';
+        longVideoTip.innerHTML = `
+          <div style="display:flex; align-items:center; gap:8px; font-weight:700; color:#10b981; font-size:13px; margin-bottom:4px;">
+            <span>🎬 All Qualities Supported & Available (${esc(video.durationFmt || 'Full Video')})</span>
+          </div>
+          <div style="font-size:12px; color:var(--text-secondary); line-height:1.4;">
+            All formats (<b>4K, 2K, 1080p Full HD, 720p, 480p, 360p, MP3</b>) are active! For instant 1-second browser streaming on long videos, choose <b>⚡ 720p HD</b> or <b>⚡ 360p</b>.
+          </div>
+        `;
+      } else {
+        longVideoTip.style.display = 'none';
+      }
+    }
+
     /* ── Quality Grid ── */
     buildQualityGrid(video.qualities || [], video);
 
@@ -268,33 +289,53 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const resColor = {
-      '4K': '#7c3aed', '2160p': '#7c3aed', '1440p': '#0057d9', '1080p': '#0057d9',
-      '720p': '#0284c7', '480p': '#0891b2', '360p': '#059669', '240p': '#64748b'
+      '4K Ultra HD': '#7c3aed', '4K': '#7c3aed', '2160p': '#7c3aed',
+      '1440p 2K': '#0057d9', '2K': '#0057d9', '1440p': '#0057d9',
+      '1080p Full HD': '#0057d9', '1080p': '#0057d9',
+      '720p HD': '#0284c7', '720p': '#0284c7',
+      '480p': '#0891b2',
+      '360p Fast': '#059669', '360p': '#059669',
+      '240p': '#64748b'
     };
+
+    const isLong = (video?.duration && video.duration >= 1200) ||
+                   (video?.durationFmt && video.durationFmt.split(':').length >= 3) ||
+                   (video?.durationFmt && parseInt(video.durationFmt, 10) >= 20);
+
+    let defaultSelectIdx = 0;
+    if (isLong) {
+      const fastIdx = qualities.findIndex(q => q.isInstant && q.type !== 'audio');
+      if (fastIdx !== -1) defaultSelectIdx = fastIdx;
+    } else {
+      const hdIdx = qualities.findIndex(q => q.label?.includes('1080') || q.label?.includes('720'));
+      if (hdIdx !== -1) defaultSelectIdx = hdIdx;
+    }
 
     qualities.forEach((q, idx) => {
       const isAudio = q.type === 'audio';
+      const isInstant = q.isInstant || q.formatId === '360p' || q.formatId === '360p_instant' || q.formatId === '720p_instant' || q.label?.includes('Instant');
       const res = q.label;
-      const color = isAudio ? '#059669' : (resColor[res] || '#0057d9');
+      const color = isAudio ? '#059669' : (resColor[res] || (isInstant ? '#0284c7' : '#0057d9'));
 
       const btn = document.createElement('button');
-      btn.className = `quality-btn${isAudio ? ' audio-btn' : ''}`;
+      btn.className = `quality-btn${isAudio ? ' audio-btn' : ''}${isInstant ? ' instant-btn' : ''}`;
       btn.setAttribute('data-idx', idx);
       btn.innerHTML = `
         <span class="quality-res-badge" style="background:${color}">${isAudio ? '🎵 MP3 Audio' : res}</span>
-        <span class="quality-label">${isAudio ? 'Audio Only' : 'HD Video + Sound'}</span>
+        ${isInstant ? '<span class="instant-tag">⚡ Instant Stream</span>' : ''}
+        <span class="quality-label">${isAudio ? 'Audio Only' : (isInstant ? 'Direct Fast Stream' : 'HD Video + Sound')}</span>
         <span class="quality-sub">${esc(q.quality || (isAudio ? 'Best quality MP3' : res))}</span>
         ${q.size ? `<span class="quality-size">~${q.size}</span>` : ''}
       `;
 
       btn.addEventListener('click', () => selectQuality(btn, q, grid));
-
-      if (idx === 0) {
-        setTimeout(() => btn.click(), 40);
-      }
-
       grid.appendChild(btn);
     });
+
+    const targetBtn = grid.querySelectorAll('.quality-btn')[defaultSelectIdx] || grid.querySelector('.quality-btn');
+    if (targetBtn) {
+      setTimeout(() => targetBtn.click(), 40);
+    }
   }
 
   function selectQuality(btn, q, grid) {
@@ -303,6 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedQuality = q;
 
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
+    const isInstant = q.isInstant || q.formatId?.includes('instant') || q.formatId === '360p' || q.label?.includes('Instant');
     const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
     const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
     const rawTitle = currentVideo?.title || (isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video'));
@@ -316,7 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const url = currentVideo?.resolvedUrl || currentVideo?.webpageUrl || urlInput.value.trim();
     const qs = new URLSearchParams({
       url,
-      type: isAudio ? 'audio' : 'video',
+      type: isAudio ? 'audio' : (isInstant ? 'instant' : 'video'),
       title: safeTitle,
       ...(q.formatId ? { formatId: q.formatId } : {}),
     });
@@ -327,16 +369,16 @@ document.addEventListener('DOMContentLoaded', () => {
       dlBtn.setAttribute('download', filename);
       dlBtn.style.pointerEvents = 'auto';
       dlBtn.style.opacity = '1';
-      dlBtn.style.background = isAudio ? '#059669' : 'var(--primary)';
-      dlBtn.innerHTML = isAudio
-        ? `🎵 Download MP3 Audio`
-        : `⬇️ Download ${q.label} (Video + Sound)`;
+      dlBtn.style.background = isInstant ? '#10b981' : (isAudio ? '#059669' : 'var(--primary)');
+      dlBtn.innerHTML = isInstant
+        ? `⚡ Download ${q.label} (Starts in 1s)`
+        : (isAudio ? `🎵 Download MP3 Audio` : `⬇️ Download ${q.label} (High Quality Video)`);
     }
 
     const infoEl = document.getElementById('selected-info');
     const labelEl = document.getElementById('selected-label');
     if (infoEl) infoEl.style.display = 'block';
-    if (labelEl) labelEl.textContent = `${q.label} ${isAudio ? '(Audio Only)' : '(High Quality Video)'}`;
+    if (labelEl) labelEl.textContent = `${q.label} ${isInstant ? '— Instant Fast Stream' : (isAudio ? '(Audio Only)' : '(High Quality Merged Video)')}`;
   }
 
   /* ════════════════════════════════════════════════════════════
@@ -474,13 +516,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      if (isDownloading) {
-        e.preventDefault();
-        showToast('⏳ Download in progress! Please check your browser download tray.', 'warning', 4000);
-        return;
-      }
-
       const isAudio = selectedQuality.type === 'audio' || selectedQuality.formatId === 'mp3_best';
+      const isInstant = selectedQuality.isInstant || selectedQuality.formatId?.includes('instant') || selectedQuality.formatId === '360p' || selectedQuality.label?.includes('Instant');
       const is4K = !isAudio && selectedQuality.formatId && (String(selectedQuality.formatId).includes('2160') || String(selectedQuality.formatId).includes('4k') || String(selectedQuality.formatId).includes('1440') || String(selectedQuality.formatId).includes('2k'));
       const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
       const rawTitle = currentVideo.title || (isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video'));
@@ -491,15 +528,34 @@ document.addEventListener('DOMContentLoaded', () => {
         .substring(0, 80);
       const filename = `${safeTitle}.${ext}`;
 
-      isDownloading = true;
+      // Visual state for tracking box
+      const box = document.getElementById('yt-tracking-box');
+      if (box) box.style.display = 'block';
 
-      // Visual state for button
-      const origHTML = dlBtn.innerHTML;
-      dlBtn.innerHTML = `⏳ Downloading ${selectedQuality.label}…`;
-      dlBtn.style.opacity = '0.85';
+      const bar = document.getElementById('tracking-progress-bar');
+      const badgeText = document.getElementById('tracking-status-text');
+      const percentEl = document.getElementById('tracking-percent');
+      const detailEl = document.getElementById('tracking-detail');
 
-      startDownloadTracking(selectedQuality.label, isAudio);
-      showToast(`🚀 Download started! Check browser status tray (top-right or bottom) ⬇️`, 'download', 5000);
+      const stepConnect = document.getElementById('step-connect');
+      const stepExtract = document.getElementById('step-extract');
+      const stepEncode = document.getElementById('step-encode');
+      const stepComplete = document.getElementById('step-complete');
+
+      if (isInstant) {
+        // Instant Zero-Wait Streaming Handshake
+        if (bar) bar.style.width = '100%';
+        if (percentEl) percentEl.textContent = '100%';
+        if (badgeText) badgeText.textContent = `⚡ Instant Stream Connected!`;
+        if (detailEl) detailEl.textContent = `Browser download initiated in 1 second! Check your browser downloads bar (top-right or bottom).`;
+        [stepConnect, stepExtract, stepEncode, stepComplete].forEach(s => {
+          if (s) s.className = 'tracking-step done';
+        });
+        showToast(`⚡ Direct download started! Check your browser downloads tray ⬇️`, 'download', 6000);
+      } else {
+        startDownloadTracking(selectedQuality.label, isAudio);
+        showToast(`🚀 Download stream requested! Check your browser downloads bar ⬇️`, 'download', 6000);
+      }
 
       // Save to tracking system
       saveToHistory({
@@ -511,15 +567,15 @@ document.addEventListener('DOMContentLoaded', () => {
         ext,
         downloadedAt: new Date().toISOString(),
       });
+      loadHistory();
 
-      // Complete tracking and unlock button after stream handshake
+      // Keep button clickable without false lockouts
+      const origHTML = dlBtn.innerHTML;
+      dlBtn.style.opacity = '0.9';
       setTimeout(() => {
-        isDownloading = false;
         dlBtn.style.opacity = '1';
         dlBtn.innerHTML = origHTML;
-        finishDownloadTracking(selectedQuality.label);
-        loadHistory();
-      }, 5000);
+      }, 3000);
     });
   }
 

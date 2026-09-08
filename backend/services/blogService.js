@@ -44,11 +44,21 @@ class BlogService {
     this.loadData();
   }
 
+  normalizePost(post) {
+    if (!post) return post;
+    if (!post.seo) post.seo = {};
+    if (!post.seo.schemaType) post.seo.schemaType = 'BlogPosting';
+    if (!post.seo.canonicalUrl) post.seo.canonicalUrl = `https://mediavault.social/blog/${post.slug}`;
+    if (!post.seo.ogImage) post.seo.ogImage = post.coverImage || 'https://mediavault.social/assets/banner.jpg';
+    return post;
+  }
+
   loadData() {
     try {
       if (fs.existsSync(POSTS_FILE)) {
         const raw = fs.readFileSync(POSTS_FILE, 'utf-8');
-        this.postsCache = JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        this.postsCache = Array.isArray(parsed) ? parsed.map(p => this.normalizePost(p)) : [];
       } else {
         this.postsCache = [];
       }
@@ -285,7 +295,11 @@ class BlogService {
       seo: {
         metaTitle: (data.seo && data.seo.metaTitle) || title,
         metaDescription: (data.seo && data.seo.metaDescription) || data.excerpt || title,
-        keywords: (data.seo && data.seo.keywords) || ''
+        keywords: (data.seo && data.seo.keywords) || '',
+        canonicalUrl: (data.seo && data.seo.canonicalUrl) || `https://mediavault.social/blog/${finalSlug}`,
+        ogImage: (data.seo && data.seo.ogImage) || data.coverImage || 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=1200&auto=format&fit=crop&q=80',
+        schemaType: (data.seo && data.seo.schemaType) || 'BlogPosting',
+        focusKeywords: (data.seo && data.seo.focusKeywords) || (data.seo && data.seo.keywords) || '',
       }
     };
 
@@ -330,7 +344,11 @@ class BlogService {
         : (typeof updateData.tags === 'string' ? updateData.tags.split(',').map(t => t.trim()).filter(Boolean) : existing.tags),
       seo: {
         ...existing.seo,
-        ...(updateData.seo || {})
+        ...(updateData.seo || {}),
+        canonicalUrl: (updateData.seo && updateData.seo.canonicalUrl) || existing.seo?.canonicalUrl || `https://mediavault.social/blog/${newSlug}`,
+        ogImage: (updateData.seo && updateData.seo.ogImage) || updateData.coverImage || existing.seo?.ogImage || existing.coverImage,
+        schemaType: (updateData.seo && updateData.seo.schemaType) || existing.seo?.schemaType || 'BlogPosting',
+        focusKeywords: (updateData.seo && updateData.seo.focusKeywords) || (updateData.seo && updateData.seo.keywords) || existing.seo?.focusKeywords || existing.seo?.keywords || '',
       }
     };
 

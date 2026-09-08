@@ -1,21 +1,21 @@
 {
   "summary": {
-    "totalDownloads": 0,
-    "totalViews": 6,
-    "todayDownloads": 0,
-    "todayViews": 6,
-    "lastUpdated": "2026-09-07T02:18:34.408Z"
+    "totalDownloads": 3,
+    "totalViews": 9,
+    "todayDownloads": 3,
+    "todayViews": 9,
+    "lastUpdated": "2026-09-08T04:01:30.605Z"
   },
   "platforms": {
     "instagram": 0,
-    "youtube": 0,
+    "youtube": 3,
     "tiktok": 0,
     "facebook": 0,
     "twitter": 0,
     "pinterest": 0
   },
   "formats": {
-    "mp4": 0,
+    "mp4": 3,
     "mp3": 0,
     "jpg": 0,
     "carousel": 0
@@ -42,7 +42,49 @@
       "facebook": 0,
       "twitter": 0,
       "pinterest": 0
+    },
+    {
+      "date": "2026-09-08",
+      "downloads": 3,
+      "views": 3,
+      "instagram": 0,
+      "youtube": 3,
+      "tiktok": 0,
+      "facebook": 0,
+      "twitter": 0,
+      "pinterest": 0
     }
   ],
-  "recentActivity": []
+  "recentActivity": [
+    {
+      "id": "act_1788839090153_uni1",
+      "timestamp": "2026-09-08T03:44:50.153Z",
+      "platform": "youtube",
+      "type": "video",
+      "format": "mp4",
+      "title": "YouTube_Video",
+      "status": "success",
+      "durationMs": 0
+    },
+    {
+      "id": "act_1788838645803_fibp",
+      "timestamp": "2026-09-08T03:37:25.803Z",
+      "platform": "youtube",
+      "type": "video",
+      "format": "mp4",
+      "title": "TestVideo",
+      "status": "success",
+      "durationMs": 0
+    },
+    {
+      "id": "act_1788838608468_h4bj",
+      "timestamp": "2026-09-08T03:36:48.468Z",
+      "platform": "youtube",
+      "type": "video",
+      "format": "mp4",
+      "title": "TestVideo",
+      "status": "success",
+      "durationMs": 0
+    }
+  ]
 }

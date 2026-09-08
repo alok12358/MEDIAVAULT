@@ -98,6 +98,150 @@ if (config.NODE_ENV === 'development') {
   });
 }
 
+// ─── Clean Blog & Admin URL Routes (Must run before express.static) ────────────
+const blogService = require('./services/blogService');
+const fs = require('fs');
+
+// Clean SEO 301 Permanent Redirect for legacy query URLs
+app.get(['/blog-post', '/blog-post.html'], (req, res) => {
+  const { slug } = req.query;
+  if (slug) {
+    return res.redirect(301, `/blog/${encodeURIComponent(slug)}`);
+  }
+  return res.redirect(301, '/blog');
+});
+
+// Single blog post route with Full-Body SSR & Schema.org Rich Snippets
+app.get('/blog/:slug', async (req, res, next) => {
+  const { slug } = req.params;
+  const postHtmlPath = path.join(__dirname, '..', 'frontend', 'blog-post.html');
+
+  try {
+    const post = await blogService.getPostBySlug(slug, true);
+    if (!post || post.status !== 'published') {
+      return res.redirect('/blog');
+    }
+
+    // Read blog-post.html template
+    let html = await fs.promises.readFile(postHtmlPath, 'utf-8');
+
+    // Dynamic SEO Metadata
+    const title = `${post.seo?.metaTitle || post.title} — MediaVault`;
+    const desc = (post.seo?.metaDescription || post.excerpt || '').replace(/"/g, '&quot;');
+    const pageUrl = post.seo?.canonicalUrl || `https://mediavault.social/blog/${post.slug}`;
+    const imgUrl = post.seo?.ogImage || post.coverImage || 'https://mediavault.social/assets/banner.jpg';
+    const keywords = post.seo?.keywords || (Array.isArray(post.tags) ? post.tags.join(', ') : 'video downloader, instagram reel');
+    const schemaType = post.seo?.schemaType || 'BlogPosting';
+    const categoryName = (post.category || 'Guides').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const formattedDate = new Date(post.createdAt).toLocaleDateString('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric'
+    });
+
+    const schemas = [
+      {
+        "@context": "https://schema.org",
+        "@type": schemaType,
+        "mainEntityOfPage": {
+          "@type": "WebPage",
+          "@id": pageUrl
+        },
+        "headline": post.seo?.metaTitle || post.title,
+        "description": desc,
+        "image": [imgUrl],
+        "datePublished": post.createdAt,
+        "dateModified": post.updatedAt || post.createdAt,
+        "articleSection": categoryName,
+        "keywords": keywords,
+        "author": {
+          "@type": "Person",
+          "name": post.author || "MediaVault Team",
+          "jobTitle": post.authorRole || "Content Specialist"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "MediaVault",
+          "url": "https://mediavault.social",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://mediavault.social/assets/banner.jpg"
+          }
+        }
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mediavault.social/" },
+          { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://mediavault.social/blog" },
+          { "@type": "ListItem", "position": 3, "name": post.title, "item": pageUrl }
+        ]
+      }
+    ];
+
+    // Meta tags injection in <head>
+    html = html
+      .replace(/<title>.*?<\/title>/i, `<title>${title}</title>`)
+      .replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${desc}" />`)
+      .replace(/<meta name="keywords" content=".*?" \/>/i, `<meta name="keywords" content="${keywords}" />`)
+      .replace(/<link rel="canonical" href=".*?" \/>/i, `<link rel="canonical" href="${pageUrl}" />`)
+      .replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${title}" />`)
+      .replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${desc}" />`)
+      .replace(/<meta property="og:url" content=".*?" \/>/i, `<meta property="og:url" content="${pageUrl}" />`)
+      .replace(/<meta property="og:image" content=".*?" \/>/i, `<meta property="og:image" content="${imgUrl}" />`)
+      .replace(/<meta name="twitter:title" content=".*?" \/>/i, `<meta name="twitter:title" content="${title}" />`)
+      .replace(/<meta name="twitter:description" content=".*?" \/>/i, `<meta name="twitter:description" content="${desc}" />`)
+      .replace(/<meta name="twitter:image" content=".*?" \/>/i, `<meta name="twitter:image" content="${imgUrl}" />`)
+      .replace(/<!-- SSR_SCHEMA_PLACEHOLDER -->/, `<script type="application/ld+json">${JSON.stringify(schemas)}</script>`);
+
+    // Full-Body SSR Pre-rendering (Crawlers get 100% article content on initial HTTP request)
+    html = html
+      .replace(/<h1\b[^>]*id="post-title"[^>]*>[\s\S]*?<\/h1>/i, `<h1 id="post-title" class="post-title" itemprop="headline">${post.title}</h1>`)
+      .replace(/<span\b[^>]*id="crumb-category"[^>]*>[\s\S]*?<\/span>/i, `<span id="crumb-category">${categoryName}</span>`)
+      .replace(/<span\b[^>]*id="crumb-title"[^>]*>[\s\S]*?<\/span>/i, `<span id="crumb-title" style="color:var(--text-primary); font-weight:700;">${post.title}</span>`)
+      .replace(/<span\b[^>]*id="post-category-badge"[^>]*>[\s\S]*?<\/span>/i, `<span class="post-badge" id="post-category-badge" itemprop="articleSection">${categoryName}</span>`)
+      .replace(/<time\b[^>]*id="post-date"[^>]*>[\s\S]*?<\/time>/i, `<time id="post-date" itemprop="datePublished" datetime="${post.createdAt}">📅 ${formattedDate}</time>`)
+      .replace(/<span\b[^>]*id="post-read-time"[^>]*>[\s\S]*?<\/span>/i, `<span id="post-read-time">⏱️ ${post.readTime || '4 min read'}</span>`)
+      .replace(/<div\b[^>]*id="post-content"[^>]*>[\s\S]*?<\/div>\s*<!-- ═══════════ IN-ARTICLE DOWNLOADER CTA/i, `<div class="post-body" id="post-content" itemprop="articleBody">\n${post.content || `<p>${post.excerpt}</p>`}\n</div>\n\n          <!-- ═══════════ IN-ARTICLE DOWNLOADER CTA`);
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(html);
+  } catch (err) {
+    console.error('[Blog SSR Error]', err.message);
+    res.sendFile(postHtmlPath);
+  }
+});
+
+// Blog hub route
+app.get('/blog', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'frontend', 'blog.html'));
+});
+
+// Admin panel route with no-cache headers to prevent stale UI
+app.get(['/admin', '/admin.html'], (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.sendFile(path.join(__dirname, '..', 'frontend', 'admin.html'));
+});
+
+// ─── API Routes ───────────────────────────────────────────────────────────────
+app.use('/api/profile',    require('./routes/profile'));
+app.use('/api/stories',    require('./routes/stories'));
+app.use('/api/highlights', require('./routes/highlights'));
+app.use('/api/reels',      require('./routes/reels'));
+app.use('/api/posts',      require('./routes/posts'));
+app.use('/api/download',   require('./routes/download'));
+app.use('/api/auth',       require('./routes/auth'));
+app.use('/api/gather',     require('./routes/gather'));
+app.use('/api/youtube',    require('./routes/youtube'));
+app.use('/api/facebook',   require('./routes/facebook'));
+app.use('/api/social',     require('./routes/social'));
+app.use('/api/blog',       require('./routes/blog'));
+app.use('/api/admin',      require('./routes/admin'));
+app.use('/api/newsletter', require('./routes/newsletter'));
+
 // ─── Serve Frontend Static Files ──────────────────────────────────────────────
 const analyticsService = require('./services/analyticsService');
 
@@ -117,110 +261,6 @@ app.use(express.static(path.join(__dirname, '..', 'frontend'), {
     }
   },
 }));
-
-// ─── API Routes ───────────────────────────────────────────────────────────────
-app.use('/api/profile',    require('./routes/profile'));
-app.use('/api/stories',    require('./routes/stories'));
-app.use('/api/highlights', require('./routes/highlights'));
-app.use('/api/reels',      require('./routes/reels'));
-app.use('/api/posts',      require('./routes/posts'));
-app.use('/api/download',   require('./routes/download'));
-app.use('/api/auth',       require('./routes/auth'));
-app.use('/api/gather',     require('./routes/gather'));
-app.use('/api/youtube',    require('./routes/youtube'));
-app.use('/api/facebook',   require('./routes/facebook'));
-app.use('/api/social',     require('./routes/social'));
-app.use('/api/blog',       require('./routes/blog'));
-app.use('/api/admin',      require('./routes/admin'));
-app.use('/api/newsletter', require('./routes/newsletter'));
-
-// ─── Clean Blog & Admin URL Routes ────────────────────────────────────────────
-const blogService = require('./services/blogService');
-const fs = require('fs');
-
-// Admin panel route with no-cache headers to prevent stale UI
-app.get(['/admin', '/admin.html'], (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, proxy-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  res.sendFile(path.join(__dirname, '..', 'frontend', 'admin.html'));
-});
-
-// Blog hub route
-app.get('/blog', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'frontend', 'blog.html'));
-});
-
-// Single blog post route with SSR SEO Meta Injection
-app.get('/blog/:slug', async (req, res, next) => {
-  const { slug } = req.params;
-  const postHtmlPath = path.join(__dirname, '..', 'frontend', 'blog-post.html');
-
-  try {
-    const post = await blogService.getPostBySlug(slug, true);
-    if (!post || post.status !== 'published') {
-      // Fall back to blog hub or next handler
-      return res.redirect('/blog.html');
-    }
-
-    // Read blog-post.html template
-    let html = await fs.promises.readFile(postHtmlPath, 'utf-8');
-
-    // Dynamic SEO Metadata Injection
-    const title = `${post.seo?.metaTitle || post.title} — MediaVault`;
-    const desc = (post.seo?.metaDescription || post.excerpt || '').replace(/"/g, '&quot;');
-    const pageUrl = `https://mediavault.social/blog/${post.slug}`;
-    const imgUrl = post.coverImage || 'https://mediavault.social/assets/banner.jpg';
-    const keywords = post.seo?.keywords || (Array.isArray(post.tags) ? post.tags.join(', ') : 'video downloader, instagram reel');
-
-    const schemaLd = {
-      "@context": "https://schema.org",
-      "@type": "BlogPosting",
-      "mainEntityOfPage": {
-        "@type": "WebPage",
-        "@id": pageUrl
-      },
-      "headline": post.title,
-      "description": desc,
-      "image": [imgUrl],
-      "datePublished": post.createdAt,
-      "dateModified": post.updatedAt || post.createdAt,
-      "author": {
-        "@type": "Person",
-        "name": post.author || "MediaVault Team"
-      },
-      "publisher": {
-        "@type": "Organization",
-        "name": "MediaVault",
-        "logo": {
-          "@type": "ImageObject",
-          "url": "https://mediavault.social/assets/banner.jpg"
-        }
-      }
-    };
-
-    // Replace meta tags in HTML template
-    html = html
-      .replace(/<title>.*?<\/title>/i, `<title>${title}</title>`)
-      .replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${desc}" />`)
-      .replace(/<meta name="keywords" content=".*?" \/>/i, `<meta name="keywords" content="${keywords}" />`)
-      .replace(/<link rel="canonical" href=".*?" \/>/i, `<link rel="canonical" href="${pageUrl}" />`)
-      .replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${title}" />`)
-      .replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${desc}" />`)
-      .replace(/<meta property="og:url" content=".*?" \/>/i, `<meta property="og:url" content="${pageUrl}" />`)
-      .replace(/<meta property="og:image" content=".*?" \/>/i, `<meta property="og:image" content="${imgUrl}" />`)
-      .replace(/<meta name="twitter:title" content=".*?" \/>/i, `<meta name="twitter:title" content="${title}" />`)
-      .replace(/<meta name="twitter:description" content=".*?" \/>/i, `<meta name="twitter:description" content="${desc}" />`)
-      .replace(/<meta name="twitter:image" content=".*?" \/>/i, `<meta name="twitter:image" content="${imgUrl}" />`)
-      .replace(/<!-- SSR_SCHEMA_PLACEHOLDER -->/, `<script type="application/ld+json">${JSON.stringify(schemaLd)}</script>`);
-
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.send(html);
-  } catch (err) {
-    console.error('[Blog SSR Error]', err.message);
-    res.sendFile(postHtmlPath);
-  }
-});
 
 // ─── Sitemap Index ───────────────────────────────────────────────────────────
 app.get('/sitemap-index.xml', (req, res) => {

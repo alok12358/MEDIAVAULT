@@ -80,8 +80,8 @@ async function loadPostDetails() {
  * Render Post into DOM
  */
 function renderPost(post, relatedPosts) {
-  // Page Title & Meta
-  document.title = `${post.seo?.metaTitle || post.title} — MediaVault`;
+  // Dynamic SEO Meta Tags, Canonical Link & Schema.org JSON-LD
+  updatePostSeoAndSchema(post);
 
   // Breadcrumbs
   const crumbCategory = document.getElementById('crumb-category');
@@ -123,6 +123,7 @@ function renderPost(post, relatedPosts) {
       year: 'numeric'
     });
     postDate.textContent = `📅 ${formattedDate}`;
+    postDate.setAttribute('datetime', post.createdAt);
   }
 
   if (postReadTime) postReadTime.textContent = `⏱️ ${post.readTime || '4 min read'}`;
@@ -178,7 +179,183 @@ function renderPost(post, relatedPosts) {
 }
 
 /**
- * Generate Sticky Table of Contents
+ * Dynamic Client-Side SEO & Schema.org JSON-LD Injector
+ */
+function updatePostSeoAndSchema(post) {
+  const canonicalUrl = post.seo?.canonicalUrl || `https://mediavault.social/blog/${post.slug}`;
+  const metaTitle = post.seo?.metaTitle || `${post.title} — MediaVault`;
+  const metaDesc = post.seo?.metaDescription || post.excerpt || '';
+  const keywords = post.seo?.keywords || (Array.isArray(post.tags) ? post.tags.join(', ') : '');
+  const ogImg = post.seo?.ogImage || post.coverImage || 'https://mediavault.social/assets/banner.jpg';
+  const schemaType = post.seo?.schemaType || 'BlogPosting';
+
+  // 1. Page Title
+  document.title = metaTitle.includes('MediaVault') ? metaTitle : `${metaTitle} — MediaVault`;
+
+  // 2. Canonical Link
+  let canonicalEl = document.querySelector('link[rel="canonical"]');
+  if (!canonicalEl) {
+    canonicalEl = document.createElement('link');
+    canonicalEl.setAttribute('rel', 'canonical');
+    document.head.appendChild(canonicalEl);
+  }
+  canonicalEl.setAttribute('href', canonicalUrl);
+
+  // 3. Helper to update or set meta
+  const setMeta = (name, content, isProp = false) => {
+    if (!content) return;
+    const selector = isProp ? `meta[property="${name}"]` : `meta[name="${name}"]`;
+    let meta = document.querySelector(selector);
+    if (!meta) {
+      meta = document.createElement('meta');
+      if (isProp) meta.setAttribute('property', name);
+      else meta.setAttribute('name', name);
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', content);
+  };
+
+  setMeta('description', metaDesc);
+  if (keywords) setMeta('keywords', keywords);
+
+  // Open Graph
+  setMeta('og:title', metaTitle, true);
+  setMeta('og:description', metaDesc, true);
+  setMeta('og:image', ogImg, true);
+  setMeta('og:url', canonicalUrl, true);
+  setMeta('og:type', 'article', true);
+
+  // Twitter
+  setMeta('twitter:card', 'summary_large_image');
+  setMeta('twitter:title', metaTitle);
+  setMeta('twitter:description', metaDesc);
+  setMeta('twitter:image', ogImg);
+
+  // 4. Schema.org JSON-LD
+  let schemaEl = document.getElementById('post-schema-jsonld');
+  if (!schemaEl) {
+    schemaEl = document.createElement('script');
+    schemaEl.id = 'post-schema-jsonld';
+    schemaEl.type = 'application/ld+json';
+    document.head.appendChild(schemaEl);
+  }
+
+  const jsonLdGraph = [
+    {
+      "@context": "https://schema.org",
+      "@type": schemaType,
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": canonicalUrl
+      },
+      "headline": post.title,
+      "description": metaDesc,
+      "image": [ogImg],
+      "datePublished": post.createdAt,
+      "dateModified": post.updatedAt || post.createdAt,
+      "author": {
+        "@type": "Person",
+        "name": post.author || "MediaVault Team",
+        "jobTitle": post.authorRole || "Social Media Specialist"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "MediaVault",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://mediavault.social/assets/banner.jpg"
+        }
+      },
+      "keywords": keywords
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://mediavault.social"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Blog",
+          "item": "https://mediavault.social/blog"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": post.title,
+          "item": canonicalUrl
+        }
+      ]
+    }
+  ];
+
+  // Auto-detect FAQ in post content
+  const faqItems = extractFaqItems(post.content);
+  if (faqItems.length > 0) {
+    jsonLdGraph.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": faqItems.map(item => ({
+        "@type": "Question",
+        "name": item.question,
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": item.answer
+        }
+      }))
+    });
+  }
+
+  schemaEl.textContent = JSON.stringify(jsonLdGraph);
+
+  // Clean URL in browser address bar without page reload
+  if (window.location.pathname !== `/blog/${post.slug}`) {
+    window.history.replaceState({ slug: post.slug }, '', `/blog/${post.slug}`);
+  }
+}
+
+/**
+ * Extract FAQ items from post HTML for FAQPage Schema
+ */
+function extractFaqItems(html) {
+  if (!html) return [];
+  const items = [];
+  const temp = document.createElement('div');
+  temp.innerHTML = html;
+
+  const faqDivs = temp.querySelectorAll('.faq-item');
+  if (faqDivs.length > 0) {
+    faqDivs.forEach(div => {
+      const qEl = div.querySelector('h2, h3, h4, strong');
+      const aEl = div.querySelector('p');
+      if (qEl && aEl) {
+        const q = qEl.textContent.replace(/^[Qq]:\s*/, '').trim();
+        const a = aEl.textContent.replace(/^[Aa]:\s*/, '').trim();
+        if (q && a) items.push({ question: q, answer: a });
+      }
+    });
+  }
+
+  if (items.length === 0) {
+    const details = temp.querySelectorAll('details');
+    details.forEach(d => {
+      const q = d.querySelector('summary')?.textContent?.trim();
+      const p = d.querySelector('p');
+      const a = p ? p.textContent.trim() : d.textContent.replace(q || '', '').trim();
+      if (q && a) items.push({ question: q, answer: a });
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Generate Sticky Table of Contents with SEO Anchor Slugs
  */
 function generateTableOfContents() {
   const contentEl = document.getElementById('post-content');
@@ -194,8 +371,16 @@ function generateTableOfContents() {
 
   let tocHtml = '';
   headings.forEach((h, index) => {
-    const id = `heading-${index}`;
+    // Generate clean semantic anchor id for Google rich section snippets
+    const cleanId = h.textContent
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .substring(0, 50);
+    const id = h.id || cleanId || `heading-${index}`;
     h.id = id;
+
     const isSub = h.tagName.toLowerCase() === 'h3';
     const paddingLeft = isSub ? '16px' : '0px';
 
@@ -229,7 +414,7 @@ function generateTableOfContents() {
 }
 
 /**
- * Render Related Posts Grid
+ * Render Related Posts Grid with Semantic Microdata
  */
 function renderRelatedPosts(related) {
   const grid = document.getElementById('related-posts-grid');
@@ -243,13 +428,15 @@ function renderRelatedPosts(related) {
   let html = '';
   related.slice(0, 3).forEach(p => {
     html += `
-      <article class="post-card">
+      <article class="post-card" itemscope itemtype="https://schema.org/BlogPosting">
+        <meta itemprop="headline" content="${escHtml(p.title)}" />
+        <link itemprop="url" href="/blog/${p.slug}" />
         <a href="/blog/${p.slug}" class="post-card-thumb" style="height:150px;">
-          <img src="${p.coverImage}" alt="${p.title}" loading="lazy" />
+          <img src="${p.coverImage}" alt="${escHtml(p.title)}" itemprop="image" loading="lazy" />
         </a>
         <div class="post-card-body" style="padding: 12px 16px;">
           <a href="/blog/${p.slug}" style="text-decoration:none;">
-            <h4 class="post-card-title" style="font-size:14.5px;">${p.title}</h4>
+            <h4 class="post-card-title" style="font-size:14.5px;">${escHtml(p.title)}</h4>
           </a>
           <div style="font-size:12px; color:var(--text-muted); margin-top:8px;">
             <span>⏱️ ${p.readTime || '3 min'}</span> • <span>👁️ ${p.views || 0}</span>

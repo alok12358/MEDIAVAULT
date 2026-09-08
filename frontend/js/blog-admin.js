@@ -1203,6 +1203,13 @@ window.admEditPost = async function(id) {
         setVal('adm-seo-title', p.seo.metaTitle || '');
         setVal('adm-seo-desc', p.seo.metaDescription || '');
         setVal('adm-seo-kw', p.seo.keywords || '');
+        setVal('adm-seo-schema', p.seo.schemaType || 'BlogPosting');
+        setVal('adm-seo-canonical', p.seo.canonicalUrl || '');
+        setVal('adm-seo-og-image', p.seo.ogImage || '');
+      } else {
+        setVal('adm-seo-schema', 'BlogPosting');
+        setVal('adm-seo-canonical', '');
+        setVal('adm-seo-og-image', '');
       }
 
       setText('adm-editor-heading', '✍️ Edit Blog Post');
@@ -1303,6 +1310,9 @@ window.admResetEditor = function() {
   admCurrentEditId = null;
   setVal('adm-edit-id', '');
   document.getElementById('adm-post-form')?.reset();
+  setVal('adm-seo-schema', 'BlogPosting');
+  setVal('adm-seo-canonical', '');
+  setVal('adm-seo-og-image', '');
   setVal('adm-author', 'MediaVault Team');
   setVal('adm-role', 'Social Media Specialist');
   setText('adm-editor-heading', '✍️ Create New Blog Post');
@@ -1866,7 +1876,10 @@ window.admHandleSave = async function() {
     seo: {
       metaTitle: document.getElementById('adm-seo-title')?.value.trim() || title,
       metaDescription: document.getElementById('adm-seo-desc')?.value.trim() || '',
-      keywords: document.getElementById('adm-seo-kw')?.value.trim() || ''
+      keywords: document.getElementById('adm-seo-kw')?.value.trim() || '',
+      schemaType: document.getElementById('adm-seo-schema')?.value || 'BlogPosting',
+      canonicalUrl: document.getElementById('adm-seo-canonical')?.value.trim() || '',
+      ogImage: document.getElementById('adm-seo-og-image')?.value.trim() || ''
     }
   };
 

@@ -282,13 +282,13 @@ async function fetchFastOEmbedInfo(url) {
       webpageUrl: canonical,
       resolvedUrl: canonical,
       qualities: [
-        { formatId: '2160p', label: '4K Ultra HD', quality: '4K Ultra HD (2160p)', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
-        { formatId: '1440p', label: '1440p 2K', quality: '1440p QHD 2K', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
-        { formatId: '1080p', label: '1080p Full HD', quality: '1080p Full HD (60FPS)', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
-        { formatId: '720p', label: '720p HD', quality: '720p HD (Clear)', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
-        { formatId: '480p', label: '480p', quality: '480p Standard', container: 'mp4', type: 'video', isProgressive: false, ext: 'mp4' },
-        { formatId: '360p', label: '360p (Fast)', quality: '360p Fast Download', container: 'mp4', type: 'video', isProgressive: true, ext: 'mp4' },
-        { formatId: 'mp3_best', label: 'Audio Only', quality: '320kbps MP3 (HQ Audio Track)', container: 'mp3', type: 'audio', ext: 'mp3' },
+        { formatId: '2160p', label: '4K Ultra HD', quality: '4K Ultra HD (2160p Merged)', container: 'mp4', type: 'video', isProgressive: false, isInstant: false, ext: 'mp4' },
+        { formatId: '1440p', label: '1440p 2K', quality: '1440p QHD 2K (Merged)', container: 'mp4', type: 'video', isProgressive: false, isInstant: false, ext: 'mp4' },
+        { formatId: '1080p', label: '1080p Full HD', quality: '1080p Full HD (60FPS Merged)', container: 'mp4', type: 'video', isProgressive: false, isInstant: false, ext: 'mp4' },
+        { formatId: '720p_instant', label: '720p HD (Instant)', quality: '720p HD — Starts in 1s (Zero Wait)', container: 'mp4', type: 'video', isProgressive: true, isInstant: true, ext: 'mp4' },
+        { formatId: '480p', label: '480p', quality: '480p Standard (Merged)', container: 'mp4', type: 'video', isProgressive: false, isInstant: false, ext: 'mp4' },
+        { formatId: '360p_instant', label: '360p (Instant)', quality: '360p Fast — Starts in 1s (Zero Wait)', container: 'mp4', type: 'video', isProgressive: true, isInstant: true, ext: 'mp4' },
+        { formatId: 'mp3_best', label: 'Audio (MP3)', quality: '320kbps MP3 (HQ Audio Track)', container: 'mp3', type: 'audio', isInstant: true, ext: 'mp3' },
       ],
     };
   } catch (_) {
@@ -549,12 +549,12 @@ function extractQualities(formats) {
 
   // Guarantee standard options (4K, 2K, 1080p, 720p, 480p, 360p) so the user always has all choices:
   const standardTiers = [
-    { label: '2160p', targetH: 2160, title: '4K Ultra HD' },
-    { label: '1440p', targetH: 1440, title: '1440p 2K QHD' },
-    { label: '1080p', targetH: 1080, title: '1080p Full HD' },
-    { label: '720p',  targetH: 720,  title: '720p HD' },
-    { label: '480p',  targetH: 480,  title: '480p SD' },
-    { label: '360p',  targetH: 360,  title: '360p Fast' },
+    { label: '2160p', targetH: 2160, title: '4K Ultra HD', isInstant: false },
+    { label: '1440p', targetH: 1440, title: '1440p 2K QHD', isInstant: false },
+    { label: '1080p', targetH: 1080, title: '1080p Full HD', isInstant: false },
+    { label: '720p',  targetH: 720,  title: '720p HD (Instant Stream)', isInstant: true },
+    { label: '480p',  targetH: 480,  title: '480p SD', isInstant: false },
+    { label: '360p',  targetH: 360,  title: '360p Fast (Starts in 1s)', isInstant: true },
   ];
 
   for (const tier of standardTiers) {
@@ -566,11 +566,19 @@ function extractQualities(formats) {
         quality: tier.title,
         container: 'mp4',
         type: 'video',
+        isInstant: tier.isInstant,
         size: null,
         ext: 'mp4',
       });
     }
   }
+
+  // Ensure isInstant flag is set on all items
+  qualities.forEach(q => {
+    if (q.isInstant === undefined) {
+      q.isInstant = q.type === 'audio' || q.label === '720p' || q.label === '360p' || q.formatId === '720p_instant' || q.formatId === '360p_instant';
+    }
+  });
 
   // Sort qualities descending by resolution
   qualities.sort((a, b) => {
@@ -586,6 +594,7 @@ function extractQualities(formats) {
     quality:   '320kbps MP3 (HQ Audio Track)',
     container: 'mp3',
     type:      'audio',
+    isInstant: true,
     size:      null,
     ext:       'mp3',
   });
@@ -652,13 +661,15 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       '-o', tempTemplate,
     ];
 
+    const is4K = !isAudio && formatId && (String(formatId).includes('2160') || String(formatId).includes('4k') || String(formatId).includes('1440') || String(formatId).includes('2k'));
+    const mergeFormat = is4K ? 'mkv' : 'mp4';
     if (isAudio) {
       args.push('-f', formatSelector, '-x', '--audio-format', 'mp3', '--audio-quality', '0');
     } else {
       args.push(
         '-f', formatSelector,
-        '--merge-output-format', 'mp4',
-        '--postprocessor-args', 'ffmpeg:-movflags +faststart'
+        '--merge-output-format', mergeFormat,
+        ...(is4K ? [] : ['--postprocessor-args', 'ffmpeg:-movflags +faststart'])
       );
     }
 
@@ -819,28 +830,35 @@ function buildFormatSelector(formatId, isAudio) {
   if (isAudio) {
     return 'bestaudio/140/251/18/best';
   }
-  const aacAudio = '(140/bestaudio[ext=m4a]/bestaudio)';
+  const aacAudio = '(140/bestaudio[ext=m4a]/bestaudio/best)';
   if (!formatId) {
-    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/best[height<=1080]/best`;
+    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/22/best[height<=720]/best`;
   }
   const f = String(formatId).toLowerCase();
+
+  // Instant / Progressive Formats (Starts in 1-2s in browser, zero merge wait!)
+  if (f === '720p_instant' || f === '720p_fast') {
+    return `22/best[height<=720][ext=mp4]/best[height<=720]/bestvideo[height<=720]+${aacAudio}/best`;
+  }
+  if (f === '360p_instant' || f === '360p' || f === '18') {
+    return `18/best[height<=360][ext=mp4]/best[height<=360]/bestvideo[height<=360]+${aacAudio}/best`;
+  }
+
+  // Standard Tiers (High Quality Merged)
   if (f.includes('2160') || f.includes('4k')) {
-    return `bestvideo[height<=2160][vcodec^=vp9]+${aacAudio}/bestvideo[height<=2160]+${aacAudio}/best[height<=2160]/best`;
+    return `bestvideo[height<=2160]+${aacAudio}/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best`;
   }
   if (f.includes('1440') || f.includes('2k')) {
-    return `bestvideo[height<=1440][vcodec^=vp9]+${aacAudio}/bestvideo[height<=1440]+${aacAudio}/best[height<=1440]/best`;
+    return `bestvideo[height<=1440]+${aacAudio}/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best`;
   }
   if (f.includes('1080')) {
-    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/best[height<=1080]/best`;
+    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best`;
   }
   if (f.includes('720')) {
-    return `bestvideo[height<=720][vcodec^=avc1]+${aacAudio}/bestvideo[height<=720]+${aacAudio}/best[height<=720]/best`;
+    return `22/best[height<=720][ext=mp4]/bestvideo[height<=720]+${aacAudio}/best[height<=720]/best`;
   }
   if (f.includes('480')) {
-    return `bestvideo[height<=480][vcodec^=avc1]+${aacAudio}/bestvideo[height<=480]+${aacAudio}/best[height<=480]/best`;
-  }
-  if (f.includes('360')) {
-    return `bestvideo[height<=360][vcodec^=avc1]+${aacAudio}/bestvideo[height<=360]+${aacAudio}/18/best[height<=360]/best`;
+    return `bestvideo[height<=480]+${aacAudio}/best[height<=480]/best`;
   }
   if (formatId.includes('+')) {
     return `${formatId}/bestvideo+${aacAudio}/best`;
@@ -900,7 +918,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
     ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
     ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-    '--socket-timeout', '35',
+    '--socket-timeout', '45',
     '--concurrent-fragments', '8',
     '--buffer-size', '1024K',
   ];
@@ -910,7 +928,12 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   } else if (is4K) {
     args.push('-f', formatSelector, '--merge-output-format', 'mkv', '-o', '-');
   } else {
-    args.push('-f', formatSelector, '--merge-output-format', 'mp4', '-o', '-');
+    args.push(
+      '-f', formatSelector,
+      '--merge-output-format', 'mp4',
+      '--postprocessor-args', 'ffmpeg:-movflags frag_keyframe+empty_moov+default_base_moof',
+      '-o', '-'
+    );
   }
 
   args.push('--', url);
@@ -941,6 +964,9 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
         'X-Accel-Buffering': 'no',
         'Cache-Control': 'no-cache, no-transform',
       });
+      if (typeof res.flushHeaders === 'function') {
+        res.flushHeaders();
+      }
     }
 
     proc.stdout.on('data', (chunk) => {
@@ -968,7 +994,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
         try { proc.kill('SIGKILL'); } catch (_) {}
         reject(new Error('Streaming timed out before data could be transferred.'));
       }
-    }, 40000);
+    }, 20000);
 
     proc.on('error', (err) => {
       clearTimeout(timeout);

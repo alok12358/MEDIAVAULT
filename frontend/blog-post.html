@@ -234,118 +234,141 @@
   </div>
 </nav>
 
-  <!-- ═══════════ POST HEADER ═══════════ -->
-  <header class="container post-header">
-    <div class="post-breadcrumbs" id="post-breadcrumbs">
-      <a href="/">Home</a> <span>›</span>
-      <a href="/blog">Blog</a> <span>›</span>
-      <a href="/blog" id="crumb-category">Category</a> <span>›</span>
-      <span id="crumb-title" style="color:var(--text-primary); font-weight:700;">Loading...</span>
-    </div>
-
-    <span class="post-badge" id="post-category-badge">Guide</span>
-    <h1 id="post-title">Loading Article...</h1>
-
-    <div class="post-header-meta">
-      <div class="author-pill">
-        <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80" alt="Author" class="author-avatar" id="author-avatar" />
-        <div>
-          <div id="author-name" style="font-weight:700; color:var(--text-primary);">MediaVault Team</div>
-          <div id="author-role" style="font-size:11px; color:var(--text-muted);">Content Team</div>
-        </div>
-      </div>
-      <span>•</span>
-      <span id="post-date">📅 ...</span>
-      <span>•</span>
-      <span id="post-read-time">⏱️ 4 min read</span>
-      <span>•</span>
-      <span id="post-views">👁️ 0 views</span>
-    </div>
-  </header>
-
   <!-- ═══════════ MAIN ARTICLE LAYOUT ═══════════ -->
   <main class="container">
-    <!-- Featured Image -->
-    <img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='600' fill='%23e2e8f0'></svg>" alt="Cover" class="post-featured-image" id="post-cover" />
+    <article class="post-article" itemscope itemtype="https://schema.org/BlogPosting">
 
-    <div class="post-layout">
-      <!-- Article Content -->
-      <article class="post-body-wrap">
-        
-        <!-- Post Body Content -->
-        <div class="post-body" id="post-content">
-          <p>Loading post content...</p>
-        </div>
+      <!-- Breadcrumbs with Schema.org Microdata -->
+      <nav class="post-breadcrumbs" id="post-breadcrumbs" aria-label="Breadcrumb">
+        <ol itemscope itemtype="https://schema.org/BreadcrumbList" style="display:flex; align-items:center; gap:6px; list-style:none; padding:0; margin:0 0 16px 0; flex-wrap:wrap; font-size:13px;">
+          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+            <a href="/" itemprop="item"><span itemprop="name">Home</span></a>
+            <meta itemprop="position" content="1" />
+          </li>
+          <span aria-hidden="true" style="color:var(--text-muted);">›</span>
+          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+            <a href="/blog" itemprop="item"><span itemprop="name">Blog</span></a>
+            <meta itemprop="position" content="2" />
+          </li>
+          <span aria-hidden="true" style="color:var(--text-muted);">›</span>
+          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+            <a href="/blog" id="crumb-category" itemprop="item"><span itemprop="name">Category</span></a>
+            <meta itemprop="position" content="3" />
+          </li>
+          <span aria-hidden="true" style="color:var(--text-muted);">›</span>
+          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+            <span id="crumb-title" itemprop="name" style="color:var(--text-primary); font-weight:700;">Loading...</span>
+            <meta itemprop="position" content="4" />
+          </li>
+        </ol>
+      </nav>
 
-        <!-- ═══════════ IN-ARTICLE DOWNLOADER CTA (CROSS-TRAFFIC ENGINE) ═══════════ -->
-        <div class="blog-cta-box" id="article-downloader-box">
-          <h3>⚡ Download Social Videos with Audio Free</h3>
-          <p>Loved this guide? Try our lightning-fast, watermark-free downloader tool right now without leaving this page.</p>
-          <div class="blog-cta-input-wrap">
-            <input type="url" id="in-article-url" placeholder="Paste Instagram Reel, YouTube or TikTok link..." />
-            <button type="button" onclick="window.handleInArticleDownload()">Download HD 🚀</button>
+      <!-- ═══════════ POST HEADER ═══════════ -->
+      <header class="post-header">
+        <span class="post-badge" id="post-category-badge" itemprop="articleSection">Guide</span>
+        <h1 id="post-title" itemprop="headline">Loading Article...</h1>
+
+        <div class="post-header-meta">
+          <div class="author-pill" itemprop="author" itemscope itemtype="https://schema.org/Person">
+            <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80" alt="Author" class="author-avatar" id="author-avatar" itemprop="image" />
+            <div>
+              <div id="author-name" itemprop="name" style="font-weight:700; color:var(--text-primary);">MediaVault Team</div>
+              <div id="author-role" itemprop="jobTitle" style="font-size:11px; color:var(--text-muted);">Content Specialist</div>
+            </div>
           </div>
+          <span>•</span>
+          <time id="post-date" itemprop="datePublished">📅 ...</time>
+          <span>•</span>
+          <span id="post-read-time">⏱️ 4 min read</span>
+          <span>•</span>
+          <span id="post-views">👁️ 0 views</span>
         </div>
+      </header>
 
-        <!-- Tags List -->
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:var(--space-xl) 0;" id="post-tags-wrap">
-          <span style="font-size:12px; font-weight:700; color:var(--text-muted);">TAGS:</span>
-          <!-- Populated via JS -->
-        </div>
+      <!-- Featured Image -->
+      <div class="post-cover-wrap" style="margin-bottom:var(--space-xl);">
+        <img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='600' fill='%23e2e8f0'></svg>" alt="Cover" class="post-featured-image" id="post-cover" itemprop="image" loading="eager" decoding="async" />
+      </div>
 
-        <!-- Reaction Widget -->
-        <div id="post-reactions"></div>
-
-        <!-- Next / Previous Navigation -->
-        <div id="post-next-prev-wrap"></div>
-
-        <!-- Social Share Bar -->
-        <div class="post-share-bar">
-          <span>📢 Share this guide:</span>
-          <button class="share-btn whatsapp" onclick="window.sharePost('whatsapp')">💬 WhatsApp</button>
-          <button class="share-btn twitter" onclick="window.sharePost('twitter')">🐦 X / Twitter</button>
-          <button class="share-btn facebook" onclick="window.sharePost('facebook')">📘 Facebook</button>
-          <button class="share-btn copy" onclick="window.sharePost('copy')">🔗 Copy Link</button>
-        </div>
-
-        <!-- Author Bio Card -->
-        <div class="author-card">
-          <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80" alt="Author" class="author-card-avatar" id="bio-avatar" />
-          <div class="author-card-info">
-            <h4 id="bio-name">MediaVault Editorial Team</h4>
-            <span id="bio-role">Video &amp; Social Media Specialists</span>
-            <p id="bio-desc">
-              Dedicated to bringing you verified tutorials, technical breakdowns, and algorithm updates to help you get the most out of your digital media.
-            </p>
+      <div class="post-layout">
+        <!-- Article Content -->
+        <div class="post-body-wrap">
+          
+          <!-- Post Body Content -->
+          <div class="post-body" id="post-content" itemprop="articleBody">
+            <p>Loading post content...</p>
           </div>
-        </div>
 
-        <!-- Related Posts Section -->
-        <section style="margin-top:var(--space-3xl);">
-          <h3 style="font-size:20px; font-weight:800; margin-bottom:var(--space-lg);">Recommended Articles</h3>
-          <div class="posts-grid" id="related-posts-grid">
+          <!-- ═══════════ IN-ARTICLE DOWNLOADER CTA (CROSS-TRAFFIC ENGINE) ═══════════ -->
+          <div class="blog-cta-box" id="article-downloader-box">
+            <h3>⚡ Download Social Videos with Audio Free</h3>
+            <p>Loved this guide? Try our lightning-fast, watermark-free downloader tool right now without leaving this page.</p>
+            <div class="blog-cta-input-wrap">
+              <input type="url" id="in-article-url" placeholder="Paste Instagram Reel, YouTube or TikTok link..." aria-label="Paste video URL" />
+              <button type="button" onclick="window.handleInArticleDownload()">Download HD 🚀</button>
+            </div>
+          </div>
+
+          <!-- Tags List -->
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:var(--space-xl) 0;" id="post-tags-wrap">
+            <span style="font-size:12px; font-weight:700; color:var(--text-muted);">TAGS:</span>
             <!-- Populated via JS -->
           </div>
-        </section>
 
-      </article>
+          <!-- Reaction Widget -->
+          <div id="post-reactions"></div>
 
-      <!-- Sticky Table of Contents Sidebar -->
-      <aside>
-        <div class="toc-sidebar" id="toc-sidebar">
-          <div class="toc-title">📑 Table of Contents</div>
-          <ul class="toc-list" id="toc-list">
-            <li><span style="color:var(--text-muted);">Generating outline...</span></li>
-          </ul>
+          <!-- Next / Previous Navigation -->
+          <div id="post-next-prev-wrap"></div>
 
-          <div style="margin-top:var(--space-lg); padding-top:var(--space-md); border-top:1px solid var(--border-subtle); text-align:center;">
-            <a href="/" class="btn btn-primary btn-sm w-full" style="display:inline-block; text-decoration:none;">
-              🚀 Open Video Downloader
-            </a>
+          <!-- Social Share Bar -->
+          <div class="post-share-bar">
+            <span>📢 Share this guide:</span>
+            <button class="share-btn whatsapp" onclick="window.sharePost('whatsapp')" aria-label="Share on WhatsApp">💬 WhatsApp</button>
+            <button class="share-btn twitter" onclick="window.sharePost('twitter')" aria-label="Share on X / Twitter">🐦 X / Twitter</button>
+            <button class="share-btn facebook" onclick="window.sharePost('facebook')" aria-label="Share on Facebook">📘 Facebook</button>
+            <button class="share-btn copy" onclick="window.sharePost('copy')" aria-label="Copy article link">🔗 Copy Link</button>
           </div>
+
+          <!-- Author Bio Card -->
+          <div class="author-card">
+            <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80" alt="Author" class="author-card-avatar" id="bio-avatar" />
+            <div class="author-card-info">
+              <h4 id="bio-name">MediaVault Editorial Team</h4>
+              <span id="bio-role">Video &amp; Social Media Specialists</span>
+              <p id="bio-desc">
+                Dedicated to bringing you verified tutorials, technical breakdowns, and algorithm updates to help you get the most out of your digital media.
+              </p>
+            </div>
+          </div>
+
+          <!-- Related Posts Section -->
+          <section style="margin-top:var(--space-3xl);" aria-label="Recommended Articles">
+            <h3 style="font-size:20px; font-weight:800; margin-bottom:var(--space-lg);">Recommended Articles</h3>
+            <div class="posts-grid" id="related-posts-grid">
+              <!-- Populated via JS -->
+            </div>
+          </section>
+
         </div>
-      </aside>
-    </div>
+
+        <!-- Sticky Table of Contents Sidebar -->
+        <aside aria-label="Table of contents and shortcuts">
+          <nav class="toc-sidebar" id="toc-sidebar" aria-label="Table of contents">
+            <div class="toc-title">📑 Table of Contents</div>
+            <ul class="toc-list" id="toc-list">
+              <li><span style="color:var(--text-muted);">Generating outline...</span></li>
+            </ul>
+
+            <div style="margin-top:var(--space-lg); padding-top:var(--space-md); border-top:1px solid var(--border-subtle); text-align:center;">
+              <a href="/" class="btn btn-primary btn-sm w-full" style="display:inline-block; text-decoration:none;">
+                🚀 Open Video Downloader
+              </a>
+            </div>
+          </nav>
+        </aside>
+      </div>
+    </article>
   </main>
 
   <!-- ═══════════ FOOTER ═══════════ -->

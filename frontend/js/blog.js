@@ -111,26 +111,32 @@ async function loadFeaturedPost() {
       });
 
       container.innerHTML = `
-        <a href="/blog/${p.slug}" class="featured-card">
-          <div class="featured-img-wrap">
-            <img src="${p.coverImage}" alt="${p.title}" loading="lazy" />
-          </div>
-          <div class="featured-content">
-            <span class="post-badge">⭐ Top Featured Story</span>
-            <h2>${p.title}</h2>
-            <p>${p.excerpt}</p>
-            <div class="post-meta">
-              <div class="author-pill">
-                <img src="${p.authorAvatar}" alt="${p.author}" class="author-avatar" />
-                <span>${p.author}</span>
-              </div>
-              <span>•</span>
-              <span>📅 ${formattedDate}</span>
-              <span>•</span>
-              <span>⏱️ ${p.readTime || '4 min read'}</span>
+        <article class="featured-card-article" itemscope itemtype="https://schema.org/BlogPosting">
+          <meta itemprop="headline" content="${escHtml(p.title)}" />
+          <meta itemprop="description" content="${escHtml(p.excerpt)}" />
+          <meta itemprop="datePublished" content="${p.createdAt}" />
+          <link itemprop="url" href="/blog/${p.slug}" />
+          <a href="/blog/${p.slug}" class="featured-card">
+            <div class="featured-img-wrap">
+              <img src="${p.coverImage}" alt="${escHtml(p.title)}" itemprop="image" loading="lazy" />
             </div>
-          </div>
-        </a>
+            <div class="featured-content">
+              <span class="post-badge">⭐ Top Featured Story</span>
+              <h2>${escHtml(p.title)}</h2>
+              <p>${escHtml(p.excerpt)}</p>
+              <div class="post-meta">
+                <div class="author-pill" itemprop="author" itemscope itemtype="https://schema.org/Person">
+                  <img src="${p.authorAvatar}" alt="${escHtml(p.author)}" class="author-avatar" />
+                  <span itemprop="name">${escHtml(p.author)}</span>
+                </div>
+                <span>•</span>
+                <span>📅 <time datetime="${p.createdAt}">${formattedDate}</time></span>
+                <span>•</span>
+                <span>⏱️ ${p.readTime || '4 min read'}</span>
+              </div>
+            </div>
+          </a>
+        </article>
       `;
       container.style.display = 'block';
     } else {
@@ -184,22 +190,26 @@ async function loadPosts() {
       });
 
       cardsHtml += `
-        <article class="post-card">
+        <article class="post-card" itemscope itemtype="https://schema.org/BlogPosting">
+          <meta itemprop="headline" content="${escHtml(p.title)}" />
+          <meta itemprop="description" content="${escHtml(p.excerpt)}" />
+          <meta itemprop="datePublished" content="${p.createdAt}" />
+          <link itemprop="url" href="/blog/${p.slug}" />
           <a href="/blog/${p.slug}" class="post-card-thumb">
-            <img src="${p.coverImage}" alt="${p.title}" loading="lazy" />
+            <img src="${p.coverImage}" alt="${escHtml(p.title)}" itemprop="image" loading="lazy" />
           </a>
           <div class="post-card-body">
             <div style="margin-bottom:8px;">
               <span class="post-badge" style="font-size:10px; padding:2px 8px;">${p.category ? p.category.replace('-', ' ') : 'Guide'}</span>
             </div>
             <a href="/blog/${p.slug}" style="text-decoration:none;">
-              <h3 class="post-card-title">${p.title}</h3>
+              <h3 class="post-card-title">${escHtml(p.title)}</h3>
             </a>
-            <p class="post-card-excerpt">${p.excerpt}</p>
+            <p class="post-card-excerpt" itemprop="abstract">${escHtml(p.excerpt)}</p>
             <div class="post-card-footer">
-              <div class="author-pill">
-                <img src="${p.authorAvatar}" alt="${p.author}" class="author-avatar" />
-                <span>${p.author}</span>
+              <div class="author-pill" itemprop="author" itemscope itemtype="https://schema.org/Person">
+                <img src="${p.authorAvatar}" alt="${escHtml(p.author)}" class="author-avatar" />
+                <span itemprop="name">${escHtml(p.author)}</span>
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 <span>⏱️ ${p.readTime || '3 min'}</span>

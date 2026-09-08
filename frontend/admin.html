@@ -790,9 +790,31 @@
                         <textarea class="adm-textarea" id="adm-seo-desc" rows="3" placeholder="Keyword-rich description for Google snippets" oninput="admUpdateSerp(); admUpdateCharCount('adm-seo-desc', 'adm-seo-desc-count', 160); admCalculateSeoScore();"></textarea>
                       </div>
 
-                      <div class="adm-form-group" style="margin-bottom:0;">
+                      <div class="adm-form-group">
+                        <label class="adm-label" for="adm-seo-schema">Schema.org Structured Data Type</label>
+                        <select class="adm-select" id="adm-seo-schema">
+                          <option value="BlogPosting" selected>📝 BlogPosting (Google Blog Standard)</option>
+                          <option value="Article">📰 Article (News &amp; General Guides)</option>
+                          <option value="HowTo">🛠️ HowTo (Step-by-Step Walkthroughs)</option>
+                          <option value="TechArticle">💻 TechArticle (Technical Deep Dives)</option>
+                        </select>
+                      </div>
+
+                      <div class="adm-form-group">
                         <label class="adm-label" for="adm-seo-kw">Focus Keywords</label>
                         <input class="adm-input" type="text" id="adm-seo-kw" placeholder="reel download, insta audio" oninput="admCalculateSeoScore();" />
+                      </div>
+
+                      <div class="adm-form-group">
+                        <label class="adm-label" for="adm-seo-canonical">Canonical URL (Optional)</label>
+                        <input class="adm-input" type="url" id="adm-seo-canonical" placeholder="https://mediavault.social/blog/custom-slug" />
+                        <div style="font-size:10px; color:var(--adm-text-muted); margin-top:3px;">Leave blank to auto-use standard /blog/:slug URL.</div>
+                      </div>
+
+                      <div class="adm-form-group" style="margin-bottom:0;">
+                        <label class="adm-label" for="adm-seo-og-image">Social Share / OG Image (Optional)</label>
+                        <input class="adm-input" type="url" id="adm-seo-og-image" placeholder="https://... (defaults to cover image)" />
+                        <div style="font-size:10px; color:var(--adm-text-muted); margin-top:3px;">Custom 1200x630px image for WhatsApp, Twitter &amp; Facebook previews.</div>
                       </div>
                     </div>
 
