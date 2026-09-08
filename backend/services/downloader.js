@@ -1,49 +1,60 @@
 const axios = require('axios');
+const http = require('http');
+const https = require('https');
+
+const httpAgent = new http.Agent({
+  keepAlive: true,
+  insecureHTTPParser: true,
+});
+
+const httpsAgent = new https.Agent({
+  keepAlive: true,
+  insecureHTTPParser: true,
+  rejectUnauthorized: false,
+});
 
 /**
- * Stream a media file from Instagram / CDN as a proxy download
+ * Stream a media file from Instagram / Facebook / TikTok CDN as a proxy download
  * Provides full stream range support and correct headers for mobile/desktop video+audio playback
  */
-async function proxyDownload(res, mediaUrl, filename) {
+async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
+  const referer = (mediaUrl.includes('fbcdn') || mediaUrl.includes('facebook') || mediaUrl.includes('fbsbx'))
+    ? 'https://www.facebook.com/'
+    : (mediaUrl.includes('tiktok') ? 'https://www.tiktok.com/' : 'https://www.instagram.com/');
+
+  // Clean filename
+  const cleanBase = (filename || `mediavault_${Date.now()}`)
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
+    .replace(/\s+/g, '_')
+    .replace(/\.(mp4|jpg|jpeg|png)$/i, '');
+  const isVideo = mediaUrl.includes('.mp4') || !mediaUrl.includes('.jpg');
+  const ext = isVideo ? '.mp4' : '.jpg';
+  const safeFilename = `${cleanBase}${ext}`;
+
+  const forwardHeaders = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    'Referer': referer,
+    'Accept': '*/*',
+    'Accept-Encoding': 'identity',
+  };
+
+  if (reqHeaders && reqHeaders.range) {
+    forwardHeaders['Range'] = reqHeaders.range;
+  }
+
   try {
-    const referer = (mediaUrl.includes('fbcdn') || mediaUrl.includes('facebook') || mediaUrl.includes('fbsbx'))
-      ? 'https://www.facebook.com/'
-      : (mediaUrl.includes('tiktok') ? 'https://www.tiktok.com/' : 'https://www.instagram.com/');
-
-    const headRes = await axios.head(mediaUrl, {
-      timeout: 10000,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Referer': referer,
-        'Accept': '*/*',
-      },
-      maxRedirects: 5,
-    }).catch(() => null);
-
-    const rawContentType = headRes?.headers?.['content-type'] || '';
-    const isVideo = rawContentType.includes('video') || mediaUrl.includes('.mp4') || !rawContentType.includes('image');
-    const contentType = isVideo ? 'video/mp4' : (rawContentType || 'image/jpeg');
-    const ext = isVideo ? '.mp4' : '.jpg';
-    
-    // Clean filename
-    const cleanBase = (filename || `mediavault_${Date.now()}`)
-      .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
-      .replace(/\s+/g, '_')
-      .replace(/\.(mp4|jpg|jpeg|png)$/i, '');
-    const safeFilename = `${cleanBase}${ext}`;
-
     const response = await axios({
       method: 'GET',
       url: mediaUrl,
       responseType: 'stream',
       timeout: 60000,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Referer': referer,
-        'Accept': '*/*',
-      },
+      headers: forwardHeaders,
+      httpAgent,
+      httpsAgent,
       maxRedirects: 5,
     });
+
+    const contentType = response.headers['content-type'] || (isVideo ? 'video/mp4' : 'image/jpeg');
 
     res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`);
     res.setHeader('Content-Type', contentType);
@@ -52,6 +63,10 @@ async function proxyDownload(res, mediaUrl, filename) {
 
     if (response.headers['content-length']) {
       res.setHeader('Content-Length', response.headers['content-length']);
+    }
+    if (response.headers['content-range']) {
+      res.setHeader('Content-Range', response.headers['content-range']);
+      res.status(206);
     }
 
     response.data.pipe(res);
@@ -64,9 +79,58 @@ async function proxyDownload(res, mediaUrl, filename) {
     });
 
   } catch (error) {
-    console.error('[Downloader] Proxy error:', error.message);
-    if (!res.headersSent) {
-      res.status(500).json({ error: 'Failed to download media. The URL may have expired or is private.' });
+    console.error('[Downloader] Primary axios download error:', error.message, '- attempting native https fallback');
+
+    // Resilient fallback using native https/http module with insecureHTTPParser
+    try {
+      const client = mediaUrl.startsWith('https') ? https : http;
+      const parsedUrl = new URL(mediaUrl);
+
+      const req = client.get(parsedUrl, {
+        agent: mediaUrl.startsWith('https') ? httpsAgent : httpAgent,
+        headers: forwardHeaders,
+        insecureHTTPParser: true,
+      }, (streamRes) => {
+        // Handle redirects
+        if (streamRes.statusCode >= 300 && streamRes.statusCode < 400 && streamRes.headers.location) {
+          return proxyDownload(res, streamRes.headers.location, filename, reqHeaders);
+        }
+
+        if (streamRes.statusCode >= 400) {
+          if (!res.headersSent) {
+            return res.status(streamRes.statusCode).json({ error: 'Media source returned error ' + streamRes.statusCode });
+          }
+          return;
+        }
+
+        const contentType = streamRes.headers['content-type'] || (isVideo ? 'video/mp4' : 'image/jpeg');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`);
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');
+
+        if (streamRes.headers['content-length']) {
+          res.setHeader('Content-Length', streamRes.headers['content-length']);
+        }
+        if (streamRes.headers['content-range']) {
+          res.setHeader('Content-Range', streamRes.headers['content-range']);
+          res.status(206);
+        }
+
+        streamRes.pipe(res);
+      });
+
+      req.on('error', (fallbackErr) => {
+        console.error('[Downloader] Native fallback error:', fallbackErr.message);
+        if (!res.headersSent) {
+          res.status(500).json({ error: 'Failed to download media. The URL may have expired or is private.' });
+        }
+      });
+    } catch (fallbackEx) {
+      console.error('[Downloader] Fallback exception:', fallbackEx.message);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Failed to download media.' });
+      }
     }
   }
 }
@@ -82,6 +146,8 @@ async function getMediaInfo(mediaUrl) {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Referer': 'https://www.instagram.com/',
       },
+      httpAgent,
+      httpsAgent,
       maxRedirects: 5,
     });
 

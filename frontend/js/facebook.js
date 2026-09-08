@@ -21,8 +21,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   getBtn.addEventListener('click', () => {
-    const url = urlInput.value.trim();
+    let url = urlInput.value.trim();
     if (!url) return;
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = 'https://' + url;
+      urlInput.value = url;
+    }
     if (!isFBUrl(url)) {
       showToast('Please paste a valid Facebook video URL', 'error');
       return;
@@ -35,7 +39,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   urlInput.addEventListener('paste', () => {
     setTimeout(() => {
-      if (isFBUrl(urlInput.value)) getBtn.click();
+      let val = urlInput.value.trim();
+      if (val && !val.startsWith('http://') && !val.startsWith('https://')) {
+        val = 'https://' + val;
+        urlInput.value = val;
+      }
+      if (isFBUrl(val)) getBtn.click();
     }, 150);
   });
 
@@ -59,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const thumb = document.getElementById('fb-thumb');
     if (video.thumbnail) {
       thumb.src = video.thumbnail;
+      document.getElementById('fb-thumb-wrap').style.display = 'block';
     } else {
       document.getElementById('fb-thumb-wrap').style.display = 'none';
     }
@@ -88,45 +98,59 @@ document.addEventListener('DOMContentLoaded', () => {
         </button>
       `;
 
-      opt.querySelector('button').addEventListener('click', () => {
+      const startDownload = () => {
         downloadFBVideo(link.url, `mediavault_fb_${link.quality.toLowerCase()}`, link.quality);
+      };
+
+      opt.addEventListener('click', (e) => {
+        if (e.target.tagName !== 'BUTTON') {
+          startDownload();
+        }
+      });
+      opt.querySelector('button').addEventListener('click', (e) => {
+        e.stopPropagation();
+        startDownload();
       });
 
       optionsEl.appendChild(opt);
     });
   }
 
-  // ─── Download ─────────────────────────────────────────────────────
-  async function downloadFBVideo(mediaUrl, filename, quality) {
-    showToast(`Downloading ${quality} video…`, 'download', 8000);
+  // ─── Instant Download ────────────────────────────────────────────
+  function downloadFBVideo(mediaUrl, filename, quality) {
+    showToast(`Starting ${quality} download… 🚀`, 'download', 3500);
 
-    try {
-      const { blob, filename: finalName } = await API.downloadFacebook(mediaUrl, filename);
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = finalName || `${filename}.mp4`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
-      showToast('Download complete! 🎉', 'success');
+    const safeBase = (currentVideo?.title || filename || `facebook_${quality.toLowerCase()}`)
+      .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
+      .replace(/\s+/g, '_')
+      .substring(0, 60);
+    const finalFilename = `${safeBase}_${quality.toLowerCase()}`;
 
-      // Save to local history
-      if (currentVideo) {
-        DownloadManager.saveToLocalHistory({
-          type:         'facebook',
-          platform:     'facebook',
-          title:        currentVideo.title,
-          thumbnailUrl: currentVideo.thumbnail,
-          mediaUrl:     urlInput.value,
-          quality,
-          filename:     finalName,
-          downloadedAt: new Date().toISOString(),
-        });
-      }
-    } catch (err) {
-      showToast(err.message || 'Download failed. Try again.', 'error');
+    // Direct browser download via server attachment stream (instant, zero memory block)
+    const dlUrl = mediaUrl.startsWith('/api/')
+      ? mediaUrl
+      : `/api/facebook/download?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(finalFilename)}`;
+
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    a.setAttribute('download', `${finalFilename}.mp4`);
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 1000);
+
+    // Save to local history
+    if (currentVideo) {
+      DownloadManager.saveToLocalHistory({
+        type:         'facebook',
+        platform:     'facebook',
+        title:        currentVideo.title,
+        thumbnailUrl: currentVideo.thumbnail,
+        mediaUrl:     urlInput.value,
+        quality,
+        filename:     `${finalFilename}.mp4`,
+        downloadedAt: new Date().toISOString(),
+      });
     }
   }
 
@@ -142,7 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Helpers ─────────────────────────────────────────────────────
   function isFBUrl(url) {
-    return /facebook\.com|fb\.com|fb\.watch/.test(url);
+    return /facebook\.com|fb\.com|fb\.watch|fb\.me/.test(url);
   }
 
   function escapeHtml(str) {

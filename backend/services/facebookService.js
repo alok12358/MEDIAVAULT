@@ -22,8 +22,12 @@ function getProxyArgs() {
 
 function isFBUrl(url) {
   if (!url || typeof url !== 'string') return false;
+  let cleanUrl = url.trim();
+  if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+    cleanUrl = 'https://' + cleanUrl;
+  }
   try {
-    const parsed = new URL(url.trim());
+    const parsed = new URL(cleanUrl);
     const host = parsed.hostname.toLowerCase();
     return (
       host.includes('facebook.com') ||
@@ -38,7 +42,11 @@ function isFBUrl(url) {
 
 function normalizeFBUrl(url) {
   try {
-    const u = new URL(url.trim());
+    let cleanUrl = (url || '').trim();
+    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+      cleanUrl = 'https://' + cleanUrl;
+    }
+    const u = new URL(cleanUrl);
     ['fbclid', 'ref', 'mibextid', 'rdid', 'idorvanity'].forEach(p => u.searchParams.delete(p));
     return u.toString();
   } catch {
@@ -51,11 +59,11 @@ function normalizeFBUrl(url) {
  * @param {string} url - Facebook video URL
  */
 async function getFBVideoInfo(url) {
-  if (!isFBUrl(url) || !isSafeUrl(url)) {
+  const normalizedUrl = normalizeFBUrl(url);
+
+  if (!isFBUrl(normalizedUrl) || !isSafeUrl(normalizedUrl)) {
     return { success: false, error: 'Please provide a valid public Facebook video URL', code: 400 };
   }
-
-  const normalizedUrl = normalizeFBUrl(url);
 
   // 1. PRIMARY ENGINE: Fast extraction via yt-dlp
   try {
@@ -164,6 +172,23 @@ async function getFBVideoInfo(url) {
           label: 'HD Video',
           url: raw.url,
           quality: 'HD',
+          type: 'video',
+        });
+      }
+
+      // If still no direct progressive links, but yt-dlp extracted the video (e.g. DASH-only reel),
+      // provide server-side merge download links so it never fails!
+      if (links.length === 0 && (formats.length > 0 || raw.id || raw.duration)) {
+        links.push({
+          label: 'HD Video (High Quality)',
+          url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&filename=mediavault_fb_hd`,
+          quality: 'HD',
+          type: 'video',
+        });
+        links.push({
+          label: 'SD Video (Standard Quality)',
+          url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&filename=mediavault_fb_sd`,
+          quality: 'SD',
           type: 'video',
         });
       }
