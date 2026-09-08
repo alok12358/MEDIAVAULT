@@ -1,51 +1,224 @@
+const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 const axios = require('axios');
+const { getYtDlpPathSync, getFfmpegPath, ensureYtDlpReady } = require('../utils/binManager');
+const { isSafeUrl } = require('../utils/security');
 
-// ─── Facebook Video Service — Free scraper approach ───────────────────────────
-// Works by parsing the FB video page HTML to extract CDN video URLs
-// Only works for PUBLIC videos/reels
+// ─── Facebook Video Service ───────────────────────────────────────────────────
+// Uses yt-dlp extraction with clean fallback to scrape public Facebook videos & reels
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+function getProxyArgs() {
+  if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
+    return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
+  }
+  if (process.platform === 'linux') {
+    return ['--proxy', 'http://127.0.0.1:8118'];
+  }
+  return [];
+}
+
+function isFBUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host.includes('facebook.com') ||
+      host.includes('fb.com') ||
+      host.includes('fb.watch') ||
+      host.includes('fb.me')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function normalizeFBUrl(url) {
+  try {
+    const u = new URL(url.trim());
+    ['fbclid', 'ref', 'mibextid', 'rdid', 'idorvanity'].forEach(p => u.searchParams.delete(p));
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
 
 /**
  * Extract video download links from a public Facebook video/reel URL
  * @param {string} url - Facebook video URL
  */
 async function getFBVideoInfo(url) {
+  if (!isFBUrl(url) || !isSafeUrl(url)) {
+    return { success: false, error: 'Please provide a valid public Facebook video URL', code: 400 };
+  }
+
+  const normalizedUrl = normalizeFBUrl(url);
+
+  // 1. PRIMARY ENGINE: Fast extraction via yt-dlp
   try {
-    if (!isFBUrl(url)) {
-      return { success: false, error: 'Invalid Facebook URL', code: 400 };
+    const ytdlpBin = await ensureYtDlpReady();
+    const ffmpegBin = getFfmpegPath();
+    const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
+
+    const proxyUrl = process.platform === 'linux' ? (process.env.HTTP_PROXY || 'http://127.0.0.1:8118') : (process.env.HTTP_PROXY || null);
+    const spawnEnv = {
+      ...process.env,
+      ...(proxyUrl ? { http_proxy: proxyUrl, https_proxy: proxyUrl, HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl } : {}),
+    };
+
+    const args = [
+      '--dump-json',
+      '--no-playlist',
+      '--no-warnings',
+      ...getProxyArgs(),
+      ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
+      '--socket-timeout', '25',
+      '--',
+      normalizedUrl,
+    ];
+
+    const result = await new Promise((resolve) => {
+      let resolved = false;
+      const safeResolve = (d) => { if (!resolved) { resolved = true; resolve(d); } };
+
+      let proc;
+      try {
+        proc = spawn(ytdlpBin, args, { env: spawnEnv });
+      } catch (err) {
+        return safeResolve({ success: false, error: err.message });
+      }
+
+      let stdout = '';
+      let stderr = '';
+
+      proc.stdout.on('data', d => { stdout += d.toString(); });
+      proc.stderr.on('data', d => { stderr += d.toString(); });
+
+      const timeout = setTimeout(() => {
+        if (proc.exitCode === null) {
+          try { proc.kill('SIGKILL'); } catch (_) {}
+          safeResolve({ success: false, error: 'Request timed out' });
+        }
+      }, 35000);
+
+      proc.on('error', err => {
+        clearTimeout(timeout);
+        safeResolve({ success: false, error: err.message });
+      });
+
+      proc.on('close', code => {
+        clearTimeout(timeout);
+        if (code !== 0 || !stdout.trim()) {
+          return safeResolve({ success: false, error: stderr.trim() });
+        }
+
+        try {
+          const raw = JSON.parse(stdout.trim().split('\n')[0]);
+          safeResolve({ success: true, raw });
+        } catch (e) {
+          safeResolve({ success: false, error: 'JSON parse failure' });
+        }
+      });
+    });
+
+    if (result.success && result.raw) {
+      const raw = result.raw;
+      const formats = Array.isArray(raw.formats) ? raw.formats : [];
+
+      // Progressive formats with both audio and video
+      const progressive = formats.filter(f => f && f.url && f.vcodec !== 'none' && f.acodec !== 'none');
+      progressive.sort((a, b) => ((b.width || 0) * (b.height || 0) || (b.tbr || 0)) - ((a.width || 0) * (a.height || 0) || (a.tbr || 0)));
+
+      const hdFormat = progressive.find(f => f.format_id === 'hd' || (f.height && f.height >= 720)) || progressive[0];
+      const sdFormat = progressive.find(f => f.format_id === 'sd' || (f.height && f.height < 720)) || progressive[progressive.length - 1];
+
+      const links = [];
+      const seenUrls = new Set();
+
+      if (hdFormat && hdFormat.url) {
+        seenUrls.add(hdFormat.url);
+        links.push({
+          label: 'HD Video (High Quality)',
+          url: hdFormat.url,
+          quality: 'HD',
+          type: 'video',
+        });
+      }
+
+      if (sdFormat && sdFormat.url && !seenUrls.has(sdFormat.url)) {
+        seenUrls.add(sdFormat.url);
+        links.push({
+          label: 'SD Video (Standard Quality)',
+          url: sdFormat.url,
+          quality: 'SD',
+          type: 'video',
+        });
+      }
+
+      // If no progressive streams found in formats, check raw.url
+      if (links.length === 0 && raw.url) {
+        links.push({
+          label: 'HD Video',
+          url: raw.url,
+          quality: 'HD',
+          type: 'video',
+        });
+      }
+
+      if (links.length > 0) {
+        return {
+          success: true,
+          video: {
+            title: raw.title || raw.description || 'Facebook Video',
+            thumbnail: raw.thumbnail || (raw.thumbnails && raw.thumbnails.length > 0 ? raw.thumbnails[raw.thumbnails.length - 1].url : null),
+            duration: raw.duration || 0,
+            url: normalizedUrl,
+            links,
+          }
+        };
+      }
+    } else if (result.error && (result.error.includes('Private') || result.error.includes('login'))) {
+      return { success: false, error: 'This Facebook video is private. Only public videos can be downloaded.', code: 403 };
     }
+  } catch (err) {
+    console.warn('[Facebook Service] yt-dlp extraction failed, trying web scraper fallback:', err.message);
+  }
 
-    // Normalize URL
-    const normalizedUrl = normalizeFBUrl(url);
+  // 2. FALLBACK: Scrape public page HTML
+  return await getFBVideoInfoHtmlFallback(normalizedUrl);
+}
 
-    // Fetch the FB page as a mobile browser for easier parsing
-    const mobileUrl = normalizedUrl.replace('www.facebook.com', 'm.facebook.com');
-
+/**
+ * Fallback HTML Scraper
+ */
+async function getFBVideoInfoHtmlFallback(url) {
+  try {
+    const mobileUrl = url.replace('www.facebook.com', 'm.facebook.com');
     const response = await axios.get(mobileUrl, {
       headers: {
-        'User-Agent':       UA,
-        'Accept-Language':  'en-US,en;q=0.9',
-        'Accept':           'text/html,application/xhtml+xml',
-        'Cache-Control':    'no-cache',
+        'User-Agent': UA,
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept': 'text/html,application/xhtml+xml',
+        'Cache-Control': 'no-cache',
       },
-      timeout: 20000,
+      timeout: 15000,
       maxRedirects: 5,
     });
 
     const html = response.data;
-
-    // Extract video URLs from the page HTML
-    const hdUrl  = extractVideoUrl(html, 'hd');
-    const sdUrl  = extractVideoUrl(html, 'sd');
-    const title  = extractTitle(html);
-    const thumb  = extractThumbnail(html);
+    const hdUrl = extractVideoUrl(html, 'hd');
+    const sdUrl = extractVideoUrl(html, 'sd');
+    const title = extractTitle(html);
+    const thumb = extractThumbnail(html);
 
     if (!hdUrl && !sdUrl) {
       return {
         success: false,
-        error:   'Could not extract video. The video may be private or unavailable.',
-        code:    404,
+        error: 'Could not extract video. Make sure the video is public and accessible.',
+        code: 404,
       };
     }
 
@@ -56,49 +229,18 @@ async function getFBVideoInfo(url) {
     return {
       success: true,
       video: {
-        title:     title || 'Facebook Video',
+        title: title || 'Facebook Video',
         thumbnail: thumb || null,
-        url:       normalizedUrl,
+        url,
         links,
       },
     };
   } catch (err) {
-    console.error('[Facebook] getFBVideoInfo error:', err.message);
-    if (err.response?.status === 404) {
-      return { success: false, error: 'Facebook video not found.', code: 404 };
-    }
-    if (err.response?.status === 403 || err.message?.includes('private')) {
-      return { success: false, error: 'This video is private. Only public videos can be downloaded.', code: 403 };
-    }
-    return { success: false, error: 'Failed to fetch Facebook video. Try again.', code: 500 };
+    console.error('[Facebook Fallback] error:', err.message);
+    return { success: false, error: 'Failed to fetch Facebook video. Please check the URL and try again.', code: 500 };
   }
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function isFBUrl(url) {
-  try {
-    const parsed = new URL(url);
-    return parsed.hostname.includes('facebook.com') || parsed.hostname.includes('fb.com') || parsed.hostname.includes('fb.watch');
-  } catch {
-    return false;
-  }
-}
-
-function normalizeFBUrl(url) {
-  try {
-    const u = new URL(url);
-    // Remove tracking params
-    ['fbclid', 'ref', 'mibextid'].forEach(p => u.searchParams.delete(p));
-    return u.toString();
-  } catch {
-    return url;
-  }
-}
-
-/**
- * Extract video URL from FB page HTML using regex patterns
- */
 function extractVideoUrl(html, quality = 'hd') {
   const patterns = quality === 'hd' ? [
     /"hd_src":"([^"]+)"/,
@@ -161,4 +303,4 @@ function decodeHTMLEntities(text) {
     .replace(/&#39;/g, "'");
 }
 
-module.exports = { getFBVideoInfo, isFBUrl };
+module.exports = { getFBVideoInfo, isFBUrl, normalizeFBUrl };

@@ -17,7 +17,7 @@ function getProxyArgs() {
     return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
   }
   if (process.platform === 'linux') {
-    return ['--proxy', 'socks5://127.0.0.1:40000'];
+    return ['--proxy', 'http://127.0.0.1:8118'];
   }
   return [];
 }

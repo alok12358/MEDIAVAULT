@@ -6,11 +6,15 @@ const axios = require('axios');
  */
 async function proxyDownload(res, mediaUrl, filename) {
   try {
+    const referer = (mediaUrl.includes('fbcdn') || mediaUrl.includes('facebook') || mediaUrl.includes('fbsbx'))
+      ? 'https://www.facebook.com/'
+      : (mediaUrl.includes('tiktok') ? 'https://www.tiktok.com/' : 'https://www.instagram.com/');
+
     const headRes = await axios.head(mediaUrl, {
       timeout: 10000,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Referer': 'https://www.instagram.com/',
+        'Referer': referer,
         'Accept': '*/*',
       },
       maxRedirects: 5,
@@ -35,7 +39,7 @@ async function proxyDownload(res, mediaUrl, filename) {
       timeout: 60000,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Referer': 'https://www.instagram.com/',
+        'Referer': referer,
         'Accept': '*/*',
       },
       maxRedirects: 5,
