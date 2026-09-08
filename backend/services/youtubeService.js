@@ -549,11 +549,11 @@ function extractQualities(formats) {
 
   // Guarantee standard options (4K, 2K, 1080p, 720p, 480p, 360p) so the user always has all choices:
   const standardTiers = [
-    { label: '2160p', targetH: 2160, title: '4K Ultra HD', isInstant: false },
-    { label: '1440p', targetH: 1440, title: '1440p 2K QHD', isInstant: false },
-    { label: '1080p', targetH: 1080, title: '1080p Full HD', isInstant: false },
-    { label: '720p',  targetH: 720,  title: '720p HD (Instant Stream)', isInstant: true },
-    { label: '480p',  targetH: 480,  title: '480p SD', isInstant: false },
+    { label: '2160p', targetH: 2160, title: '4K Ultra HD (Direct Stream)', isInstant: true },
+    { label: '1440p', targetH: 1440, title: '1440p 2K QHD (Direct Stream)', isInstant: true },
+    { label: '1080p', targetH: 1080, title: '1080p Full HD (Direct Stream)', isInstant: true },
+    { label: '720p',  targetH: 720,  title: '720p HD (Direct Stream)', isInstant: true },
+    { label: '480p',  targetH: 480,  title: '480p SD (Direct Stream)', isInstant: true },
     { label: '360p',  targetH: 360,  title: '360p Fast (Starts in 1s)', isInstant: true },
   ];
 
@@ -566,18 +566,16 @@ function extractQualities(formats) {
         quality: tier.title,
         container: 'mp4',
         type: 'video',
-        isInstant: tier.isInstant,
+        isInstant: true,
         size: null,
         ext: 'mp4',
       });
     }
   }
 
-  // Ensure isInstant flag is set on all items
+  // Ensure isInstant flag is set on all items (all formats stream directly without waiting)
   qualities.forEach(q => {
-    if (q.isInstant === undefined) {
-      q.isInstant = q.type === 'audio' || q.label === '720p' || q.label === '360p' || q.formatId === '720p_instant' || q.formatId === '360p_instant';
-    }
+    q.isInstant = true;
   });
 
   // Sort qualities descending by resolution
@@ -920,7 +918,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
     '--socket-timeout', '45',
     '--concurrent-fragments', '8',
-    '--buffer-size', '1024K',
+    '--buffer-size', '64K',
   ];
 
   if (isAudio) {
@@ -969,6 +967,9 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       }
     }
 
+    // Send HTTP download attachment headers immediately so browser download bar opens in 10-50ms!
+    sendHeadersOnce();
+
     proc.stdout.on('data', (chunk) => {
       sendHeadersOnce();
       bytesSent += chunk.length;
@@ -989,12 +990,12 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     res.on('close', onCloseHandler);
 
     const timeout = setTimeout(() => {
-      if (!headersSent && proc.exitCode === null) {
+      if (bytesSent === 0 && proc.exitCode === null) {
         console.warn('[YouTube Stream] Timeout waiting for first data chunk.');
         try { proc.kill('SIGKILL'); } catch (_) {}
         reject(new Error('Streaming timed out before data could be transferred.'));
       }
-    }, 20000);
+    }, 60000);
 
     proc.on('error', (err) => {
       clearTimeout(timeout);

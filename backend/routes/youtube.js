@@ -110,8 +110,8 @@ router.get('/download', downloadLimiter, async (req, res) => {
   }
 
   // Prevent socket timeouts on long videos (1-2 hours)
-  if (req.setTimeout) req.setTimeout(3600000);
-  if (res.setTimeout) res.setTimeout(3600000);
+  if (req.setTimeout) req.setTimeout(0);
+  if (res.setTimeout) res.setTimeout(0);
 
   const safeType = sanitizeMediaType(type);
   const safeFormatId = sanitizeFormatId(formatId);
@@ -124,29 +124,15 @@ router.get('/download', downloadLimiter, async (req, res) => {
 
   analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
 
-  // 1. FAST-PATH: Instant Zero-Wait Direct Streaming
-  // For Audio, Instant/Fast progressive video (360p, 720p instant, itag 18/22):
-  // Stream directly to browser chunk-by-chunk so download starts IMMEDIATELY in 1 second!
-  const isInstantStreamable = (
-    safeType === 'instant' ||
-    safeFormatId === '720p_instant' ||
-    safeFormatId === '360p_instant' ||
-    safeFormatId === '360p' ||
-    safeFormatId === '720p' ||
-    safeFormatId === '18' ||
-    safeFormatId === '22' ||
-    isAudio
-  );
-
-  if (isInstantStreamable) {
-    try {
-      console.log(`[YouTube Download] ⚡ Starting zero-wait direct stream for ${safeFormatId || 'default'} (${filename})...`);
-      await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
-      return;
-    } catch (streamErr) {
-      console.warn('[YouTube Download] Direct stream pipeline completed or fell back:', streamErr.message);
-      if (res.headersSent) return;
-    }
+  // 1. PRIMARY FAST-PATH: Instant Zero-Wait Direct Streaming for ALL formats (1080p, 720p, 480p, 360p, 4K, MP3)
+  // Sends HTTP 200 + Content-Disposition attachment headers in under 50ms so browser download starts IMMEDIATELY in 1 second!
+  try {
+    console.log(`[YouTube Download] ⚡ Starting zero-wait direct stream for ${safeFormatId || 'default'} (${filename})...`);
+    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
+    return;
+  } catch (streamErr) {
+    console.warn('[YouTube Download] Direct stream pipeline completed or fell back:', streamErr.message);
+    if (res.headersSent) return;
   }
 
   // 2. Pure JS ytdl-core fallback for audio if available
@@ -154,9 +140,8 @@ router.get('/download', downloadLimiter, async (req, res) => {
     return;
   }
 
-  // 3. For High-Resolution Merged formats (1080p Full HD, 1440p 2K, 2160p 4K, 480p, 720p):
-  // Download video + audio tracks and merge with ffmpeg directly to temp file, then deliver via res.download()
-  console.log(`[YouTube Download] 🎬 Processing high-quality merged media for ${safeFormatId || 'default'} (${filename})...`);
+  // 3. Emergency fallback only if direct streaming failed before headers were sent
+  console.log(`[YouTube Download] 🎬 Direct stream fallback to temp download for ${safeFormatId || 'default'} (${filename})...`);
   try {
     const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
     const fileExt = downloaded.ext || (isAudio ? 'mp3' : (downloaded.filePath && downloaded.filePath.endsWith('.mkv') ? 'mkv' : 'mp4'));

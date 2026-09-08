@@ -313,17 +313,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     qualities.forEach((q, idx) => {
       const isAudio = q.type === 'audio';
-      const isInstant = q.isInstant || q.formatId === '360p' || q.formatId === '360p_instant' || q.formatId === '720p_instant' || q.label?.includes('Instant');
+      const isProgressive = q.formatId === '360p' || q.formatId === '360p_instant' || q.formatId === '720p_instant' || q.formatId === '18' || q.formatId === '22';
       const res = q.label;
-      const color = isAudio ? '#059669' : (resColor[res] || (isInstant ? '#0284c7' : '#0057d9'));
+      const color = isAudio ? '#059669' : (resColor[res] || '#0057d9');
 
       const btn = document.createElement('button');
-      btn.className = `quality-btn${isAudio ? ' audio-btn' : ''}${isInstant ? ' instant-btn' : ''}`;
+      btn.className = `quality-btn${isAudio ? ' audio-btn' : ''} instant-btn`;
       btn.setAttribute('data-idx', idx);
       btn.innerHTML = `
         <span class="quality-res-badge" style="background:${color}">${isAudio ? '🎵 MP3 Audio' : res}</span>
-        ${isInstant ? '<span class="instant-tag">⚡ Instant Stream</span>' : ''}
-        <span class="quality-label">${isAudio ? 'Audio Only' : (isInstant ? 'Direct Fast Stream' : 'HD Video + Sound')}</span>
+        <span class="instant-tag">⚡ Starts in 1s</span>
+        <span class="quality-label">${isAudio ? 'Audio Only' : (isProgressive ? 'Fast Direct Stream' : 'Full HD Video + Sound')}</span>
         <span class="quality-sub">${esc(q.quality || (isAudio ? 'Best quality MP3' : res))}</span>
         ${q.size ? `<span class="quality-size">~${q.size}</span>` : ''}
       `;
@@ -344,7 +344,6 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedQuality = q;
 
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
-    const isInstant = q.isInstant || q.formatId?.includes('instant') || q.formatId === '360p' || q.label?.includes('Instant');
     const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
     const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
     const rawTitle = currentVideo?.title || (isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video'));
@@ -358,7 +357,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const url = currentVideo?.resolvedUrl || currentVideo?.webpageUrl || urlInput.value.trim();
     const qs = new URLSearchParams({
       url,
-      type: isAudio ? 'audio' : (isInstant ? 'instant' : 'video'),
+      type: isAudio ? 'audio' : 'video',
       title: safeTitle,
       ...(q.formatId ? { formatId: q.formatId } : {}),
     });
@@ -369,16 +368,16 @@ document.addEventListener('DOMContentLoaded', () => {
       dlBtn.setAttribute('download', filename);
       dlBtn.style.pointerEvents = 'auto';
       dlBtn.style.opacity = '1';
-      dlBtn.style.background = isInstant ? '#10b981' : (isAudio ? '#059669' : 'var(--primary)');
-      dlBtn.innerHTML = isInstant
-        ? `⚡ Download ${q.label} (Starts in 1s)`
-        : (isAudio ? `🎵 Download MP3 Audio` : `⬇️ Download ${q.label} (High Quality Video)`);
+      dlBtn.style.background = isAudio ? '#059669' : '#0284c7';
+      dlBtn.innerHTML = isAudio
+        ? `🎵 Download MP3 Audio (Starts in 1s)`
+        : `⚡ Download ${q.label} (Starts in 1s)`;
     }
 
     const infoEl = document.getElementById('selected-info');
     const labelEl = document.getElementById('selected-label');
     if (infoEl) infoEl.style.display = 'block';
-    if (labelEl) labelEl.textContent = `${q.label} ${isInstant ? '— Instant Fast Stream' : (isAudio ? '(Audio Only)' : '(High Quality Merged Video)')}`;
+    if (labelEl) labelEl.textContent = `${q.label} — ⚡ Instant Direct Browser Stream`;
   }
 
   /* ════════════════════════════════════════════════════════════
@@ -542,20 +541,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const stepEncode = document.getElementById('step-encode');
       const stepComplete = document.getElementById('step-complete');
 
-      if (isInstant) {
-        // Instant Zero-Wait Streaming Handshake
-        if (bar) bar.style.width = '100%';
-        if (percentEl) percentEl.textContent = '100%';
-        if (badgeText) badgeText.textContent = `⚡ Instant Stream Connected!`;
-        if (detailEl) detailEl.textContent = `Browser download initiated in 1 second! Check your browser downloads bar (top-right or bottom).`;
-        [stepConnect, stepExtract, stepEncode, stepComplete].forEach(s => {
-          if (s) s.className = 'tracking-step done';
-        });
-        showToast(`⚡ Direct download started! Check your browser downloads tray ⬇️`, 'download', 6000);
-      } else {
-        startDownloadTracking(selectedQuality.label, isAudio);
-        showToast(`🚀 Download stream requested! Check your browser downloads bar ⬇️`, 'download', 6000);
-      }
+      // Instant Zero-Wait Streaming Handshake for ALL formats
+      if (bar) bar.style.width = '100%';
+      if (percentEl) percentEl.textContent = '100%';
+      if (badgeText) badgeText.textContent = `⚡ Download Started in Browser!`;
+      if (detailEl) detailEl.textContent = `File streaming directly to your device. Check your browser downloads bar (top-right or bottom).`;
+      [stepConnect, stepExtract, stepEncode, stepComplete].forEach(s => {
+        if (s) s.className = 'tracking-step done';
+      });
+      showToast(`⚡ Direct download started in browser! Check downloads bar ⬇️`, 'download', 6000);
 
       // Save to tracking system
       saveToHistory({
