@@ -386,7 +386,12 @@ app.get(['/rss.xml', '/feed.xml', '/blog/feed.xml'], (req, res) => {
   }
 });
 
-// ─── IndexNow Key Verification (for Bing, Yandex, Seznam instant indexing) ───
+// ─── Search Engine Webmaster Verification Routes ─────────────────────────────
+app.get('/google5642c7bd82bf96c8.html', (req, res) => {
+  res.type('text/html').send('google-site-verification: google5642c7bd82bf96c8.html');
+});
+
+// IndexNow Key Verification (for Bing, Yandex, Seznam instant indexing)
 const INDEXNOW_KEY = '7c9a4b3d8e1f2a5c9e4b7d1a3f6e8b2c';
 
 app.get(`/${INDEXNOW_KEY}.txt`, (req, res) => {
