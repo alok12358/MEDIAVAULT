@@ -126,7 +126,8 @@ app.get('/blog/:slug', async (req, res, next) => {
     let html = await fs.promises.readFile(postHtmlPath, 'utf-8');
 
     // Dynamic SEO Metadata
-    const title = `${post.seo?.metaTitle || post.title} — MediaVault`;
+    let rawTitle = post.seo?.metaTitle || post.title;
+    const title = rawTitle.toLowerCase().includes('mediavault') ? rawTitle : `${rawTitle} — MediaVault`;
     const desc = (post.seo?.metaDescription || post.excerpt || '').replace(/"/g, '&quot;');
     const pageUrl = post.seo?.canonicalUrl || `https://mediavault.social/blog/${post.slug}`;
     const imgUrl = post.seo?.ogImage || post.coverImage || 'https://mediavault.social/assets/banner.jpg';
@@ -179,6 +180,24 @@ app.get('/blog/:slug', async (req, res, next) => {
         ]
       }
     ];
+
+    // Auto-extract FAQ items for Google Rich Snippets
+    const faqMatches = [...(post.content || '').matchAll(/<h3>(.*?)<\/h3>\s*<p>(.*?)<\/p>/gi)];
+    if (faqMatches.length > 0) {
+      const faqEntities = faqMatches.slice(0, 6).map(m => ({
+        "@type": "Question",
+        "name": m[1].replace(/<[^>]*>/g, '').trim(),
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": m[2].replace(/<[^>]*>/g, '').trim()
+        }
+      }));
+      schemas.push({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": faqEntities
+      });
+    }
 
     // Meta tags injection in <head>
     html = html
@@ -242,6 +261,153 @@ app.use('/api/blog',       require('./routes/blog'));
 app.use('/api/admin',      require('./routes/admin'));
 app.use('/api/newsletter', require('./routes/newsletter'));
 
+// ─── Dynamic Search Engine Sitemaps & Feeds (Must run before express.static) ─
+app.get('/sitemap.xml', (req, res) => {
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const { posts } = blogService.getPosts({ status: 'published', limit: 500 });
+    
+    let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+    xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
+    
+    // Core Platform Landing Pages
+    const staticPages = [
+      { loc: 'https://mediavault.social/', changefreq: 'daily', priority: '1.0' },
+      { loc: 'https://mediavault.social/reels.html', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/youtube.html', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/facebook.html', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/tiktok.html', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/twitter.html', changefreq: 'daily', priority: '0.8' },
+      { loc: 'https://mediavault.social/pinterest.html', changefreq: 'daily', priority: '0.8' },
+      { loc: 'https://mediavault.social/stories.html', changefreq: 'daily', priority: '0.85' },
+      { loc: 'https://mediavault.social/highlights.html', changefreq: 'daily', priority: '0.85' },
+      { loc: 'https://mediavault.social/profile.html', changefreq: 'daily', priority: '0.8' },
+      { loc: 'https://mediavault.social/blog', changefreq: 'daily', priority: '0.95' },
+      { loc: 'https://mediavault.social/support.html', changefreq: 'monthly', priority: '0.6' },
+      { loc: 'https://mediavault.social/privacy.html', changefreq: 'monthly', priority: '0.5' },
+    ];
+
+    for (const pg of staticPages) {
+      xml += `  <url>\n    <loc>${pg.loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${pg.changefreq}</changefreq>\n    <priority>${pg.priority}</priority>\n  </url>\n`;
+    }
+
+    // Dynamic Published Blog Articles
+    for (const p of posts) {
+      const lastMod = p.updatedAt ? p.updatedAt.split('T')[0] : (p.createdAt ? p.createdAt.split('T')[0] : today);
+      xml += `  <url>\n    <loc>https://mediavault.social/blog/${p.slug}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>\n`;
+    }
+
+    xml += `</urlset>`;
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.send(xml);
+  } catch (err) {
+    console.error('[Sitemap] Error generating dynamic sitemap.xml:', err.message);
+    res.status(500).send('Error generating sitemap');
+  }
+});
+
+app.get('/sitemap-blog.xml', (req, res) => {
+  try {
+    const { posts } = blogService.getPosts({ status: 'published', limit: 500 });
+    let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+    xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
+    xml += `  <url>\n    <loc>https://mediavault.social/blog</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.95</priority>\n  </url>\n`;
+
+    for (const p of posts) {
+      const lastMod = p.updatedAt ? p.updatedAt.split('T')[0] : (p.createdAt ? p.createdAt.split('T')[0] : '2026-09-08');
+      xml += `  <url>\n    <loc>https://mediavault.social/blog/${p.slug}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>\n`;
+    }
+
+    xml += `</urlset>`;
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.send(xml);
+  } catch (err) {
+    res.status(500).send('Error generating blog sitemap');
+  }
+});
+
+app.get('/sitemap-index.xml', (req, res) => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://mediavault.social/sitemap.xml</loc>
+    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://mediavault.social/sitemap-blog.xml</loc>
+    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
+  </sitemap>
+</sitemapindex>`;
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=1800');
+  res.send(xml);
+});
+
+// ─── RSS 2.0 Feed for Search Engines & News Readers ───────────────────────────
+app.get(['/rss.xml', '/feed.xml', '/blog/feed.xml'], (req, res) => {
+  try {
+    const { posts } = blogService.getPosts({ status: 'published', limit: 50 });
+    const buildDate = new Date().toUTCString();
+
+    let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+    xml += `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n`;
+    xml += `  <channel>\n`;
+    xml += `    <title>MediaVault Blog — Tech, Video Guides &amp; Social Growth</title>\n`;
+    xml += `    <link>https://mediavault.social/blog</link>\n`;
+    xml += `    <description>Latest tutorials on downloading HD videos with audio, AI video tools, and social media algorithm hacks.</description>\n`;
+    xml += `    <language>en-us</language>\n`;
+    xml += `    <lastBuildDate>${buildDate}</lastBuildDate>\n`;
+    xml += `    <atom:link href="https://mediavault.social/rss.xml" rel="self" type="application/rss+xml" />\n`;
+
+    for (const p of posts) {
+      const pubDate = new Date(p.createdAt || Date.now()).toUTCString();
+      const cleanDesc = (p.excerpt || '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+      const cleanTitle = (p.title || '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+      xml += `    <item>\n`;
+      xml += `      <title>${cleanTitle}</title>\n`;
+      xml += `      <link>https://mediavault.social/blog/${p.slug}</link>\n`;
+      xml += `      <guid isPermaLink="true">https://mediavault.social/blog/${p.slug}</guid>\n`;
+      xml += `      <description>${cleanDesc}</description>\n`;
+      xml += `      <pubDate>${pubDate}</pubDate>\n`;
+      xml += `      <category>${p.category || 'Tech'}</category>\n`;
+      xml += `    </item>\n`;
+    }
+
+    xml += `  </channel>\n`;
+    xml += `</rss>`;
+
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.send(xml);
+  } catch (err) {
+    res.status(500).send('Error generating RSS feed');
+  }
+});
+
+// ─── Automated Search Engine Ping Endpoint ───────────────────────────────────
+app.get('/api/seo/ping', async (req, res) => {
+  const sitemapUrl = encodeURIComponent('https://mediavault.social/sitemap.xml');
+  const results = [];
+
+  try {
+    const gRes = await fetch(`https://www.google.com/ping?sitemap=${sitemapUrl}`);
+    results.push({ engine: 'Google', status: gRes.status });
+  } catch (err) {
+    results.push({ engine: 'Google error', error: err.message });
+  }
+
+  try {
+    const bRes = await fetch(`https://www.bing.com/ping?sitemap=${sitemapUrl}`);
+    results.push({ engine: 'Bing', status: bRes.status });
+  } catch (err) {
+    results.push({ engine: 'Bing error', error: err.message });
+  }
+
+  res.json({ success: true, sitemap: 'https://mediavault.social/sitemap.xml', results });
+});
+
 // ─── Serve Frontend Static Files ──────────────────────────────────────────────
 const analyticsService = require('./services/analyticsService');
 
@@ -261,45 +427,6 @@ app.use(express.static(path.join(__dirname, '..', 'frontend'), {
     }
   },
 }));
-
-// ─── Sitemap Index ───────────────────────────────────────────────────────────
-app.get('/sitemap-index.xml', (req, res) => {
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap>
-    <loc>https://mediavault.social/sitemap.xml</loc>
-    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>https://mediavault.social/sitemap-blog.xml</loc>
-    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
-  </sitemap>
-</sitemapindex>`;
-  res.setHeader('Content-Type', 'application/xml');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(xml);
-});
-
-// ─── Dynamic Blog Sitemap ─────────────────────────────────────────────────────
-app.get('/sitemap-blog.xml', (req, res) => {
-  try {
-    const { posts } = blogService.getPosts({ status: 'published', limit: 500 });
-    let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
-    xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
-    xml += `  <url>\n    <loc>https://mediavault.social/blog</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n`;
-
-    for (const p of posts) {
-      const lastMod = p.updatedAt ? p.updatedAt.split('T')[0] : (p.createdAt ? p.createdAt.split('T')[0] : '2026-09-04');
-      xml += `  <url>\n    <loc>https://mediavault.social/blog/${p.slug}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
-    }
-
-    xml += `</urlset>`;
-    res.setHeader('Content-Type', 'application/xml');
-    res.send(xml);
-  } catch (err) {
-    res.status(500).send('Error generating blog sitemap');
-  }
-});
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
