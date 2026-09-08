@@ -18,9 +18,11 @@ const allowedFBHosts = [
  * Handle streaming download for Facebook (either direct CDN proxy or ffmpeg merge)
  */
 async function handleFBDownload(req, res, targetUrl, customFilename) {
-  let url = (targetUrl || req.query.url || req.body.url || '').trim();
-  const formatId = req.query.formatId || req.body.formatId || null;
-  const type = (req.query.type || req.body.type || 'video').toLowerCase();
+  const query = req.query || {};
+  const body = req.body || {};
+  let url = (targetUrl || query.url || body.url || '').trim();
+  const formatId = query.formatId || body.formatId || null;
+  const type = (query.type || body.type || 'video').toLowerCase();
 
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
     url = 'https://' + url;
@@ -34,7 +36,7 @@ async function handleFBDownload(req, res, targetUrl, customFilename) {
     return res.status(403).json({ error: 'Access to this host is not permitted' });
   }
 
-  const rawFilename = customFilename || req.query.filename || req.body.filename || `mediavault_fb_${Date.now()}`;
+  const rawFilename = customFilename || query.filename || body.filename || `mediavault_fb_${Date.now()}`;
   const safeFilename = sanitizeFilename(rawFilename, `mediavault_fb_${Date.now()}`);
   analyticsService.recordDownload({
     platform: 'facebook',
