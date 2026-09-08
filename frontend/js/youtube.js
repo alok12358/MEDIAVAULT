@@ -328,7 +328,13 @@ document.addEventListener('DOMContentLoaded', () => {
         ${q.size ? `<span class="quality-size">~${q.size}</span>` : ''}
       `;
 
-      btn.addEventListener('click', () => selectQuality(btn, q, grid));
+      btn.addEventListener('click', (e) => {
+        selectQuality(btn, q, grid);
+        // If the user clicked directly, start download immediately!
+        if (e && e.isTrusted) {
+          triggerInstantDownload(q);
+        }
+      });
       grid.appendChild(btn);
     });
 
@@ -381,195 +387,68 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* ════════════════════════════════════════════════════════════
-     DOWNLOAD HANDLER (MOBILE-SAFE STREAMING WITH REALISTIC TRACKING)
+     INSTANT ZERO-BLOCKING DIRECT DOWNLOAD HANDLER
   ════════════════════════════════════════════════════════════ */
-  let trackingInterval = null;
-  let trackingTimerInterval = null;
+  function triggerInstantDownload(q) {
+    if (!currentVideo || !q) {
+      showToast('Please select a quality format first', 'warning');
+      return;
+    }
 
-  function getExpectedDuration(qualityLabel, isAudio) {
-    if (isAudio) return 6;
-    const h = parseInt(qualityLabel, 10) || 720;
-    if (h >= 2160) return 55; // 4K ~500MB stream
-    if (h >= 1440) return 42; // 2K ~150-300MB
-    if (h >= 1080) return 28; // 1080p ~60-150MB
-    if (h >= 720)  return 16; // 720p ~20-50MB
-    if (h >= 480)  return 11; // 480p ~10-25MB
-    return 8;                 // 360p Fast
-  }
+    const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
+    const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
+    const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
+    const rawTitle = currentVideo.title || (isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video'));
+    const safeTitle = (rawTitle || 'YouTube_Media')
+      .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .substring(0, 80);
+    const filename = `${safeTitle}.${ext}`;
 
-  function startDownloadTracking(qualityLabel, isAudio) {
-    const box = document.getElementById('yt-tracking-box');
-    if (!box) return;
-    box.style.display = 'block';
-
-    const bar = document.getElementById('tracking-progress-bar');
-    const badgeText = document.getElementById('tracking-status-text');
-    const timerEl = document.getElementById('tracking-timer');
-    const percentEl = document.getElementById('tracking-percent');
-    const detailEl = document.getElementById('tracking-detail');
-
-    const stepConnect = document.getElementById('step-connect');
-    const stepExtract = document.getElementById('step-extract');
-    const stepEncode = document.getElementById('step-encode');
-    const stepComplete = document.getElementById('step-complete');
-
-    [stepConnect, stepExtract, stepEncode, stepComplete].forEach(s => {
-      if (s) s.className = 'tracking-step';
+    const url = currentVideo.resolvedUrl || currentVideo.webpageUrl || urlInput.value.trim();
+    const qs = new URLSearchParams({
+      url,
+      type: isAudio ? 'audio' : 'video',
+      title: safeTitle,
+      ...(q.formatId ? { formatId: q.formatId } : {}),
     });
-    if (stepConnect) stepConnect.classList.add('active');
+    const downloadUrl = `/api/youtube/download?${qs.toString()}`;
 
-    const expectedSec = getExpectedDuration(qualityLabel, isAudio);
-    const isLarge = !isAudio && (parseInt(qualityLabel, 10) || 0) >= 1080;
+    // ⚡ Direct Instant Download: Trigger browser download immediately without any blocking
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.setAttribute('download', filename);
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 2000);
 
-    let percent = 5;
-    let seconds = 0;
-    if (bar) bar.style.width = '5%';
-    if (percentEl) percentEl.textContent = '5%';
-    if (badgeText) badgeText.textContent = `Connecting to YouTube ${qualityLabel} stream…`;
-    if (detailEl) detailEl.textContent = isAudio
-      ? 'Initiating 320kbps MP3 audio stream pipeline…'
-      : (isLarge ? `Connecting to high-bitrate ${qualityLabel} stream from YouTube CDN…` : `Allocating ${qualityLabel} video & audio buffers…`);
+    showToast(`⚡ Download started for ${q.label || 'Video'}! Check your browser downloads bar ⬇️`, 'success', 5000);
 
-    if (timerEl) timerEl.textContent = '00:00s';
-    clearInterval(trackingTimerInterval);
-    trackingTimerInterval = setInterval(() => {
-      seconds++;
-      const sStr = seconds < 10 ? `0${seconds}` : seconds;
-      if (timerEl) timerEl.textContent = `00:${sStr}s`;
-    }, 1000);
-
-    clearInterval(trackingInterval);
-    const tickMs = 250;
-    const totalTicks = (expectedSec * 1000) / tickMs;
-    const stepInc = 92 / totalTicks;
-
-    trackingInterval = setInterval(() => {
-      if (percent < 96) {
-        percent = Math.min(96, percent + stepInc);
-      }
-
-      const pRound = Math.round(percent);
-      if (bar) bar.style.width = `${pRound}%`;
-      if (percentEl) percentEl.textContent = `${pRound}%`;
-
-      if (percent < 25) {
-        if (stepConnect) stepConnect.className = 'tracking-step active';
-      } else if (percent < 65) {
-        if (stepConnect) stepConnect.className = 'tracking-step done';
-        if (stepExtract) stepExtract.className = 'tracking-step active';
-        if (badgeText) badgeText.textContent = `Downloading ${qualityLabel} stream from YouTube…`;
-        if (detailEl) {
-          detailEl.textContent = isAudio
-            ? 'Streaming high-bitrate MP3 packets…'
-            : (isLarge ? `Downloading large ${qualityLabel} frames (~500MB). Please keep this tab open…` : `Downloading synchronized video frames & sound…`);
-        }
-      } else if (percent < 92) {
-        if (stepExtract) stepExtract.className = 'tracking-step done';
-        if (stepEncode) stepEncode.className = 'tracking-step active';
-        if (badgeText) badgeText.textContent = isAudio
-          ? 'Finalizing 320kbps MP3 audio…'
-          : `Merging ${qualityLabel} video + AAC audio into MP4…`;
-        if (detailEl) {
-          detailEl.textContent = isAudio
-            ? 'Processing audio tags and bitrate…'
-            : 'Adding +faststart index atom so video plays smoothly on your device…';
-        }
-      } else {
-        if (stepEncode) stepEncode.className = 'tracking-step done';
-        if (stepComplete) stepComplete.className = 'tracking-step active';
-        if (badgeText) badgeText.textContent = 'Preparing browser file delivery…';
-        if (detailEl) detailEl.textContent = 'Handing merged file over to browser download manager…';
-      }
-    }, tickMs);
-  }
-
-  function finishDownloadTracking(qualityLabel) {
-    clearInterval(trackingInterval);
-    clearInterval(trackingTimerInterval);
-
-    const bar = document.getElementById('tracking-progress-bar');
-    const badgeText = document.getElementById('tracking-status-text');
-    const percentEl = document.getElementById('tracking-percent');
-    const detailEl = document.getElementById('tracking-detail');
-
-    const stepConnect = document.getElementById('step-connect');
-    const stepExtract = document.getElementById('step-extract');
-    const stepEncode = document.getElementById('step-encode');
-    const stepComplete = document.getElementById('step-complete');
-
-    [stepConnect, stepExtract, stepEncode, stepComplete].forEach(s => {
-      if (s) s.className = 'tracking-step done';
+    // Save to history
+    saveToHistory({
+      title: currentVideo.title,
+      quality: q.label,
+      thumbnailUrl: currentVideo.thumbnail,
+      mediaUrl: url,
+      filename,
+      ext,
+      downloadedAt: new Date().toISOString(),
     });
-
-    if (bar) bar.style.width = '100%';
-    if (percentEl) percentEl.textContent = '100%';
-    if (badgeText) badgeText.textContent = `✅ ${qualityLabel} Download Sent to Browser!`;
-    if (detailEl) detailEl.textContent = 'Check your browser downloads bar (top-right or bottom). File saved!';
+    loadHistory();
   }
 
   if (dlBtn) {
     dlBtn.addEventListener('click', (e) => {
-      if (!currentVideo || !selectedQuality || !dlBtn.href || dlBtn.href.endsWith('#')) {
-        e.preventDefault();
+      e.preventDefault();
+      if (!currentVideo || !selectedQuality) {
         showToast('Please select a quality format first', 'warning');
         return;
       }
-
-      const isAudio = selectedQuality.type === 'audio' || selectedQuality.formatId === 'mp3_best';
-      const isInstant = selectedQuality.isInstant || selectedQuality.formatId?.includes('instant') || selectedQuality.formatId === '360p' || selectedQuality.label?.includes('Instant');
-      const is4K = !isAudio && selectedQuality.formatId && (String(selectedQuality.formatId).includes('2160') || String(selectedQuality.formatId).includes('4k') || String(selectedQuality.formatId).includes('1440') || String(selectedQuality.formatId).includes('2k'));
-      const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
-      const rawTitle = currentVideo.title || (isAudio ? 'YouTube_Audio' : (is4K ? 'YouTube_4K_Video' : 'YouTube_Video'));
-      const safeTitle = (rawTitle || 'YouTube_Media')
-        .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .substring(0, 80);
-      const filename = `${safeTitle}.${ext}`;
-
-      // Visual state for tracking box
-      const box = document.getElementById('yt-tracking-box');
-      if (box) box.style.display = 'block';
-
-      const bar = document.getElementById('tracking-progress-bar');
-      const badgeText = document.getElementById('tracking-status-text');
-      const percentEl = document.getElementById('tracking-percent');
-      const detailEl = document.getElementById('tracking-detail');
-
-      const stepConnect = document.getElementById('step-connect');
-      const stepExtract = document.getElementById('step-extract');
-      const stepEncode = document.getElementById('step-encode');
-      const stepComplete = document.getElementById('step-complete');
-
-      // Instant Zero-Wait Streaming Handshake for ALL formats
-      if (bar) bar.style.width = '100%';
-      if (percentEl) percentEl.textContent = '100%';
-      if (badgeText) badgeText.textContent = `⚡ Download Started in Browser!`;
-      if (detailEl) detailEl.textContent = `File streaming directly to your device. Check your browser downloads bar (top-right or bottom).`;
-      [stepConnect, stepExtract, stepEncode, stepComplete].forEach(s => {
-        if (s) s.className = 'tracking-step done';
-      });
-      showToast(`⚡ Direct download started in browser! Check downloads bar ⬇️`, 'download', 6000);
-
-      // Save to tracking system
-      saveToHistory({
-        title: currentVideo.title,
-        quality: selectedQuality.label,
-        thumbnailUrl: currentVideo.thumbnail,
-        mediaUrl: currentVideo.resolvedUrl || currentVideo.webpageUrl || urlInput.value.trim(),
-        filename,
-        ext,
-        downloadedAt: new Date().toISOString(),
-      });
-      loadHistory();
-
-      // Keep button clickable without false lockouts
-      const origHTML = dlBtn.innerHTML;
-      dlBtn.style.opacity = '0.9';
-      setTimeout(() => {
-        dlBtn.style.opacity = '1';
-        dlBtn.innerHTML = origHTML;
-      }, 3000);
+      triggerInstantDownload(selectedQuality);
     });
   }
 
