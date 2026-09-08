@@ -26,10 +26,16 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
   const cleanBase = (filename || `mediavault_${Date.now()}`)
     .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
     .replace(/\s+/g, '_')
-    .replace(/\.(mp4|jpg|jpeg|png)$/i, '');
+    .replace(/\.(mp4|jpg|jpeg|png|mp3)$/i, '');
   const isVideo = mediaUrl.includes('.mp4') || !mediaUrl.includes('.jpg');
   const ext = isVideo ? '.mp4' : '.jpg';
   const safeFilename = `${cleanBase}${ext}`;
+
+  // ASCII-only fallback for the standard 'filename' parameter (HTTP headers only support Latin1 / ASCII)
+  let asciiBase = cleanBase.replace(/[^\x20-\x7E]/g, '').replace(/_+/g, '_').trim();
+  if (!asciiBase) asciiBase = `mediavault_${Date.now()}`;
+  const asciiFilename = `${asciiBase}${ext}`;
+  const encodedFilename = encodeURIComponent(safeFilename);
 
   const forwardHeaders = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -56,7 +62,7 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
 
     const contentType = response.headers['content-type'] || (isVideo ? 'video/mp4' : 'image/jpeg');
 
-    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`);
+    res.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`);
     res.setHeader('Content-Type', contentType);
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');
@@ -104,7 +110,7 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
         }
 
         const contentType = streamRes.headers['content-type'] || (isVideo ? 'video/mp4' : 'image/jpeg');
-        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`);
+        res.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`);
         res.setHeader('Content-Type', contentType);
         res.setHeader('Accept-Ranges', 'bytes');
         res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');

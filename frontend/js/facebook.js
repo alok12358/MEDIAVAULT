@@ -105,22 +105,30 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    video.links.forEach(link => {
-      const isHD = link.quality === 'HD';
-      const opt  = document.createElement('div');
-      opt.className = `fb-dl-opt${isHD ? ' hd' : ''}`;
+    const videoLinks = video.links.filter(l => l.type !== 'audio');
+    const audioLinks = video.links.filter(l => l.type === 'audio');
+
+    // Helper to render an option card
+    const renderOption = (link) => {
+      const isAudio = link.type === 'audio';
+      const is1080 = link.quality === '1080p';
+      const is720 = link.quality === '720p' || link.quality === 'HD';
+      const badgeIcon = isAudio ? '🎵' : (is1080 ? '🌟' : (is720 ? '🔵' : '⚪'));
+
+      const opt = document.createElement('div');
+      opt.className = `fb-dl-opt${(is1080 || is720) ? ' hd' : ''}`;
       opt.innerHTML = `
         <div>
-          <div class="opt-label">${isHD ? '🔵' : '⚪'} ${escapeHtml(link.label)}</div>
-          <div class="opt-sub">${isHD ? 'Best quality available' : 'Standard quality'}</div>
+          <div class="opt-label">${badgeIcon} ${escapeHtml(link.label)}</div>
+          <div class="opt-sub">${escapeHtml(link.note || (isAudio ? 'MP3 Audio' : 'MP4 Video'))}</div>
         </div>
-        <button class="btn btn-primary btn-sm" style="${isHD ? '' : 'background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-subtle)'}">
+        <button class="btn btn-primary btn-sm" style="${(is1080 || is720) ? '' : 'background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-subtle)'}">
           ⬇️ Download
         </button>
       `;
 
       const startDownload = () => {
-        downloadFBVideo(link.url, `mediavault_fb_${link.quality.toLowerCase()}`, link.quality);
+        downloadFBVideo(link.url, link.quality, link.type || 'video');
       };
 
       opt.addEventListener('click', (e) => {
@@ -134,42 +142,71 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       optionsEl.appendChild(opt);
-    });
+    };
+
+    if (videoLinks.length > 0) {
+      const vHeader = document.createElement('div');
+      vHeader.style.cssText = 'font-size:12px; font-weight:700; margin:4px 0 8px; color:var(--text-secondary); text-transform:uppercase; display:flex; align-items:center; gap:6px;';
+      vHeader.innerHTML = '🎬 Video Formats (MP4)';
+      optionsEl.appendChild(vHeader);
+      videoLinks.forEach(renderOption);
+    }
+
+    if (audioLinks.length > 0) {
+      const aHeader = document.createElement('div');
+      aHeader.style.cssText = 'font-size:12px; font-weight:700; margin:16px 0 8px; color:var(--text-secondary); text-transform:uppercase; display:flex; align-items:center; gap:6px;';
+      aHeader.innerHTML = '🎵 Audio Formats (MP3)';
+      optionsEl.appendChild(aHeader);
+      audioLinks.forEach(renderOption);
+    }
   }
 
   // ─── Instant Download ────────────────────────────────────────────
-  function downloadFBVideo(mediaUrl, filename, quality) {
+  function downloadFBVideo(mediaUrl, quality, type = 'video') {
     showToast(`Starting ${quality} download… 🚀`, 'download', 3500);
 
-    const safeBase = (currentVideo?.title || filename || `facebook_${quality.toLowerCase()}`)
-      .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
-      .replace(/\s+/g, '_')
-      .substring(0, 60);
-    const finalFilename = `${safeBase}_${quality.toLowerCase()}`;
+    const isAudio = type === 'audio' || quality.toUpperCase() === 'MP3';
+    const ext = isAudio ? '.mp3' : '.mp4';
 
-    // Direct browser download via server attachment stream (instant, zero memory block)
-    const dlUrl = mediaUrl.startsWith('/api/')
-      ? mediaUrl
-      : `/api/facebook/download?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(finalFilename)}`;
+    // Strictly ASCII-safe base filename for HTTP headers & URL params
+    let asciiBase = (currentVideo?.title || 'facebook_download')
+      .replace(/[^\w\s-]/gi, '')
+      .replace(/\s+/g, '_')
+      .substring(0, 40)
+      .trim();
+    if (!asciiBase) asciiBase = `mediavault_fb_${Date.now()}`;
+    const cleanFilename = `${asciiBase}_${quality.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+
+    let dlUrl = mediaUrl;
+    if (!dlUrl.startsWith('/api/')) {
+      dlUrl = `/api/facebook/download?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(cleanFilename)}&type=${type}`;
+    } else {
+      if (!dlUrl.includes('filename=')) {
+        dlUrl += `&filename=${encodeURIComponent(cleanFilename)}`;
+      }
+      if (!dlUrl.includes('type=')) {
+        dlUrl += `&type=${type}`;
+      }
+    }
 
     const a = document.createElement('a');
     a.href = dlUrl;
-    a.setAttribute('download', `${finalFilename}.mp4`);
+    a.setAttribute('download', `${cleanFilename}${ext}`);
     a.style.display = 'none';
     document.body.appendChild(a);
     a.click();
     setTimeout(() => a.remove(), 1000);
 
     // Save to local history
-    if (currentVideo) {
+    if (currentVideo && window.DownloadManager) {
       DownloadManager.saveToLocalHistory({
-        type:         'facebook',
+        type:         isAudio ? 'audio' : 'facebook',
         platform:     'facebook',
         title:        currentVideo.title,
         thumbnailUrl: currentVideo.thumbnail,
         mediaUrl:     urlInput.value,
         quality,
-        filename:     `${finalFilename}.mp4`,
+        filename:     `${cleanFilename}${ext}`,
         downloadedAt: new Date().toISOString(),
       });
     }

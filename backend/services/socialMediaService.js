@@ -223,7 +223,19 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
   if (isAudio) {
     args.push('-x', '--audio-format', 'mp3', '--audio-quality', '0');
   } else {
-    args.push('-f', formatId && formatId !== 'best' ? `${formatId}+bestaudio/best` : 'bestvideo+bestaudio/best');
+    let fmt = 'bestvideo+bestaudio/best';
+    if (formatId === '1080p') {
+      fmt = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]/best';
+    } else if (formatId === '720p') {
+      fmt = 'bestvideo[height<=720]+bestaudio/best[height<=720]/best';
+    } else if (formatId === '480p') {
+      fmt = 'bestvideo[height<=480]+bestaudio/best[height<=480]/best';
+    } else if (formatId === '360p') {
+      fmt = 'bestvideo[height<=360]+bestaudio/best[height<=360]/best';
+    } else if (formatId && formatId !== 'best') {
+      fmt = `${formatId}+bestaudio/best`;
+    }
+    args.push('-f', fmt);
     args.push('--merge-output-format', 'mp4');
   }
 

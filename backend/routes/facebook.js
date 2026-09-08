@@ -18,7 +18,10 @@ const allowedFBHosts = [
  * Handle streaming download for Facebook (either direct CDN proxy or ffmpeg merge)
  */
 async function handleFBDownload(req, res, targetUrl, customFilename) {
-  let url = (targetUrl || '').trim();
+  let url = (targetUrl || req.query.url || req.body.url || '').trim();
+  const formatId = req.query.formatId || req.body.formatId || null;
+  const type = (req.query.type || req.body.type || 'video').toLowerCase();
+
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
     url = 'https://' + url;
   }
@@ -31,23 +34,38 @@ async function handleFBDownload(req, res, targetUrl, customFilename) {
     return res.status(403).json({ error: 'Access to this host is not permitted' });
   }
 
-  const safeFilename = sanitizeFilename(customFilename, `mediavault_fb_${Date.now()}`);
-  analyticsService.recordDownload({ platform: 'facebook', type: 'video', format: 'mp4', title: safeFilename, success: true });
+  const rawFilename = customFilename || req.query.filename || req.body.filename || `mediavault_fb_${Date.now()}`;
+  const safeFilename = sanitizeFilename(rawFilename, `mediavault_fb_${Date.now()}`);
+  analyticsService.recordDownload({
+    platform: 'facebook',
+    type: type === 'audio' ? 'audio' : 'video',
+    format: type === 'audio' ? 'mp3' : 'mp4',
+    title: safeFilename,
+    success: true
+  });
 
   const isCDNStream = url.includes('fbcdn') || url.includes('fbsbx') || url.includes('akamaihd') || url.includes('scontent');
 
-  if (isCDNStream) {
+  // Fast direct stream: only if it's a direct CDN stream AND not requesting audio or specific formatId
+  if (isCDNStream && type !== 'audio' && !formatId) {
     return await proxyDownload(res, url, safeFilename, req.headers);
   }
 
-  // If it's a page URL (e.g. facebook.com/reel/...) download & merge with ffmpeg
+  // If audio, 1080p, or page URL, download & process with yt-dlp & ffmpeg
   try {
-    const dlResult = await socialMediaService.downloadSocialMedia(url, null, 'video');
-    const finalName = safeFilename.endsWith('.mp4') ? safeFilename : `${safeFilename}.mp4`;
+    const isAudio = type === 'audio';
+    const dlResult = await socialMediaService.downloadSocialMedia(url, formatId, type);
+    const ext = isAudio ? '.mp3' : '.mp4';
+
+    let cleanBase = safeFilename.replace(/[^\x20-\x7E]/g, '').replace(/_+/g, '_').replace(/\.(mp4|mp3)$/i, '').trim();
+    if (!cleanBase) cleanBase = `mediavault_fb_${Date.now()}`;
+    const asciiFilename = `${cleanBase}${ext}`;
+    const utf8Filename = `${safeFilename.replace(/\.(mp4|mp3)$/i, '')}${ext}`;
+
     const stat = fs.statSync(dlResult.filePath);
 
-    res.setHeader('Content-Disposition', `attachment; filename="${finalName}"; filename*=UTF-8''${encodeURIComponent(finalName)}`);
-    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(utf8Filename)}`);
+    res.setHeader('Content-Type', isAudio ? 'audio/mpeg' : 'video/mp4');
     res.setHeader('Content-Length', stat.size);
     res.setHeader('Accept-Ranges', 'bytes');
 
@@ -56,9 +74,9 @@ async function handleFBDownload(req, res, targetUrl, customFilename) {
     fileStream.on('close', () => { dlResult.cleanup(); });
     fileStream.on('error', () => { dlResult.cleanup(); });
   } catch (err) {
-    console.error('[Facebook Route] Fallback merge failed:', err.message);
+    console.error('[Facebook Route] Media processing failed:', err.message);
     if (!res.headersSent) {
-      res.status(500).json({ error: 'Failed to process Facebook video download' });
+      res.status(500).json({ error: 'Failed to process Facebook download' });
     }
   }
 }
