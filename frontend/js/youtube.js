@@ -328,12 +328,8 @@ document.addEventListener('DOMContentLoaded', () => {
         ${q.size ? `<span class="quality-size">~${q.size}</span>` : ''}
       `;
 
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', () => {
         selectQuality(btn, q, grid);
-        // If the user clicked directly, start download immediately!
-        if (e && e.isTrusted) {
-          triggerInstantDownload(q);
-        }
       });
       grid.appendChild(btn);
     });

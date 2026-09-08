@@ -81,7 +81,7 @@ function getProxyArgs() {
     return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
   }
   if (process.platform === 'linux') {
-    return ['--proxy', 'socks5://127.0.0.1:40000'];
+    return ['--proxy', 'http://127.0.0.1:8118'];
   }
   return [];
 }
@@ -940,8 +940,13 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
 
   return new Promise((resolve, reject) => {
     let proc;
+    const proxyUrl = process.platform === 'linux' ? (process.env.HTTP_PROXY || 'http://127.0.0.1:8118') : (process.env.HTTP_PROXY || null);
+    const spawnEnv = {
+      ...process.env,
+      ...(proxyUrl ? { http_proxy: proxyUrl, https_proxy: proxyUrl, HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl } : {}),
+    };
     try {
-      proc = spawn(ytdlpBin, args);
+      proc = spawn(ytdlpBin, args, { env: spawnEnv });
     } catch (err) {
       return reject(err);
     }
@@ -967,9 +972,8 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       }
     }
 
-    // Send HTTP download attachment headers immediately so browser download bar opens in 10-50ms!
-    sendHeadersOnce();
-
+    // Only dispatch download attachment headers once the stream actually begins transferring data
+    // This prevents empty 0-byte files if yt-dlp encounters an error or requires verification.
     proc.stdout.on('data', (chunk) => {
       sendHeadersOnce();
       bytesSent += chunk.length;
@@ -1032,11 +1036,11 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
         return reject(new Error(errSnippet));
       }
 
-      if (headersSent) {
+      if (headersSent && bytesSent > 0) {
         res.end();
         resolve({ streamed: true, bytesSent });
       } else {
-        reject(new Error('Process ended without outputting media bytes'));
+        reject(new Error(stderr.trim().split('\n').slice(-2).join(' ') || 'Process ended without outputting media bytes'));
       }
     });
   });
