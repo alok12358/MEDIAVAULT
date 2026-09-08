@@ -340,11 +340,40 @@
   color: var(--text-secondary);
   line-height: 1.55;
   margin-bottom: var(--space-md);
-  flex: 1;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.post-card-cta {
+  margin-top: auto;
+  margin-bottom: var(--space-sm);
+  display: flex;
+  align-items: center;
+}
+
+.learn-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+  transition: all var(--transition-fast);
+}
+
+.learn-more-btn svg {
+  transition: transform var(--transition-fast);
+}
+
+.learn-more-btn:hover {
+  color: #1d4ed8;
+}
+
+.post-card:hover .learn-more-btn svg {
+  transform: translateX(4px);
 }
 
 .post-card-footer {
