@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>404 — Page Not Found | MediaVault</title>
+  <meta name="description" content="The page you are looking for does not exist or has been moved. Explore MediaVault's free social media video and audio downloaders." />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⬇️</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/css/main.css?v=35.0" />
+  <link rel="stylesheet" href="/css/components.css?v=35.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=35.0" />
+
+  <style>
+    .error-hero {
+      min-height: 65vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: var(--space-3xl) var(--space-lg);
+    }
+    .error-card {
+      max-width: 620px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-2xl);
+      padding: var(--space-2xl);
+      box-shadow: var(--shadow-card);
+    }
+    .error-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--primary);
+      background: var(--primary-light);
+      border-radius: var(--radius-full);
+      margin-bottom: var(--space-md);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .error-title {
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 900;
+      color: var(--text-primary);
+      letter-spacing: -0.03em;
+      margin-bottom: var(--space-sm);
+    }
+    .error-desc {
+      font-size: 15px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: var(--space-xl);
+    }
+    .popular-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-top: var(--space-xl);
+      text-align: left;
+    }
+    .popular-item {
+      padding: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      text-decoration: none;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition-fast);
+    }
+    .popular-item:hover {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/instagram-reels-downloader" class="nav-link">🎬 Reels</a>
+      <a href="/youtube-video-downloader" class="nav-link">▶️ YouTube</a>
+      <a href="/facebook-video-downloader" class="nav-link">📘 Facebook</a>
+      <a href="/tiktok-video-downloader" class="nav-link">🎵 TikTok</a>
+      <a href="/twitter-video-downloader" class="nav-link">🐦 Twitter/X</a>
+      <a href="/pinterest-video-downloader" class="nav-link">📌 Pinterest</a>
+      <a href="/blog" class="nav-link">📝 Blog</a>
+    </div>
+
+    <div class="navbar-actions">
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <a href="/" class="btn btn-primary btn-sm">Home</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════ 404 MAIN CONTENT ═══════════ -->
+<main class="error-hero">
+  <div class="error-card">
+    <div class="error-badge">404 Error</div>
+    <h1 class="error-title">Page Not Found</h1>
+    <p class="error-desc">
+      Sorry, the link you followed may be broken, expired, or the page may have been moved to a new URL. You can return to our homepage or use one of our popular downloaders below.
+    </p>
+
+    <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+      <a href="/" class="btn btn-primary btn-lg">🏠 Go to Homepage</a>
+      <a href="/blog" class="btn btn-secondary btn-lg">📚 Read Blog Guides</a>
+    </div>
+
+    <div style="margin-top: var(--space-2xl); border-top: 1px solid var(--border-subtle); padding-top: var(--space-lg);">
+      <h2 style="font-size: 14px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px;">
+        Popular Free Downloaders
+      </h2>
+      <div class="popular-grid">
+        <a href="/instagram-reels-downloader" class="popular-item">🎬 Instagram Reels</a>
+        <a href="/youtube-video-downloader" class="popular-item">▶️ YouTube Video</a>
+        <a href="/facebook-video-downloader" class="popular-item">📘 Facebook Video</a>
+        <a href="/tiktok-video-downloader" class="popular-item">🎵 TikTok Video</a>
+        <a href="/twitter-video-downloader" class="popular-item">🐦 Twitter/X Video</a>
+        <a href="/pinterest-video-downloader" class="popular-item">📌 Pinterest Video</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ═══════════ FOOTER ═══════════ -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-grid">
+      <div class="footer-col footer-brand-col">
+        <a href="/" class="navbar-logo" aria-label="MediaVault Home">
+          <div class="logo-icon">⬇️</div>
+          <span class="logo-text">MediaVault</span>
+        </a>
+        <p class="footer-brand-desc">
+          Universal browser-based social media downloader. Fast, privacy-first, and 100% free with no watermark.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Platforms</h4>
+        <ul class="footer-links-list">
+          <li><a href="/instagram-reels-downloader">Instagram Reels</a></li>
+          <li><a href="/youtube-video-downloader">YouTube Video &amp; MP3</a></li>
+          <li><a href="/tiktok-video-downloader">TikTok (No Watermark)</a></li>
+          <li><a href="/facebook-video-downloader">Facebook Video</a></li>
+          <li><a href="/twitter-video-downloader">X / Twitter</a></li>
+          <li><a href="/pinterest-video-downloader">Pinterest</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Resources</h4>
+        <ul class="footer-links-list">
+          <li><a href="/blog">Blog &amp; Guides</a></li>
+          <li><a href="/about.html">About Us</a></li>
+          <li><a href="/support.html">Contact &amp; Support</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Legal</h4>
+        <ul class="footer-links-list">
+          <li><a href="/privacy.html">Privacy Policy</a></li>
+          <li><a href="/terms.html">Terms of Service</a></li>
+          <li><a href="/dmca.html">DMCA / Copyright Policy</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="footer-copyright">&copy; 2026 MediaVault. All rights reserved.</div>
+      <div class="footer-disclaimer">
+        MediaVault is an independent web utility and is not affiliated with Meta, Instagram, YouTube, TikTok, Twitter/X, or Pinterest.
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/theme.js?v=35.0"></script>
+</body>
+</html>

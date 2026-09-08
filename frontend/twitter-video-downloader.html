@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Twitter Video Downloader — Download X Videos &amp; GIFs in HD MP4</title>
+  <meta name="description" content="Download X (Twitter) videos and animated GIFs in high-definition MP4. Free, fast browser tool with no login required. Works on iPhone, Android & PC." />
+  <meta name="keywords" content="twitter video downloader, download x video hd, twitter to mp4, save twitter gif, x video saver online free" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.social/twitter-video-downloader" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.social/twitter-video-downloader" />
+  <meta property="og:title" content="Twitter Video Downloader — Download X Videos &amp; GIFs in HD" />
+  <meta property="og:description" content="Download X / Twitter videos and GIFs in full HD MP4 resolution without watermarks." />
+  <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Twitter / X Video Downloader — HD MP4" />
+  <meta name="twitter:description" content="Download Twitter videos and animated GIFs in HD. Free, fast browser utility." />
+  <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
+
+  <!-- Schema.org -->
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "MediaVault Twitter Video Downloader",
+      "url": "https://mediavault.social/twitter-video-downloader",
+      "description": "Download X and Twitter videos and animated GIFs in Full HD MP4 format.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "All",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mediavault.social/" },
+        { "@type": "ListItem", "position": 2, "name": "Twitter Video Downloader", "item": "https://mediavault.social/twitter-video-downloader" }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How do I download videos from X (formerly Twitter)?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Find the tweet containing the video, tap the Share button, copy the link, paste it into MediaVault, and click Download."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I download Twitter animated GIFs as MP4 video?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes! Twitter converts GIFs into looped MP4 video streams. MediaVault downloads the MP4 file so you can view it offline."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is there any software or app installation needed?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No software or browser extension is required. MediaVault runs entirely in your web browser."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐦</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/css/main.css?v=35.0" />
+  <link rel="stylesheet" href="/css/components.css?v=35.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=35.0" />
+
+  <style>
+    .tw-card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-2xl);
+      padding: var(--space-xl);
+      box-shadow: var(--shadow-card);
+      position: relative;
+    }
+    .tw-brand-btn {
+      background: #000;
+      color: white; border: none;
+      padding: 0 20px; border-radius: var(--radius-md);
+      font-weight: 700; cursor: pointer;
+      font-size: 14px; min-height: 44px;
+    }
+    .tw-result {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      margin-top: var(--space-xl);
+      animation: fadeInUp 0.35s ease;
+    }
+  </style>
+</head>
+<body>
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/instagram-reels-downloader" class="nav-link ">🎬 Reels</a>
+      <a href="/instagram-video-downloader" class="nav-link ">🖼️ Posts</a>
+      <a href="/instagram-story-downloader" class="nav-link ">📖 Stories</a>
+      <a href="/youtube-video-downloader" class="nav-link ">▶️ YouTube</a>
+      <a href="/facebook-video-downloader" class="nav-link ">📘 Facebook</a>
+      <a href="/tiktok-video-downloader" class="nav-link ">🎵 TikTok</a>
+      <a href="/twitter-video-downloader" class="nav-link active">🐦 Twitter/X</a>
+      <a href="/pinterest-video-downloader" class="nav-link ">📌 Pinterest</a>
+      <a href="/blog" class="nav-link">📝 Blog</a>
+    </div>
+
+    <div class="navbar-actions">
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <a href="/blog" class="btn btn-ghost btn-sm">Guides</a>
+      <a href="/" class="btn btn-primary btn-sm">All Tools</a>
+    </div>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="container container-sm">
+    <header class="page-header" style="text-align:center; margin-bottom:var(--space-xl);">
+      <h1 style="font-size:clamp(26px, 4.5vw, 38px); font-weight:900; letter-spacing:-0.03em;">
+        🐦 Twitter / X Video Downloader
+      </h1>
+      <p style="font-size:15px; color:var(--text-secondary); max-width:560px; margin:8px auto 0;">
+        Download videos and animated GIFs from X (Twitter) in Full HD MP4 resolution. 100% free with no watermark.
+      </p>
+    </header>
+
+    <div class="tw-card">
+      <div class="search-row">
+        <input
+          type="url"
+          id="tw-url-input"
+          class="input"
+          placeholder="Paste Tweet link (e.g. https://x.com/user/status/...)"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-label="Tweet URL"
+        />
+        <button class="btn-paste" type="button" title="Paste from clipboard">📋 Paste</button>
+        <button class="tw-brand-btn" id="get-tw-btn">⚡ Download</button>
+      </div>
+      <p class="search-helper">💡 Supports both x.com and twitter.com video and GIF links.</p>
+
+      <div id="tw-loading" class="hidden" style="text-align:center; padding:var(--space-xl) 0;">
+        <div class="spinner" style="margin:0 auto var(--space-md)"></div>
+        <p style="color:var(--text-muted); font-size:13px">Extracting Twitter video streams…</p>
+      </div>
+
+      <div id="tw-error" class="error-state hidden" style="margin-top:var(--space-lg)">
+        <div class="error-icon">⚠️</div>
+        <p id="tw-error-msg">Failed to fetch tweet. Make sure the tweet contains a video and is public.</p>
+      </div>
+
+      <div id="tw-result" class="hidden">
+        <div class="tw-result" style="padding:16px;">
+          <div class="tw-author" style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+            <div class="tw-author-avatar" id="tw-avatar" style="width:32px; height:32px; border-radius:50%; background:#000; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700;">𝕏</div>
+            <div>
+              <div class="tw-author-name" id="tw-author-name" style="font-weight:700; font-size:14px;">@username</div>
+              <div class="tw-author-handle" id="tw-author-handle" style="font-size:11px; color:var(--text-muted);">X User</div>
+            </div>
+          </div>
+          <div class="tw-tweet-text" id="tw-tweet-text" style="font-size:13px; color:var(--text-secondary); margin-bottom:12px; line-height:1.5;"></div>
+          <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-secondary); text-transform:uppercase">
+            📥 Available Downloads:
+          </div>
+          <div class="tw-dl-options" id="tw-dl-options" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="seo-content-wrap">
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">📖 How to Download Twitter / X Videos in 3 Steps</h2>
+      <p class="seo-lead-text">
+        Follow these three simple steps to download video clips and GIFs from X (Twitter):
+      </p>
+
+      <div class="seo-steps-grid">
+        <div class="seo-step-card">
+          <div class="seo-step-num">1</div>
+          <h3 class="seo-step-title">Copy Tweet Link</h3>
+          <p class="seo-step-desc">Open the tweet on X/Twitter, tap the <strong>Share</strong> icon, and select <strong>Copy link</strong>.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">2</div>
+          <h3 class="seo-step-title">Paste in Search Box</h3>
+          <p class="seo-step-desc">Paste the link into the search bar above and click the black <strong>Download</strong> button.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">3</div>
+          <h3 class="seo-step-title">Save HD MP4</h3>
+          <p class="seo-step-desc">Choose your preferred video quality (720p or 1080p) to save the video immediately.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">⚡ Features of MediaVault Twitter Saver</h2>
+      <div class="seo-features-grid">
+        <div class="seo-feature-box">
+          <h3>🎞️ Multi-Resolution Options</h3>
+          <p>Download in multiple bitrates (320p, 480p, 720p, 1080p) according to your device storage and data needs.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🎬 Animated GIF Extraction</h3>
+          <p>Save Twitter animated GIFs as lightweight, universal MP4 video loops suitable for all messaging apps.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🔒 Privacy First &amp; No Login</h3>
+          <p>You never need to log into Twitter/X or give account permissions. All downloads are anonymous.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🚫 Zero Watermarks</h3>
+          <p>MediaVault extracts the direct MP4 video stream without adding any logos or overlays.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">❓ Frequently Asked Questions</h2>
+      <details class="seo-details-accordion" open>
+        <summary class="seo-summary-heading">How do I download videos from X (formerly Twitter)?</summary>
+        <div class="seo-details-body">
+          Find the tweet containing the video, tap the Share button, copy the link, paste it into MediaVault, and click Download.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Can I download Twitter animated GIFs as MP4 video?</summary>
+        <div class="seo-details-body">
+          Yes! Twitter converts GIFs into looped MP4 video streams. MediaVault downloads the MP4 file so you can view it offline.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Is there any software or app installation needed?</summary>
+        <div class="seo-details-body">
+          No software or browser extension is required. MediaVault runs entirely in your web browser.
+        </div>
+      </details>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">🔗 Explore Related Free Downloaders</h2>
+      <div class="seo-related-grid">
+        <a href="/instagram-reels-downloader" class="seo-related-card">🎬 Instagram Reels</a>
+        <a href="/youtube-video-downloader" class="seo-related-card">▶️ YouTube Downloader</a>
+        <a href="/tiktok-video-downloader" class="seo-related-card">🎵 TikTok Downloader</a>
+        <a href="/facebook-video-downloader" class="seo-related-card">📘 Facebook Video</a>
+        <a href="/pinterest-video-downloader" class="seo-related-card">📌 Pinterest Downloader</a>
+        <a href="/youtube-shorts-downloader" class="seo-related-card">📱 YouTube Shorts</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ═══════════ FOOTER ═══════════ -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-grid">
+      <div class="footer-col footer-brand-col">
+        <a href="/" class="navbar-logo" aria-label="MediaVault Home">
+          <div class="logo-icon">⬇️</div>
+          <span class="logo-text">MediaVault</span>
+        </a>
+        <p class="footer-brand-desc">
+          Universal browser-based social media downloader. Fast, privacy-first, and 100% free with no watermark.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Platforms</h4>
+        <ul class="footer-links-list">
+          <li><a href="/instagram-reels-downloader">Instagram Reels</a></li>
+          <li><a href="/youtube-video-downloader">YouTube Video &amp; MP3</a></li>
+          <li><a href="/tiktok-video-downloader">TikTok (No Watermark)</a></li>
+          <li><a href="/facebook-video-downloader">Facebook Video</a></li>
+          <li><a href="/twitter-video-downloader">X / Twitter</a></li>
+          <li><a href="/pinterest-video-downloader">Pinterest</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Resources</h4>
+        <ul class="footer-links-list">
+          <li><a href="/blog">Blog &amp; Guides</a></li>
+          <li><a href="/about.html">About Us</a></li>
+          <li><a href="/support.html">Contact &amp; Support</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Legal</h4>
+        <ul class="footer-links-list">
+          <li><a href="/privacy.html">Privacy Policy</a></li>
+          <li><a href="/terms.html">Terms of Service</a></li>
+          <li><a href="/dmca.html">DMCA / Copyright Policy</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="footer-copyright">&copy; 2026 MediaVault. All rights reserved.</div>
+      <div class="footer-disclaimer">
+        MediaVault is an independent web utility and is not affiliated with Meta, Instagram, YouTube, TikTok, Twitter/X, or Pinterest.
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/api.js?v=35.0"></script>
+<script src="/js/theme.js?v=35.0"></script>
+<script src="/js/auth.js?v=35.0"></script>
+<script src="/js/download.js?v=35.0"></script>
+<script src="/js/twitter.js?v=35.0"></script>
+</body>
+</html>

@@ -7,58 +7,64 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/reels.html</loc>
+    <loc>https://mediavault.social/instagram-reels-downloader</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/instagram-video-downloader</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/youtube.html</loc>
+    <loc>https://mediavault.social/instagram-story-downloader</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/facebook.html</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/tiktok.html</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/twitter.html</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/pinterest.html</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/stories.html</loc>
+    <loc>https://mediavault.social/instagram-highlights-downloader</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/highlights.html</loc>
+    <loc>https://mediavault.social/youtube-video-downloader</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/youtube-shorts-downloader</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/tiktok-video-downloader</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/facebook-video-downloader</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/twitter-video-downloader</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/profile.html</loc>
+    <loc>https://mediavault.social/pinterest-video-downloader</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://mediavault.social/blog</loc>
@@ -67,19 +73,37 @@
     <priority>0.95</priority>
   </url>
   <url>
+    <loc>https://mediavault.social/about.html</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://mediavault.social/support.html</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://mediavault.social/privacy.html</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/blog/meta-2026-algorithm-leak-sends-per-reach-instagram-reels</loc>
+    <loc>https://mediavault.social/terms.html</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/dmca.html</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/creators-guide-repurposing-content-tiktok-reels-shorts-2026</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
@@ -91,55 +115,7 @@
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/blog/top-10-ai-tools-every-student-should-know</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/blog/how-to-download-instagram-reels-with-audio-2026</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/blog/how-to-download-youtube-4k-videos-convert-mp3-free</loc>
-    <lastmod>2026-09-04</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/blog/ultimate-guide-download-tiktok-videos-without-watermark</loc>
-    <lastmod>2026-09-04</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/blog/10-proven-ways-to-go-viral-instagram-reels-2026</loc>
-    <lastmod>2026-09-04</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/blog/top-free-ai-video-editors-generators-2026-no-watermark</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/blog/how-to-download-facebook-videos-reels-1080p-full-hd</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/blog/how-to-extract-320kbps-mp3-audio-from-video-free</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://mediavault.social/blog/youtube-shorts-algorithm-secrets-2026-blueprint-to-million-views</loc>
+    <loc>https://mediavault.social/blog/meta-2026-algorithm-leak-sends-per-reach-instagram-reels</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
@@ -151,7 +127,55 @@
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/blog/creators-guide-repurposing-content-tiktok-reels-shorts-2026</loc>
+    <loc>https://mediavault.social/blog/youtube-shorts-algorithm-secrets-2026-blueprint-to-million-views</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/how-to-extract-320kbps-mp3-audio-from-video-free</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/how-to-download-facebook-videos-reels-1080p-full-hd</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/top-free-ai-video-editors-generators-2026-no-watermark</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/top-10-ai-tools-every-student-should-know</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/10-proven-ways-to-go-viral-instagram-reels-2026</loc>
+    <lastmod>2026-09-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/ultimate-guide-download-tiktok-videos-without-watermark</loc>
+    <lastmod>2026-09-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/how-to-download-youtube-4k-videos-convert-mp3-free</loc>
+    <lastmod>2026-09-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/how-to-download-instagram-reels-with-audio-2026</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>

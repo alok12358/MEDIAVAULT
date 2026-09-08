@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Please paste a valid Instagram Reel URL', 'error');
       return;
     }
-    history.replaceState({}, '', `/reels.html?url=${encodeURIComponent(url)}`);
+    history.replaceState({}, '', `${window.location.pathname}?url=${encodeURIComponent(url)}`);
     fetchReel(url);
   });
 

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Instagram Story Viewer &amp; Downloader — Anonymous HD Story Saver</title>
+  <meta name="description" content="View and download active Instagram Stories anonymously in original Full HD quality. Free, fast, with zero login required. The author will not see your name." />
+  <meta name="keywords" content="instagram story downloader, anonymous instagram story viewer, save insta story hd, download instagram stories online, watch insta stories anonymously" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.social/instagram-story-downloader" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.social/instagram-story-downloader" />
+  <meta property="og:title" content="Instagram Story Viewer &amp; Downloader — Anonymous HD" />
+  <meta property="og:description" content="Watch and download active Instagram stories anonymously in high quality without logging in." />
+  <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Instagram Story Viewer &amp; Downloader" />
+  <meta name="twitter:description" content="View and download Instagram Stories anonymously in HD with no account needed." />
+  <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
+
+  <!-- Schema.org -->
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "MediaVault Instagram Story Downloader",
+      "url": "https://mediavault.social/instagram-story-downloader",
+      "description": "View and download active Instagram stories anonymously in Full HD.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "All",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mediavault.social/" },
+        { "@type": "ListItem", "position": 2, "name": "Instagram Story Downloader", "item": "https://mediavault.social/instagram-story-downloader" }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can the Instagram user see that I viewed or downloaded their story?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No! MediaVault fetches stories anonymously through public endpoints. Your name or profile will NEVER appear on the user's story viewer list."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need to log into my own Instagram account?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No login is required. You only need to type the public username (e.g. zuck or cristiano)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I download stories from private Instagram profiles?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. To protect user privacy, only publicly accessible Instagram stories can be retrieved."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/css/main.css?v=35.0" />
+  <link rel="stylesheet" href="/css/components.css?v=35.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=35.0" />
+
+  <style>
+    .story-card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-2xl);
+      padding: var(--space-xl);
+      box-shadow: var(--shadow-card);
+      position: relative;
+    }
+    .stories-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+  </style>
+</head>
+<body>
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/instagram-reels-downloader" class="nav-link ">🎬 Reels</a>
+      <a href="/instagram-video-downloader" class="nav-link ">🖼️ Posts</a>
+      <a href="/instagram-story-downloader" class="nav-link active">📖 Stories</a>
+      <a href="/youtube-video-downloader" class="nav-link ">▶️ YouTube</a>
+      <a href="/facebook-video-downloader" class="nav-link ">📘 Facebook</a>
+      <a href="/tiktok-video-downloader" class="nav-link ">🎵 TikTok</a>
+      <a href="/twitter-video-downloader" class="nav-link ">🐦 Twitter/X</a>
+      <a href="/pinterest-video-downloader" class="nav-link ">📌 Pinterest</a>
+      <a href="/blog" class="nav-link">📝 Blog</a>
+    </div>
+
+    <div class="navbar-actions">
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <a href="/blog" class="btn btn-ghost btn-sm">Guides</a>
+      <a href="/" class="btn btn-primary btn-sm">All Tools</a>
+    </div>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="container container-sm">
+    <header class="page-header" style="text-align:center; margin-bottom:var(--space-xl);">
+      <h1 style="font-size:clamp(26px, 4.5vw, 38px); font-weight:900; letter-spacing:-0.03em;">
+        📖 Anonymous Instagram Story Viewer &amp; Downloader
+      </h1>
+      <p style="font-size:15px; color:var(--text-secondary); max-width:560px; margin:8px auto 0;">
+        Watch and download active Instagram stories anonymously in high resolution without logging in. The creator will never know you watched.
+      </p>
+    </header>
+
+    <div class="story-card">
+      <div class="search-row">
+        <input
+          type="text"
+          id="stories-username-input"
+          class="input"
+          placeholder="Enter Instagram username (e.g. cristiano or @username)"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-label="Instagram username"
+        />
+        <button class="btn btn-primary" id="get-stories-btn">
+          <span class="btn-text">View Stories</span>
+        </button>
+      </div>
+      <p class="search-helper">🔒 100% Anonymous · Your name will NOT appear in the story viewers list.</p>
+
+      <div id="stories-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
+        <div class="spinner" style="margin:0 auto var(--space-md)"></div>
+        <p style="font-size:14px; font-weight:700; color:var(--text-primary)">Loading active stories…</p>
+      </div>
+
+      <div id="stories-error" class="hidden error-state">
+        <div class="error-icon">❌</div>
+        <p id="stories-error-msg">No active stories found or account is private.</p>
+      </div>
+
+      <div id="stories-result" class="hidden">
+        <div id="stories-user-header" style="display:flex; align-items:center; gap:12px; margin-bottom:var(--space-md); padding:10px 14px; background:var(--bg-card); border-radius:var(--radius-lg); border:1px solid var(--border-subtle);">
+          <img id="stories-avatar" class="avatar avatar-sm" src="" alt="" onerror="this.style.display='none'" />
+          <div>
+            <div id="stories-profile-username" style="font-weight:700; font-size:14px"></div>
+            <div id="stories-count" style="font-size:11px; color:var(--text-muted)"></div>
+          </div>
+        </div>
+
+        <div id="stories-container" class="stories-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="seo-content-wrap">
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">📖 How to View &amp; Save Instagram Stories Anonymously</h2>
+      <p class="seo-lead-text">
+        Follow these three simple steps to watch and download stories without leaving a trace:
+      </p>
+
+      <div class="seo-steps-grid">
+        <div class="seo-step-card">
+          <div class="seo-step-num">1</div>
+          <h3 class="seo-step-title">Enter Username</h3>
+          <p class="seo-step-desc">Type any public Instagram username (with or without the @ symbol) into the search box.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">2</div>
+          <h3 class="seo-step-title">Fetch Active Stories</h3>
+          <p class="seo-step-desc">Click <strong>View Stories</strong> to anonymously load all currently published 24-hour stories.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">3</div>
+          <h3 class="seo-step-title">Download Photos &amp; Video</h3>
+          <p class="seo-step-desc">Click on any story card to save the full-resolution photo or MP4 video clip to your device.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">⚡ Why Use MediaVault for Instagram Stories</h2>
+      <div class="seo-features-grid">
+        <div class="seo-feature-box">
+          <h3>👁️ 100% Anonymous Viewing</h3>
+          <p>Watch stories silently. The profile owner will never see your username or visit in their story statistics.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>✨ Original HD Quality</h3>
+          <p>Downloads high-resolution 1080x1920 vertical video and photo stories without blurry compression.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🔒 No Account Login Needed</h3>
+          <p>You do not need an Instagram account. Simply enter the public username to view current stories.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>📱 Universal Device Support</h3>
+          <p>Fast and responsive on iOS Safari, Android Chrome, and desktop browsers without installing apps.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">❓ Frequently Asked Questions</h2>
+      <details class="seo-details-accordion" open>
+        <summary class="seo-summary-heading">Can the Instagram user see that I viewed or downloaded their story?</summary>
+        <div class="seo-details-body">
+          No! MediaVault fetches stories anonymously through public endpoints. Your name or profile will NEVER appear on the user's story viewer list.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Do I need to log into my own Instagram account?</summary>
+        <div class="seo-details-body">
+          No login is required. You only need to type the public username (e.g. zuck or cristiano).
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Can I download stories from private Instagram profiles?</summary>
+        <div class="seo-details-body">
+          No. To protect user privacy, only publicly accessible Instagram stories can be retrieved.
+        </div>
+      </details>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">🔗 Explore Related Free Downloaders</h2>
+      <div class="seo-related-grid">
+        <a href="/instagram-highlights-downloader" class="seo-related-card">⭐ Instagram Highlights</a>
+        <a href="/instagram-reels-downloader" class="seo-related-card">🎬 Instagram Reels</a>
+        <a href="/instagram-video-downloader" class="seo-related-card">🖼️ Instagram Posts</a>
+        <a href="/youtube-video-downloader" class="seo-related-card">▶️ YouTube Downloader</a>
+        <a href="/tiktok-video-downloader" class="seo-related-card">🎵 TikTok Downloader</a>
+        <a href="/facebook-video-downloader" class="seo-related-card">📘 Facebook Video</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ═══════════ FOOTER ═══════════ -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-grid">
+      <div class="footer-col footer-brand-col">
+        <a href="/" class="navbar-logo" aria-label="MediaVault Home">
+          <div class="logo-icon">⬇️</div>
+          <span class="logo-text">MediaVault</span>
+        </a>
+        <p class="footer-brand-desc">
+          Universal browser-based social media downloader. Fast, privacy-first, and 100% free with no watermark.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Platforms</h4>
+        <ul class="footer-links-list">
+          <li><a href="/instagram-reels-downloader">Instagram Reels</a></li>
+          <li><a href="/youtube-video-downloader">YouTube Video &amp; MP3</a></li>
+          <li><a href="/tiktok-video-downloader">TikTok (No Watermark)</a></li>
+          <li><a href="/facebook-video-downloader">Facebook Video</a></li>
+          <li><a href="/twitter-video-downloader">X / Twitter</a></li>
+          <li><a href="/pinterest-video-downloader">Pinterest</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Resources</h4>
+        <ul class="footer-links-list">
+          <li><a href="/blog">Blog &amp; Guides</a></li>
+          <li><a href="/about.html">About Us</a></li>
+          <li><a href="/support.html">Contact &amp; Support</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Legal</h4>
+        <ul class="footer-links-list">
+          <li><a href="/privacy.html">Privacy Policy</a></li>
+          <li><a href="/terms.html">Terms of Service</a></li>
+          <li><a href="/dmca.html">DMCA / Copyright Policy</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="footer-copyright">&copy; 2026 MediaVault. All rights reserved.</div>
+      <div class="footer-disclaimer">
+        MediaVault is an independent web utility and is not affiliated with Meta, Instagram, YouTube, TikTok, Twitter/X, or Pinterest.
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/api.js?v=35.0"></script>
+<script src="/js/theme.js?v=35.0"></script>
+<script src="/js/auth.js?v=35.0"></script>
+<script src="/js/download.js?v=35.0"></script>
+<script src="/js/stories.js?v=35.0"></script>
+</body>
+</html>

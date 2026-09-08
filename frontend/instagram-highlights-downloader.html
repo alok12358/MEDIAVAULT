@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Instagram Highlights Downloader — Save Story Highlights &amp; Covers HD</title>
+  <meta name="description" content="Explore and download Instagram Highlights from any public profile. Save highlight video clips, photos, and cover images in Full HD without login." />
+  <meta name="keywords" content="instagram highlights downloader, download insta highlights, save instagram story highlights hd, instagram highlight cover download, free highlight saver" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.social/instagram-highlights-downloader" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.social/instagram-highlights-downloader" />
+  <meta property="og:title" content="Instagram Highlights Downloader — Save Highlights &amp; Covers HD" />
+  <meta property="og:description" content="Explore and download Instagram highlights and covers from public profiles in original HD resolution." />
+  <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Instagram Highlights Downloader — Save Highlights HD" />
+  <meta name="twitter:description" content="Download Instagram Story Highlights and covers in HD without login. Free browser utility." />
+  <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
+
+  <!-- Schema.org -->
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "MediaVault Instagram Highlights Downloader",
+      "url": "https://mediavault.social/instagram-highlights-downloader",
+      "description": "Download Instagram Story Highlights and covers from public accounts in Full HD.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "All",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mediavault.social/" },
+        { "@type": "ListItem", "position": 2, "name": "Instagram Highlights Downloader", "item": "https://mediavault.social/instagram-highlights-downloader" }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How can I download an Instagram highlight reel?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Enter the public Instagram username into the search bar, click Get Highlights, choose the highlight tray you want, and click to download individual clips or photos."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I download the highlight cover icon in high resolution?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes! MediaVault displays the full-resolution highlight cover image with a 1-click download button."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need to sign into Instagram to browse highlights?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No login or password is ever required. All public highlights are accessible anonymously."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/css/main.css?v=35.0" />
+  <link rel="stylesheet" href="/css/components.css?v=35.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=35.0" />
+
+  <style>
+    .hl-card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-2xl);
+      padding: var(--space-xl);
+      box-shadow: var(--shadow-card);
+      position: relative;
+    }
+    .highlights-tray {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      padding: 10px 0;
+    }
+    .highlights-stories-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/instagram-reels-downloader" class="nav-link ">🎬 Reels</a>
+      <a href="/instagram-video-downloader" class="nav-link ">🖼️ Posts</a>
+      <a href="/instagram-story-downloader" class="nav-link active">📖 Stories</a>
+      <a href="/youtube-video-downloader" class="nav-link ">▶️ YouTube</a>
+      <a href="/facebook-video-downloader" class="nav-link ">📘 Facebook</a>
+      <a href="/tiktok-video-downloader" class="nav-link ">🎵 TikTok</a>
+      <a href="/twitter-video-downloader" class="nav-link ">🐦 Twitter/X</a>
+      <a href="/pinterest-video-downloader" class="nav-link ">📌 Pinterest</a>
+      <a href="/blog" class="nav-link">📝 Blog</a>
+    </div>
+
+    <div class="navbar-actions">
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <a href="/blog" class="btn btn-ghost btn-sm">Guides</a>
+      <a href="/" class="btn btn-primary btn-sm">All Tools</a>
+    </div>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="container container-sm">
+    <header class="page-header" style="text-align:center; margin-bottom:var(--space-xl);">
+      <h1 style="font-size:clamp(26px, 4.5vw, 38px); font-weight:900; letter-spacing:-0.03em;">
+        ⭐ Instagram Highlights Downloader
+      </h1>
+      <p style="font-size:15px; color:var(--text-secondary); max-width:560px; margin:8px auto 0;">
+        Explore all Instagram Story Highlights from any public profile and download videos, photos, or cover icons in Full HD.
+      </p>
+    </header>
+
+    <div class="hl-card">
+      <div class="search-row">
+        <input
+          type="text"
+          id="hl-username-input"
+          class="input"
+          placeholder="Enter username (e.g. zuck or @username)"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-label="Instagram username"
+        />
+        <button class="btn btn-primary" id="get-hl-btn">
+          <span class="btn-text">Get Highlights</span>
+        </button>
+      </div>
+      <p class="search-helper">🔍 Access full highlight reels, covers, and archived video stories.</p>
+
+      <div id="hl-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
+        <div class="spinner" style="margin:0 auto var(--space-md)"></div>
+        <p style="font-size:14px; font-weight:700; color:var(--text-primary)">Fetching highlights…</p>
+      </div>
+
+      <div id="hl-error" class="hidden error-state">
+        <div class="error-icon">❌</div>
+        <p id="hl-error-msg">No highlights found or account is private.</p>
+      </div>
+
+      <div id="hl-result" class="hidden">
+        <div id="hl-tray" class="highlights-tray"></div>
+        <div id="hl-stories-section" style="display:none; margin-top:var(--space-lg);">
+          <h3 id="hl-active-title" class="section-title">Highlight Items</h3>
+          <div id="hl-stories-grid" class="highlights-stories-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="seo-content-wrap">
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">📖 How to Download Instagram Highlights in 3 Steps</h2>
+      <p class="seo-lead-text">
+        Saving pinned story highlights and covers is fast and straightforward:
+      </p>
+
+      <div class="seo-steps-grid">
+        <div class="seo-step-card">
+          <div class="seo-step-num">1</div>
+          <h3 class="seo-step-title">Enter Username</h3>
+          <p class="seo-step-desc">Enter the public Instagram username into the search bar above and click <strong>Get Highlights</strong>.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">2</div>
+          <h3 class="seo-step-title">Select Highlight Tray</h3>
+          <p class="seo-step-desc">Click any highlight album to view all the photos, video clips, and cover art archived inside.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">3</div>
+          <h3 class="seo-step-title">Download in HD</h3>
+          <p class="seo-step-desc">Click on any video or photo slide to save it in Full HD resolution to your gallery.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">⚡ Highlights Downloader Features</h2>
+      <div class="seo-features-grid">
+        <div class="seo-feature-box">
+          <h3>⭐ Full Highlight Tray Access</h3>
+          <p>Browse every pinned highlight collection from public accounts without expiration limits.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🖼️ High-Resolution Cover Art</h3>
+          <p>Extract and download crisp, full-sized highlight cover icons and custom graphics.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🔒 100% Anonymous &amp; Private</h3>
+          <p>No login needed. Your personal account is never exposed and the profile owner is never notified.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>📱 Universal Device Support</h3>
+          <p>Works smoothly in all modern mobile and desktop browsers with zero app installation.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">❓ Frequently Asked Questions</h2>
+      <details class="seo-details-accordion" open>
+        <summary class="seo-summary-heading">How can I download an Instagram highlight reel?</summary>
+        <div class="seo-details-body">
+          Enter the public Instagram username into the search bar, click Get Highlights, choose the highlight tray you want, and click to download individual clips or photos.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Can I download the highlight cover icon in high resolution?</summary>
+        <div class="seo-details-body">
+          Yes! MediaVault displays the full-resolution highlight cover image with a 1-click download button.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Do I need to sign into Instagram to browse highlights?</summary>
+        <div class="seo-details-body">
+          No login or password is ever required. All public highlights are accessible anonymously.
+        </div>
+      </details>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">🔗 Explore Related Free Downloaders</h2>
+      <div class="seo-related-grid">
+        <a href="/instagram-story-downloader" class="seo-related-card">📖 Instagram Stories</a>
+        <a href="/instagram-reels-downloader" class="seo-related-card">🎬 Instagram Reels</a>
+        <a href="/instagram-video-downloader" class="seo-related-card">🖼️ Instagram Posts</a>
+        <a href="/youtube-video-downloader" class="seo-related-card">▶️ YouTube Downloader</a>
+        <a href="/tiktok-video-downloader" class="seo-related-card">🎵 TikTok Downloader</a>
+        <a href="/facebook-video-downloader" class="seo-related-card">📘 Facebook Video</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ═══════════ FOOTER ═══════════ -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-grid">
+      <div class="footer-col footer-brand-col">
+        <a href="/" class="navbar-logo" aria-label="MediaVault Home">
+          <div class="logo-icon">⬇️</div>
+          <span class="logo-text">MediaVault</span>
+        </a>
+        <p class="footer-brand-desc">
+          Universal browser-based social media downloader. Fast, privacy-first, and 100% free with no watermark.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Platforms</h4>
+        <ul class="footer-links-list">
+          <li><a href="/instagram-reels-downloader">Instagram Reels</a></li>
+          <li><a href="/youtube-video-downloader">YouTube Video &amp; MP3</a></li>
+          <li><a href="/tiktok-video-downloader">TikTok (No Watermark)</a></li>
+          <li><a href="/facebook-video-downloader">Facebook Video</a></li>
+          <li><a href="/twitter-video-downloader">X / Twitter</a></li>
+          <li><a href="/pinterest-video-downloader">Pinterest</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Resources</h4>
+        <ul class="footer-links-list">
+          <li><a href="/blog">Blog &amp; Guides</a></li>
+          <li><a href="/about.html">About Us</a></li>
+          <li><a href="/support.html">Contact &amp; Support</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Legal</h4>
+        <ul class="footer-links-list">
+          <li><a href="/privacy.html">Privacy Policy</a></li>
+          <li><a href="/terms.html">Terms of Service</a></li>
+          <li><a href="/dmca.html">DMCA / Copyright Policy</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="footer-copyright">&copy; 2026 MediaVault. All rights reserved.</div>
+      <div class="footer-disclaimer">
+        MediaVault is an independent web utility and is not affiliated with Meta, Instagram, YouTube, TikTok, Twitter/X, or Pinterest.
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/api.js?v=35.0"></script>
+<script src="/js/theme.js?v=35.0"></script>
+<script src="/js/auth.js?v=35.0"></script>
+<script src="/js/download.js?v=35.0"></script>
+<script src="/js/highlights.js?v=35.0"></script>
+</body>
+</html>

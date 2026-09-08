@@ -9,18 +9,20 @@ Allow: /sitemap-index.xml
 Allow: /rss.xml
 Allow: /feed.xml
 
-# Block admin and internal endpoints
+# Disallow private, administrative and API endpoints
 Disallow: /admin
 Disallow: /admin.html
 Disallow: /api/
-Disallow: /temp_downloads/
+Disallow: /dashboard
 Disallow: /dashboard.html
+Disallow: /login
 Disallow: /login.html
+Disallow: /signup
 Disallow: /signup.html
+Disallow: /temp_downloads/
 
-# Sitemaps & Feeds — submit to Google Search Console & Bing Webmaster Tools
+# Sitemaps & Feeds
 Sitemap: https://mediavault.social/sitemap.xml
 Sitemap: https://mediavault.social/sitemap-blog.xml
 Sitemap: https://mediavault.social/sitemap-index.xml
 Sitemap: https://mediavault.social/rss.xml
-

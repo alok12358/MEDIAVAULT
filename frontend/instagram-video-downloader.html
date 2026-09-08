@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Instagram Video &amp; Photo Downloader — Save HD Posts &amp; Carousels</title>
+  <meta name="description" content="Download Instagram videos, high-resolution photos, and full multi-image carousels in original HD quality. Free, fast, with zero watermarks or app downloads." />
+  <meta name="keywords" content="instagram video downloader, download instagram photos hd, instagram carousel downloader, save instagram post online, download insta feed video" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0057d9" />
+  <link rel="canonical" href="https://mediavault.social/instagram-video-downloader" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.social/instagram-video-downloader" />
+  <meta property="og:title" content="Instagram Video &amp; Photo Downloader — Save HD Posts" />
+  <meta property="og:description" content="Save Instagram videos, carousel photos, and multi-slide posts in full original resolution." />
+  <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Instagram Video &amp; Photo Downloader — Save HD Posts" />
+  <meta name="twitter:description" content="Download Instagram videos and photos in HD with zero watermark. Free browser utility." />
+  <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
+
+  <!-- Schema.org WebApplication, BreadcrumbList & FAQPage -->
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "MediaVault Instagram Video Downloader",
+      "url": "https://mediavault.social/instagram-video-downloader",
+      "description": "Download Instagram feed videos, single photos, and multi-image carousel albums in Full HD.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "All",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://mediavault.social/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Instagram Video Downloader",
+          "item": "https://mediavault.social/instagram-video-downloader"
+        }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can I download all photos from an Instagram carousel post at once?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes! When an Instagram carousel link is pasted, MediaVault loads all individual slides and allows you to download each image separately or batch download all slides."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does this tool compress or reduce the photo quality?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. MediaVault fetches the original full-resolution JPG and MP4 files directly from Instagram's content delivery network without compression."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is it safe to use without logging into Instagram?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "100% safe. MediaVault never asks for your Instagram password, username, or login credentials. All requests are processed anonymously."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where are the downloaded videos and photos saved?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Files are automatically saved to your device's default 'Downloads' folder or photo gallery (Files app on iPhone, Gallery on Android)."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖼️</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/css/main.css?v=35.0" />
+  <link rel="stylesheet" href="/css/components.css?v=35.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=35.0" />
+
+  <style>
+    .post-card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-2xl);
+      padding: var(--space-xl);
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+    .post-result-card {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      max-width: 460px;
+      margin: var(--space-xl) auto 0;
+      box-shadow: var(--shadow-raised);
+    }
+    .carousel-viewer {
+      position: relative;
+      background: #000;
+      aspect-ratio: 1/1;
+      max-height: 460px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .carousel-counter {
+      position: absolute;
+      top: 12px; right: 12px;
+      background: rgba(0,0,0,0.65);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 5;
+    }
+    .carousel-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255,255,255,0.8);
+      border: none;
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 700;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .carousel-prev { left: 10px; }
+    .carousel-next { right: 10px; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/instagram-reels-downloader" class="nav-link">🎬 Reels</a>
+      <a href="/instagram-video-downloader" class="nav-link active">🖼️ Posts</a>
+      <a href="/instagram-story-downloader" class="nav-link">📖 Stories</a>
+      <a href="/youtube-video-downloader" class="nav-link">▶️ YouTube</a>
+      <a href="/facebook-video-downloader" class="nav-link">📘 Facebook</a>
+      <a href="/tiktok-video-downloader" class="nav-link">🎵 TikTok</a>
+      <a href="/twitter-video-downloader" class="nav-link">🐦 Twitter/X</a>
+      <a href="/pinterest-video-downloader" class="nav-link">📌 Pinterest</a>
+      <a href="/blog" class="nav-link">📝 Blog</a>
+    </div>
+
+    <div class="navbar-actions">
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <a href="/blog" class="btn btn-ghost btn-sm">Guides</a>
+      <a href="/" class="btn btn-primary btn-sm">All Tools</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════ MAIN PAGE ═══════════ -->
+<main class="page">
+  <div class="container container-sm">
+    <header class="page-header" style="text-align: center; margin-bottom: var(--space-xl);">
+      <h1 style="font-size: clamp(26px, 4.5vw, 38px); font-weight: 900; letter-spacing: -0.03em;">
+        🖼️ Instagram Video &amp; Photo Downloader
+      </h1>
+      <p style="font-size: 15px; color: var(--text-secondary); max-width: 560px; margin: 8px auto 0;">
+        Download Instagram feed videos, single photos, and multi-image carousel albums in Full HD resolution without watermarks.
+      </p>
+    </header>
+
+    <div class="post-card">
+      <div class="search-row">
+        <input
+          type="url"
+          id="post-url-input"
+          class="input"
+          placeholder="Paste Instagram Post link (e.g. https://www.instagram.com/p/...)"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-label="Instagram Post URL"
+        />
+        <button class="btn-paste" type="button" title="Paste link from clipboard">📋 Paste</button>
+        <button class="btn btn-primary" id="get-post-btn">
+          <span class="btn-text">Get Post</span>
+        </button>
+      </div>
+      <p class="search-helper">⚡ Supports single photos, multiple carousel slides, and video posts.</p>
+    </div>
+
+    <!-- Loading -->
+    <div id="post-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
+      <div class="spinner" style="margin:0 auto var(--space-md);"></div>
+      <p style="color:var(--text-muted); font-size:14px;">Fetching Instagram media...</p>
+    </div>
+
+    <!-- Error -->
+    <div id="post-error" class="hidden" style="margin:var(--space-lg) 0;">
+      <div class="alert alert-error" id="post-error-msg"></div>
+    </div>
+
+    <!-- Result Card -->
+    <div id="post-result" class="hidden">
+      <div class="post-result-card">
+        <div class="carousel-viewer" id="carousel-viewer">
+          <div class="carousel-counter" id="carousel-counter">1 / 1</div>
+          <button class="carousel-nav-btn carousel-prev" id="carousel-prev" aria-label="Previous slide">❮</button>
+          <button class="carousel-nav-btn carousel-next" id="carousel-next" aria-label="Next slide">❯</button>
+          
+          <div id="carousel-slides-container" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
+          </div>
+        </div>
+
+        <div style="padding:var(--space-md) var(--space-lg);">
+          <div class="user-row" style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+            <img id="post-user-pic" class="avatar avatar-sm" src="" alt="Profile" onerror="this.style.display='none'" />
+            <div>
+              <div id="post-username" style="font-weight:700; font-size:14px;"></div>
+              <div id="post-date" style="font-size:11px; color:var(--text-muted);"></div>
+            </div>
+          </div>
+
+          <p id="post-caption" style="font-size:13px; color:var(--text-secondary); max-height:60px; overflow:hidden; line-height:1.5; margin-bottom:14px;"></p>
+
+          <button id="download-current-btn" class="btn btn-primary w-full" style="margin-bottom:8px;">
+            ⬇️ Download Current Slide
+          </button>
+          <button id="download-all-btn" class="btn btn-secondary w-full" style="display:none;">
+            📦 Download All Carousel Slides
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ DETAILED SEO CONTENT ═══════════ -->
+  <div class="seo-content-wrap">
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">📖 How to Download Instagram Videos &amp; Photos</h2>
+      <p class="seo-lead-text">
+        Follow these three simple steps to extract and save original quality images and videos from any public Instagram post:
+      </p>
+
+      <div class="seo-steps-grid">
+        <div class="seo-step-card">
+          <div class="seo-step-num">1</div>
+          <h3 class="seo-step-title">Copy Post Link</h3>
+          <p class="seo-step-desc">Open the post on Instagram, tap the three dots (⋯) or Share icon, and select <strong>Copy link</strong>.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">2</div>
+          <h3 class="seo-step-title">Paste &amp; Fetch</h3>
+          <p class="seo-step-desc">Paste the link into the search box above and click <strong>Get Post</strong> to preview all available slides.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">3</div>
+          <h3 class="seo-step-title">Save in High Definition</h3>
+          <p class="seo-step-desc">Browse through carousel slides and click <strong>Download Current Slide</strong> or save the video in Full HD MP4.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">⚡ Why Choose MediaVault for Instagram Posts</h2>
+      <div class="seo-features-grid">
+        <div class="seo-feature-box">
+          <h3>🖼️ Multi-Slide Carousel Support</h3>
+          <p>Easily download every image or video from an Instagram swipe album without having to screenshot each picture manually.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>✨ Original Source Resolution</h3>
+          <p>MediaVault extracts the maximum resolution photo (up to 1080x1350px) and Full HD 1080p MP4 videos without compression loss.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🛡️ No Account or App Required</h3>
+          <p>Operates 100% inside your browser on iOS, Android, macOS, and Windows. Your privacy is protected with zero tracking.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🚫 Clean Downloads Without Watermarks</h3>
+          <p>Get completely clean, original media files without annoying logos, promotional watermarks, or user handles.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">❓ Frequently Asked Questions</h2>
+      <details class="seo-details-accordion" open>
+        <summary class="seo-summary-heading">Can I download all photos from an Instagram carousel post at once?</summary>
+        <div class="seo-details-body">
+          Yes! When an Instagram carousel link is pasted, MediaVault loads all individual slides and allows you to download each image separately or batch download all slides.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Does this tool compress or reduce the photo quality?</summary>
+        <div class="seo-details-body">
+          No. MediaVault fetches the original full-resolution JPG and MP4 files directly from Instagram's content delivery network without compression.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Is it safe to use without logging into Instagram?</summary>
+        <div class="seo-details-body">
+          100% safe. MediaVault never asks for your Instagram password, username, or login credentials. All requests are processed anonymously.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Where are the downloaded videos and photos saved?</summary>
+        <div class="seo-details-body">
+          Files are automatically saved to your device's default 'Downloads' folder or photo gallery (Files app on iPhone, Gallery on Android).
+        </div>
+      </details>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">🔗 Explore Related Free Downloaders</h2>
+      <div class="seo-related-grid">
+        <a href="/instagram-reels-downloader" class="seo-related-card">🎬 Instagram Reels</a>
+        <a href="/instagram-story-downloader" class="seo-related-card">📖 Instagram Stories</a>
+        <a href="/instagram-highlights-downloader" class="seo-related-card">⭐ Instagram Highlights</a>
+        <a href="/youtube-video-downloader" class="seo-related-card">▶️ YouTube Downloader</a>
+        <a href="/tiktok-video-downloader" class="seo-related-card">🎵 TikTok Downloader</a>
+        <a href="/facebook-video-downloader" class="seo-related-card">📘 Facebook Video</a>
+        <a href="/pinterest-video-downloader" class="seo-related-card">📌 Pinterest Downloader</a>
+        <a href="/twitter-video-downloader" class="seo-related-card">🐦 Twitter/X Video</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ═══════════ FOOTER ═══════════ -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-grid">
+      <div class="footer-col footer-brand-col">
+        <a href="/" class="navbar-logo" aria-label="MediaVault Home">
+          <div class="logo-icon">⬇️</div>
+          <span class="logo-text">MediaVault</span>
+        </a>
+        <p class="footer-brand-desc">
+          Universal browser-based social media downloader. Fast, privacy-first, and 100% free with no watermark.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Platforms</h4>
+        <ul class="footer-links-list">
+          <li><a href="/instagram-reels-downloader">Instagram Reels</a></li>
+          <li><a href="/youtube-video-downloader">YouTube Video &amp; MP3</a></li>
+          <li><a href="/tiktok-video-downloader">TikTok (No Watermark)</a></li>
+          <li><a href="/facebook-video-downloader">Facebook Video</a></li>
+          <li><a href="/twitter-video-downloader">X / Twitter</a></li>
+          <li><a href="/pinterest-video-downloader">Pinterest</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Resources</h4>
+        <ul class="footer-links-list">
+          <li><a href="/blog">Blog &amp; Guides</a></li>
+          <li><a href="/about.html">About Us</a></li>
+          <li><a href="/support.html">Contact &amp; Support</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Legal</h4>
+        <ul class="footer-links-list">
+          <li><a href="/privacy.html">Privacy Policy</a></li>
+          <li><a href="/terms.html">Terms of Service</a></li>
+          <li><a href="/dmca.html">DMCA / Copyright Policy</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="footer-copyright">&copy; 2026 MediaVault. All rights reserved.</div>
+      <div class="footer-disclaimer">
+        MediaVault is an independent web utility and is not affiliated with Meta, Instagram, YouTube, TikTok, Twitter/X, or Pinterest.
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/api.js?v=35.0"></script>
+<script src="/js/download.js?v=35.0"></script>
+<script src="/js/theme.js?v=35.0"></script>
+<script src="/js/posts.js?v=35.0"></script>
+</body>
+</html>

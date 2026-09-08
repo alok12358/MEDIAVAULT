@@ -98,6 +98,73 @@ if (config.NODE_ENV === 'development') {
   });
 }
 
+// ─── Domain Canonicalization (www -> non-www 301 Permanent Redirect) ─────────
+app.use((req, res, next) => {
+  const host = req.headers.host || '';
+  if (host.startsWith('www.')) {
+    const cleanHost = host.replace(/^www\./i, '');
+    return res.redirect(301, `https://${cleanHost}${req.originalUrl}`);
+  }
+  next();
+});
+
+// ─── Dedicated Clean Platform Landing Pages (Must run before express.static) ─
+const platformPages = {
+  '/instagram-reels-downloader': 'instagram-reels-downloader.html',
+  '/instagram-video-downloader': 'instagram-video-downloader.html',
+  '/instagram-story-downloader': 'instagram-story-downloader.html',
+  '/instagram-highlights-downloader': 'instagram-highlights-downloader.html',
+  '/youtube-video-downloader': 'youtube-video-downloader.html',
+  '/youtube-shorts-downloader': 'youtube-shorts-downloader.html',
+  '/tiktok-video-downloader': 'tiktok-video-downloader.html',
+  '/facebook-video-downloader': 'facebook-video-downloader.html',
+  '/twitter-video-downloader': 'twitter-video-downloader.html',
+  '/pinterest-video-downloader': 'pinterest-video-downloader.html',
+};
+
+for (const [routePath, fileName] of Object.entries(platformPages)) {
+  app.get([routePath, `${routePath}.html`], (req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'frontend', fileName));
+  });
+}
+
+// ─── Legacy 301 Permanent Redirects to Clean URLs (Preserve Query Params) ─────
+const legacyRedirects = {
+  '/reels': '/instagram-reels-downloader',
+  '/reels.html': '/instagram-reels-downloader',
+  '/posts': '/instagram-video-downloader',
+  '/posts.html': '/instagram-video-downloader',
+  '/stories': '/instagram-story-downloader',
+  '/stories.html': '/instagram-story-downloader',
+  '/highlights': '/instagram-highlights-downloader',
+  '/highlights.html': '/instagram-highlights-downloader',
+  '/youtube': '/youtube-video-downloader',
+  '/youtube.html': '/youtube-video-downloader',
+  '/facebook': '/facebook-video-downloader',
+  '/facebook.html': '/facebook-video-downloader',
+  '/tiktok': '/tiktok-video-downloader',
+  '/tiktok.html': '/tiktok-video-downloader',
+  '/twitter': '/twitter-video-downloader',
+  '/twitter.html': '/twitter-video-downloader',
+  '/pinterest': '/pinterest-video-downloader',
+  '/pinterest.html': '/pinterest-video-downloader',
+};
+
+for (const [oldPath, newPath] of Object.entries(legacyRedirects)) {
+  app.get(oldPath, (req, res) => {
+    const queryIdx = req.originalUrl.indexOf('?');
+    const queryString = queryIdx !== -1 ? req.originalUrl.substring(queryIdx) : '';
+    return res.redirect(301, newPath + queryString);
+  });
+}
+
+// ─── Legal & Trust Routes ────────────────────────────────────────────────────
+app.get(['/terms', '/terms.html'], (req, res) => res.sendFile(path.join(__dirname, '..', 'frontend', 'terms.html')));
+app.get(['/dmca', '/dmca.html'], (req, res) => res.sendFile(path.join(__dirname, '..', 'frontend', 'dmca.html')));
+app.get(['/about', '/about.html'], (req, res) => res.sendFile(path.join(__dirname, '..', 'frontend', 'about.html')));
+app.get(['/privacy', '/privacy.html'], (req, res) => res.sendFile(path.join(__dirname, '..', 'frontend', 'privacy.html')));
+app.get(['/support', '/support.html'], (req, res) => res.sendFile(path.join(__dirname, '..', 'frontend', 'support.html')));
+
 // ─── Clean Blog & Admin URL Routes (Must run before express.static) ────────────
 const blogService = require('./services/blogService');
 const fs = require('fs');
@@ -270,21 +337,25 @@ app.get('/sitemap.xml', (req, res) => {
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
     xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
     
-    // Core Platform Landing Pages
+    // Core Canonical Platform Landing Pages & Trust Pages
     const staticPages = [
       { loc: 'https://mediavault.social/', changefreq: 'daily', priority: '1.0' },
-      { loc: 'https://mediavault.social/reels.html', changefreq: 'daily', priority: '0.9' },
-      { loc: 'https://mediavault.social/youtube.html', changefreq: 'daily', priority: '0.9' },
-      { loc: 'https://mediavault.social/facebook.html', changefreq: 'daily', priority: '0.9' },
-      { loc: 'https://mediavault.social/tiktok.html', changefreq: 'daily', priority: '0.9' },
-      { loc: 'https://mediavault.social/twitter.html', changefreq: 'daily', priority: '0.8' },
-      { loc: 'https://mediavault.social/pinterest.html', changefreq: 'daily', priority: '0.8' },
-      { loc: 'https://mediavault.social/stories.html', changefreq: 'daily', priority: '0.85' },
-      { loc: 'https://mediavault.social/highlights.html', changefreq: 'daily', priority: '0.85' },
-      { loc: 'https://mediavault.social/profile.html', changefreq: 'daily', priority: '0.8' },
+      { loc: 'https://mediavault.social/instagram-reels-downloader', changefreq: 'daily', priority: '0.95' },
+      { loc: 'https://mediavault.social/instagram-video-downloader', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/instagram-story-downloader', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/instagram-highlights-downloader', changefreq: 'daily', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-video-downloader', changefreq: 'daily', priority: '0.95' },
+      { loc: 'https://mediavault.social/youtube-shorts-downloader', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/tiktok-video-downloader', changefreq: 'daily', priority: '0.95' },
+      { loc: 'https://mediavault.social/facebook-video-downloader', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/twitter-video-downloader', changefreq: 'daily', priority: '0.85' },
+      { loc: 'https://mediavault.social/pinterest-video-downloader', changefreq: 'daily', priority: '0.85' },
       { loc: 'https://mediavault.social/blog', changefreq: 'daily', priority: '0.95' },
-      { loc: 'https://mediavault.social/support.html', changefreq: 'monthly', priority: '0.6' },
-      { loc: 'https://mediavault.social/privacy.html', changefreq: 'monthly', priority: '0.5' },
+      { loc: 'https://mediavault.social/about.html', changefreq: 'monthly', priority: '0.7' },
+      { loc: 'https://mediavault.social/support.html', changefreq: 'monthly', priority: '0.7' },
+      { loc: 'https://mediavault.social/privacy.html', changefreq: 'monthly', priority: '0.6' },
+      { loc: 'https://mediavault.social/terms.html', changefreq: 'monthly', priority: '0.6' },
+      { loc: 'https://mediavault.social/dmca.html', changefreq: 'monthly', priority: '0.6' },
     ];
 
     for (const pg of staticPages) {
@@ -408,9 +479,17 @@ app.get('/api/seo/ping', async (req, res) => {
     const urls = posts.map(p => `https://mediavault.social/blog/${p.slug}`);
     urls.unshift('https://mediavault.social/blog');
     urls.unshift('https://mediavault.social/');
-    urls.push('https://mediavault.social/reels.html');
-    urls.push('https://mediavault.social/youtube.html');
-    urls.push('https://mediavault.social/facebook.html');
+    urls.push('https://mediavault.social/instagram-reels-downloader');
+    urls.push('https://mediavault.social/youtube-video-downloader');
+    urls.push('https://mediavault.social/tiktok-video-downloader');
+    urls.push('https://mediavault.social/facebook-video-downloader');
+    urls.push('https://mediavault.social/twitter-video-downloader');
+    urls.push('https://mediavault.social/pinterest-video-downloader');
+    urls.push('https://mediavault.social/about.html');
+    urls.push('https://mediavault.social/support.html');
+    urls.push('https://mediavault.social/privacy.html');
+    urls.push('https://mediavault.social/terms.html');
+    urls.push('https://mediavault.social/dmca.html');
 
     const inRes = await fetch('https://api.indexnow.org/indexnow', {
       method: 'POST',
@@ -476,13 +555,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// ─── SPA Fallback ─────────────────────────────────────────────────────────────
-app.get('/{*path}', (req, res) => {
-  if (!req.path.startsWith('/api')) {
-    res.sendFile(path.join(__dirname, '..', 'frontend', 'index.html'));
-  } else {
-    res.status(404).json({ error: 'API endpoint not found' });
+// ─── 404 Not Found Handler (Returns genuine HTTP 404) ─────────────────────────
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: 'API endpoint not found' });
   }
+  res.status(404).sendFile(path.join(__dirname, '..', 'frontend', '404.html'));
 });
 
 // ─── Global Error Handler ─────────────────────────────────────────────────────
