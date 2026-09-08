@@ -23,32 +23,32 @@
   "shortcuts": [
     {
       "name": "Instagram Reels",
-      "url": "/reels.html",
+      "url": "/instagram-reels-downloader",
       "description": "Download Instagram Reels with audio"
     },
     {
       "name": "YouTube HD & MP3",
-      "url": "/youtube.html",
+      "url": "/youtube-video-downloader",
       "description": "Download YouTube videos and MP3"
     },
     {
       "name": "TikTok (No Watermark)",
-      "url": "/tiktok.html",
+      "url": "/tiktok-video-downloader",
       "description": "Download TikTok videos without watermark"
     },
     {
       "name": "Facebook Videos",
-      "url": "/facebook.html",
+      "url": "/facebook-video-downloader",
       "description": "Download Facebook videos in HD"
     },
     {
       "name": "Twitter / X Video",
-      "url": "/twitter.html",
+      "url": "/twitter-video-downloader",
       "description": "Download Twitter / X videos"
     },
     {
       "name": "Pinterest Downloader",
-      "url": "/pinterest.html",
+      "url": "/pinterest-video-downloader",
       "description": "Download Pinterest pins & media"
     }
   ]

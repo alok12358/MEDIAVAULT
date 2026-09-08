@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadBtn.addEventListener('click', () => {
     const val = usernameInput.value.trim().replace(/^@/, '');
     if (!val) return;
-    history.replaceState({}, '', `/highlights.html?u=${encodeURIComponent(val)}`);
+    history.replaceState({}, '', `${window.location.pathname}?u=${encodeURIComponent(val)}`);
     loadHighlights(val);
   });
 

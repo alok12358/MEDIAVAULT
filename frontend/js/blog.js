@@ -405,17 +405,17 @@ window.handleQuickDownload = function() {
 
   // Detect platform and route to specialized page
   if (rawUrl.includes('instagram.com/reel')) {
-    window.location.href = `/reels.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('youtube.com') || rawUrl.includes('youtu.be')) {
-    window.location.href = `/youtube.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/youtube-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('tiktok.com')) {
-    window.location.href = `/tiktok.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/tiktok-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('facebook.com') || rawUrl.includes('fb.watch')) {
-    window.location.href = `/facebook.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/facebook-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('twitter.com') || rawUrl.includes('x.com')) {
-    window.location.href = `/twitter.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/twitter-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('pinterest.com') || rawUrl.includes('pin.it')) {
-    window.location.href = `/pinterest.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/pinterest-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else {
     // Default home
     window.location.href = `/?url=${encodeURIComponent(rawUrl)}`;

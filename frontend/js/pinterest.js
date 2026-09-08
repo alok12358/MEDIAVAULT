@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   getBtn.addEventListener('click', () => {
     const url = urlInput.value.trim();
     if (!url) return;
-    history.replaceState({}, '', `/pinterest.html?url=${encodeURIComponent(url)}`);
+    history.replaceState({}, '', `${window.location.pathname}?url=${encodeURIComponent(url)}`);
     fetchPin(url);
   });
 

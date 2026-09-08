@@ -299,9 +299,57 @@ app.get('/blog/:slug', async (req, res, next) => {
   }
 });
 
-// Blog hub route
+// Blog hub route with Crawlable HTML Article Pre-rendering
 app.get('/blog', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'frontend', 'blog.html'));
+  const blogHtmlPath = path.join(__dirname, '..', 'frontend', 'blog.html');
+  try {
+    let html = fs.readFileSync(blogHtmlPath, 'utf8');
+    const { posts } = blogService.getPosts({ status: 'published', limit: 50 });
+    
+    if (posts && posts.length > 0) {
+      let cardsHtml = '';
+      for (const p of posts) {
+        const postUrl = `/blog/${encodeURIComponent(p.slug)}`;
+        const coverImg = p.coverImage || 'https://mediavault.social/assets/banner.jpg';
+        const formattedDate = new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', {
+          month: 'short', day: 'numeric', year: 'numeric'
+        });
+        cardsHtml += `
+          <article class="post-card" itemscope itemtype="https://schema.org/BlogPosting">
+            <meta itemprop="headline" content="${p.title ? p.title.replace(/"/g, '&quot;') : ''}" />
+            <meta itemprop="datePublished" content="${p.createdAt || new Date().toISOString()}" />
+            <link itemprop="url" href="https://mediavault.social${postUrl}" />
+            <a href="${postUrl}" class="post-card-thumb-wrap">
+              <img src="${coverImg}" alt="${p.title ? p.title.replace(/"/g, '&quot;') : 'Article thumbnail'}" loading="lazy" itemprop="image" />
+            </a>
+            <div class="post-card-body">
+              <div class="post-meta-row">
+                <span class="cat-chip">${p.category ? p.category.toUpperCase() : 'GUIDE'}</span>
+                <span class="post-date">${formattedDate}</span>
+              </div>
+              <h3 class="post-card-title">
+                <a href="${postUrl}">${p.title}</a>
+              </h3>
+              <p class="post-card-excerpt">${p.excerpt || ''}</p>
+              <div class="post-card-footer">
+                <span class="post-author">By ${p.author || 'MediaVault Team'}</span>
+                <a href="${postUrl}" class="read-more-btn">Read Article →</a>
+              </div>
+            </div>
+          </article>`;
+      }
+      
+      const skeletonPattern = /<div class="posts-grid" id="posts-grid">[\s\S]*?<\/div>/i;
+      html = html.replace(skeletonPattern, `<div class="posts-grid" id="posts-grid">${cardsHtml}\n        </div>`);
+      html = html.replace('id="post-count-badge">Loading...</span>', `id="post-count-badge">${posts.length} Articles</span>`);
+    }
+    
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
+  } catch (err) {
+    console.error('[Blog Hub Pre-render Error]', err.message);
+    res.sendFile(blogHtmlPath);
+  }
 });
 
 // Admin panel route with no-cache headers to prevent stale UI

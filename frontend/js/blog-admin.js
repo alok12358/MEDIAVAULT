@@ -1386,7 +1386,7 @@ window.admInsertCta = function(type) {
   <div class="cta-badge">▶️ 4K & MP3 Extractor</div>
   <h3>Download YouTube Videos & Shorts</h3>
   <p>Extract videos in 1080p/4K or convert directly to high-bitrate 320kbps MP3 audio with one tap.</p>
-  <a href="/youtube.html" class="adm-btn adm-btn-primary" target="_blank">Open YouTube Downloader →</a>
+  <a href="/youtube-video-downloader" class="adm-btn adm-btn-primary" target="_blank">Open YouTube Downloader →</a>
 </div>\n`;
       break;
 
@@ -1395,7 +1395,7 @@ window.admInsertCta = function(type) {
   <div class="cta-badge">🎵 Zero Watermark</div>
   <h3>Save TikTok Videos Without Watermark</h3>
   <p>Download clean TikTok videos with original sound intact for high-impact content reposting.</p>
-  <a href="/tiktok.html" class="adm-btn adm-btn-primary" target="_blank">Open TikTok Downloader →</a>
+  <a href="/tiktok-video-downloader" class="adm-btn adm-btn-primary" target="_blank">Open TikTok Downloader →</a>
 </div>\n`;
       break;
 

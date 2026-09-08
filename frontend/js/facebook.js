@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Please paste a valid Facebook video URL', 'error');
       return;
     }
-    history.replaceState({}, '', `/facebook.html?url=${encodeURIComponent(url)}`);
+    history.replaceState({}, '', `${window.location.pathname}?url=${encodeURIComponent(url)}`);
     fetchVideo(url);
   });
 

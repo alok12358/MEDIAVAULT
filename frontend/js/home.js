@@ -109,32 +109,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Universal smart routing if user pastes a URL regardless of active tab
     if (/youtube\.com|youtu\.be/.test(lower)) {
-      window.location.href = `/youtube.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/youtube-video-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
     if (/tiktok\.com/.test(lower)) {
-      window.location.href = `/tiktok.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/tiktok-video-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
     if (/facebook\.com|fb\.watch|fb\.com/.test(lower)) {
-      window.location.href = `/facebook.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/facebook-video-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
     if (/twitter\.com|x\.com/.test(lower)) {
-      window.location.href = `/twitter.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/twitter-video-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
     if (/pinterest\.com|pin\.it/.test(lower)) {
-      window.location.href = `/pinterest.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/pinterest-video-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
     if (/instagram\.com\/(reel|p|tv)/.test(lower)) {
-      window.location.href = `/reels.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
     if (/^https?:\/\//.test(lower)) {
       // General media URL -> Reels / Direct extractor
-      window.location.href = `/reels.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
 
@@ -143,19 +143,19 @@ document.addEventListener('DOMContentLoaded', () => {
       RecentSearches.add(val);
       window.location.href = `/profile.html?u=${encodeURIComponent(val)}`;
     } else if (searchMode === 'reel') {
-      window.location.href = `/reels.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(val)}`;
     } else if (searchMode === 'youtube') {
-      window.location.href = `/youtube.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/youtube-video-downloader?url=${encodeURIComponent(val)}`;
     } else if (searchMode === 'facebook') {
-      window.location.href = `/facebook.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/facebook-video-downloader?url=${encodeURIComponent(val)}`;
     } else if (searchMode === 'tiktok') {
-      window.location.href = `/tiktok.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/tiktok-video-downloader?url=${encodeURIComponent(val)}`;
     } else if (searchMode === 'twitter') {
-      window.location.href = `/twitter.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/twitter-video-downloader?url=${encodeURIComponent(val)}`;
     } else if (searchMode === 'pinterest') {
-      window.location.href = `/pinterest.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/pinterest-video-downloader?url=${encodeURIComponent(val)}`;
     } else {
-      window.location.href = `/reels.html?url=${encodeURIComponent(val)}`;
+      window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(val)}`;
     }
   }
 
@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <button class="btn btn-primary btn-sm w-full" id="quick-dl-btn" style="flex:1" onclick="
                 DownloadManager.download('${reel.videoUrl}', 'mediavault_reel_${reel.id}', {type:'reel',username:'${reel.username}'})
               ">⬇️ Download HD</button>
-              <a href="/reels.html?url=${encodeURIComponent(url)}" class="btn btn-secondary btn-sm" style="flex:1">Full View</a>
+              <a href="/instagram-reels-downloader?url=${encodeURIComponent(url)}" class="btn btn-secondary btn-sm" style="flex:1">Full View</a>
             </div>
           `;
         }

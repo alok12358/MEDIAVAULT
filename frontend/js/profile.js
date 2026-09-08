@@ -156,8 +156,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (p.isVerified) document.getElementById('verified-badge').classList.remove('hidden');
     if (p.isBusiness) document.getElementById('business-badge').classList.remove('hidden');
 
-    document.getElementById('view-stories-btn').href     = `/stories.html?u=${p.username}`;
-    document.getElementById('view-highlights-btn').href  = `/highlights.html?u=${p.username}`;
+    document.getElementById('view-stories-btn').href     = `/instagram-story-downloader?u=${p.username}`;
+    document.getElementById('view-highlights-btn').href  = `/instagram-highlights-downloader?u=${p.username}`;
 
     document.getElementById('download-avatar-btn').onclick = () => {
       if (p.profilePicUrl) {
@@ -309,7 +309,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const title = isLogin ? 'Login Required' : isChrome ? 'Live Browser Required' : 'No Content Available';
       const actionHtml = isLogin
         ? `<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-             <a href="/highlights.html?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open ${tabName.charAt(0).toUpperCase() + tabName.slice(1)} Page ↗</a>
+             <a href="/instagram-highlights-downloader?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open ${tabName.charAt(0).toUpperCase() + tabName.slice(1)} Page ↗</a>
              <a href="https://www.instagram.com/${currentProfile?.username || ''}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
            </div>`
         : `<div style="margin-top:14px">
@@ -371,7 +371,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!stories.length) {
       empty.classList.remove('hidden');
       if (message) {
-        empty.innerHTML = `<div style="text-align:center;padding:24px;"><div style="font-size:36px;margin-bottom:8px">📖</div><div style="font-size:13px;color:var(--text-muted);line-height:1.6">${message}</div><div style="margin-top:12px"><a href="/stories.html?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open Stories Page ↗</a></div></div>`;
+        empty.innerHTML = `<div style="text-align:center;padding:24px;"><div style="font-size:36px;margin-bottom:8px">📖</div><div style="font-size:13px;color:var(--text-muted);line-height:1.6">${message}</div><div style="margin-top:12px"><a href="/instagram-story-downloader?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open Stories Page ↗</a></div></div>`;
       }
       return;
     }
@@ -397,7 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!highlights.length) {
       empty.classList.remove('hidden');
       if (message) {
-        empty.innerHTML = `<div style="text-align:center;padding:24px;"><div style="font-size:36px;margin-bottom:8px">⭐</div><div style="font-size:13px;color:var(--text-muted);line-height:1.6">${message}</div><div style="margin-top:12px"><a href="/highlights.html?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open Highlights Page ↗</a></div></div>`;
+        empty.innerHTML = `<div style="text-align:center;padding:24px;"><div style="font-size:36px;margin-bottom:8px">⭐</div><div style="font-size:13px;color:var(--text-muted);line-height:1.6">${message}</div><div style="margin-top:12px"><a href="/instagram-highlights-downloader?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open Highlights Page ↗</a></div></div>`;
       }
       return;
     }
@@ -415,7 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
       item.addEventListener('click', () => {
         const username = usernameInput.value.trim().replace(/^@/, '');
-        window.location.href = `/highlights.html?u=${username}&id=${h.id}`;
+        window.location.href = `/instagram-highlights-downloader?u=${username}&id=${h.id}`;
       });
       item.addEventListener('keydown', e => { if (e.key === 'Enter') item.click(); });
       grid.appendChild(item);
@@ -463,7 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openStoryViewer(stories, startIndex) {
     const username = usernameInput.value.trim().replace(/^@/, '');
-    window.location.href = `/stories.html?u=${username}&idx=${startIndex}`;
+    window.location.href = `/instagram-story-downloader?u=${username}&idx=${startIndex}`;
   }
 
   // Viewer state helpers

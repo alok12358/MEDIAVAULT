@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const val = usernameInput.value.trim().replace(/^@/, '');
     if (!val) return;
     currentUsername = val;
-    history.replaceState({}, '', `/stories.html?u=${encodeURIComponent(val)}`);
+    history.replaceState({}, '', `${window.location.pathname}?u=${encodeURIComponent(val)}`);
     loadStories(val);
   });
 

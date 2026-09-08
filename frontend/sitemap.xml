@@ -103,12 +103,6 @@
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://mediavault.social/blog/creators-guide-repurposing-content-tiktok-reels-shorts-2026</loc>
-    <lastmod>2026-09-08</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
     <loc>https://mediavault.social/blog/sora-2-vs-kling-vs-runway-gen-3-ai-video-war-2026</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>weekly</changefreq>
@@ -116,6 +110,12 @@
   </url>
   <url>
     <loc>https://mediavault.social/blog/meta-2026-algorithm-leak-sends-per-reach-instagram-reels</loc>
+    <lastmod>2026-09-08</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://mediavault.social/blog/creators-guide-repurposing-content-tiktok-reels-shorts-2026</loc>
     <lastmod>2026-09-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>

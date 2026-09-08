@@ -88,7 +88,7 @@ function renderPost(post, relatedPosts) {
   const crumbTitle = document.getElementById('crumb-title');
   if (crumbCategory) {
     crumbCategory.textContent = post.category ? post.category.replace('-', ' ').toUpperCase() : 'Guides';
-    crumbCategory.href = `/blog.html?category=${encodeURIComponent(post.category || '')}`;
+    crumbCategory.href = `/blog?category=${encodeURIComponent(post.category || '')}`;
   }
   if (crumbTitle) {
     crumbTitle.textContent = post.title;
@@ -155,7 +155,7 @@ function renderPost(post, relatedPosts) {
   if (tagsWrap && Array.isArray(post.tags) && post.tags.length > 0) {
     let tagsHtml = '<span style="font-size:12px; font-weight:700; color:var(--text-muted);">TAGS:</span>';
     post.tags.forEach(t => {
-      tagsHtml += `<a href="/blog.html?tag=${encodeURIComponent(t)}" class="cat-chip" style="font-size:11px; padding:3px 10px;">#${t}</a>`;
+      tagsHtml += `<a href="/blog?tag=${encodeURIComponent(t)}" class="cat-chip" style="font-size:11px; padding:3px 10px;">#${t}</a>`;
     });
     tagsWrap.innerHTML = tagsHtml;
   } else if (tagsWrap) {
@@ -463,13 +463,13 @@ window.handleInArticleDownload = function() {
   }
 
   if (rawUrl.includes('instagram.com/reel')) {
-    window.location.href = `/reels.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('youtube.com') || rawUrl.includes('youtu.be')) {
-    window.location.href = `/youtube.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/youtube-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('tiktok.com')) {
-    window.location.href = `/tiktok.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/tiktok-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('facebook.com')) {
-    window.location.href = `/facebook.html?url=${encodeURIComponent(rawUrl)}`;
+    window.location.href = `/facebook-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else {
     window.location.href = `/?url=${encodeURIComponent(rawUrl)}`;
   }
