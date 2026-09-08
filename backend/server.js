@@ -386,26 +386,48 @@ app.get(['/rss.xml', '/feed.xml', '/blog/feed.xml'], (req, res) => {
   }
 });
 
-// ─── Automated Search Engine Ping Endpoint ───────────────────────────────────
+// ─── IndexNow Key Verification (for Bing, Yandex, Seznam instant indexing) ───
+const INDEXNOW_KEY = '7c9a4b3d8e1f2a5c9e4b7d1a3f6e8b2c';
+
+app.get(`/${INDEXNOW_KEY}.txt`, (req, res) => {
+  res.type('text/plain').send(INDEXNOW_KEY);
+});
+
+// ─── Automated Search Engine Ping & IndexNow Submission ──────────────────────
 app.get('/api/seo/ping', async (req, res) => {
-  const sitemapUrl = encodeURIComponent('https://mediavault.social/sitemap.xml');
   const results = [];
+  const { posts } = blogService.getPosts({ status: 'published', limit: 30 });
 
+  // 1. Submit via IndexNow (Bing, Yandex, Seznam, Naver)
   try {
-    const gRes = await fetch(`https://www.google.com/ping?sitemap=${sitemapUrl}`);
-    results.push({ engine: 'Google', status: gRes.status });
+    const urls = posts.map(p => `https://mediavault.social/blog/${p.slug}`);
+    urls.unshift('https://mediavault.social/blog');
+    urls.unshift('https://mediavault.social/');
+    urls.push('https://mediavault.social/reels.html');
+    urls.push('https://mediavault.social/youtube.html');
+    urls.push('https://mediavault.social/facebook.html');
+
+    const inRes = await fetch('https://api.indexnow.org/indexnow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        host: 'mediavault.social',
+        key: INDEXNOW_KEY,
+        keyLocation: `https://mediavault.social/${INDEXNOW_KEY}.txt`,
+        urlList: urls
+      })
+    });
+    results.push({ engine: 'IndexNow (Bing & Partners)', status: inRes.status, submittedUrls: urls.length });
   } catch (err) {
-    results.push({ engine: 'Google error', error: err.message });
+    results.push({ engine: 'IndexNow', error: err.message });
   }
 
-  try {
-    const bRes = await fetch(`https://www.bing.com/ping?sitemap=${sitemapUrl}`);
-    results.push({ engine: 'Bing', status: bRes.status });
-  } catch (err) {
-    results.push({ engine: 'Bing error', error: err.message });
-  }
-
-  res.json({ success: true, sitemap: 'https://mediavault.social/sitemap.xml', results });
+  res.json({
+    success: true,
+    sitemap: 'https://mediavault.social/sitemap.xml',
+    rss: 'https://mediavault.social/rss.xml',
+    results
+  });
 });
 
 // ─── Serve Frontend Static Files ──────────────────────────────────────────────
