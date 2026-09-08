@@ -263,13 +263,20 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   -webkit-backdrop-filter: blur(12px);
 }
 
+.navbar .container {
+  max-width: 1440px;
+  width: 100%;
+}
+
 .navbar-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 62px;
-  gap: var(--space-md);
+  gap: var(--space-sm);
   position: relative;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* Logo */
@@ -313,16 +320,17 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   gap: 2px;
   flex: 1 1 auto;
   justify-content: center;
+  min-width: 0;
 }
 
 .nav-link,
 .nav-dropdown-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 13px;
+  gap: 4px;
+  padding: 6px 10px;
   border-radius: var(--radius-md);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
   transition: all var(--transition-fast);
@@ -520,11 +528,11 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
 .navbar-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 8px;
   flex-shrink: 0;
   z-index: 5;
-  background: var(--bg-primary);
-  padding-left: 6px;
+  background: transparent;
+  padding-left: 4px;
 }
 
 /* Mobile Hamburger Button */
@@ -721,7 +729,22 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
 }
 .search-row {
   display: flex;
+  align-items: center;
   gap: var(--space-sm);
+  width: 100%;
+  box-sizing: border-box;
+}
+.search-row input,
+.search-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+.search-row button,
+.search-row .btn,
+.search-row .btn-paste {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .search-helper {
   font-size: 12px;
@@ -732,14 +755,15 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
 }
 
 /* ─── Responsive Breakpoints ─────────────────────────────────── */
-@media (max-width: 1180px) {
+@media (max-width: 1260px) {
   .navbar-nav { display: none !important; }
   .nav-hamburger { display: flex !important; }
   .navbar-inner { justify-content: space-between; }
 }
 
 @media (max-width: 860px) {
-  /* Hide desktop auth buttons from top navbar on tablet & phone */
+  /* Hide desktop buttons from top navbar on tablet & phone */
+  .navbar-actions .btn,
   .navbar-actions #nav-login,
   .navbar-actions #nav-signup,
   .navbar-actions #nav-user-info,
@@ -748,7 +772,7 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
     display: none !important;
   }
   .navbar-actions {
-    gap: 10px;
+    gap: 8px;
   }
 }
 

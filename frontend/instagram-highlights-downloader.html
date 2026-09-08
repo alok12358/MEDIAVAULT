@@ -135,8 +135,31 @@
 
     <div class="navbar-actions">
       <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
-      <a href="/blog" class="btn btn-ghost btn-sm">Guides</a>
       <a href="/" class="btn btn-primary btn-sm">All Tools</a>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open mobile menu" aria-expanded="false" onclick="window.toggleMobileMenu && window.toggleMobileMenu(event)">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Drawer Menu -->
+  <div class="nav-mobile-menu" id="nav-mobile-menu">
+    <a href="/" class="nav-link">🏠 Home</a>
+    <a href="/youtube-video-downloader" class="nav-link">▶️ YouTube HD & MP3</a>
+    <a href="/youtube-shorts-downloader" class="nav-link">⚡ YouTube Shorts</a>
+    <a href="/instagram-reels-downloader" class="nav-link">🎬 Instagram Reels</a>
+    <a href="/tiktok-video-downloader" class="nav-link">🎵 TikTok (No Watermark)</a>
+    <a href="/facebook-video-downloader" class="nav-link">📘 Facebook Video</a>
+    <a href="/twitter-video-downloader" class="nav-link">🐦 Twitter/X</a>
+    <a href="/pinterest-video-downloader" class="nav-link">📌 Pinterest</a>
+    <a href="/instagram-video-downloader" class="nav-link">🖼️ Instagram Posts</a>
+    <a href="/instagram-story-downloader" class="nav-link">📖 Instagram Stories</a>
+    <a href="/instagram-highlights-downloader" class="nav-link active">⭐ Highlights</a>
+    <a href="/blog" class="nav-link">📝 Blog & Guides</a>
+    <a href="/support.html" class="nav-link">💬 Help & Support</a>
+    <div class="nav-mobile-divider"></div>
+    <div class="nav-mobile-auth">
+      <a href="/" class="btn btn-primary btn-sm w-full">All Media Downloaders</a>
     </div>
   </div>
 </nav>
