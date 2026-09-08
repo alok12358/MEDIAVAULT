@@ -48,18 +48,39 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 150);
   });
 
+  const pasteBtn = document.querySelector('.btn-paste');
+  if (pasteBtn) {
+    pasteBtn.addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          urlInput.value = text.trim();
+          getBtn.click();
+        }
+      } catch (_) {
+        urlInput.focus();
+        showToast('Please paste the Facebook link manually', 'info');
+      }
+    });
+  }
+
   // ─── Fetch video info ────────────────────────────────────────────
   async function fetchVideo(url) {
     setState('loading');
 
     try {
       const data = await API.getFacebookInfo(url);
+      if (!data || !data.success || !data.video) {
+        throw new Error(data?.error || 'Could not extract video. Make sure the video is public.');
+      }
       currentVideo = data.video;
       populateResult(currentVideo);
       setState('result');
     } catch (err) {
-      errorMsg.textContent = err.message || 'Could not extract video. Make sure the video is public.';
+      console.error('[Facebook] Fetch error:', err);
+      if (errorMsg) errorMsg.textContent = err.message || 'Could not extract video. Make sure the video is public.';
       setState('error');
+      showToast(err.message || 'Could not extract video', 'error');
     }
   }
 
@@ -156,12 +177,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── State management ─────────────────────────────────────────────
   function setState(state) {
-    loadingDiv.classList.toggle('hidden', state !== 'loading');
-    errorDiv.classList.toggle('hidden', state !== 'error');
-    resultDiv.classList.toggle('hidden', state !== 'result');
-    guide.style.display = state === 'result' ? 'none' : 'block';
-    getBtn.classList.toggle('loading', state === 'loading');
-    getBtn.disabled = state === 'loading';
+    if (loadingDiv) loadingDiv.classList.toggle('hidden', state !== 'loading');
+    if (errorDiv) errorDiv.classList.toggle('hidden', state !== 'error');
+    if (resultDiv) resultDiv.classList.toggle('hidden', state !== 'result');
+    const guideEl = guide || document.getElementById('fb-guide') || document.querySelector('.fb-guide');
+    if (guideEl) guideEl.style.display = state === 'result' ? 'none' : 'block';
+    if (getBtn) {
+      getBtn.classList.toggle('loading', state === 'loading');
+      getBtn.disabled = state === 'loading';
+    }
   }
 
   // ─── Helpers ─────────────────────────────────────────────────────
