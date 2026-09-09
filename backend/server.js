@@ -253,10 +253,11 @@ app.get('/blog/:slug', async (req, res, next) => {
       }
     ];
 
-    // Auto-extract FAQ items for Google Rich Snippets
-    const faqMatches = [...(post.content || '').matchAll(/<h3>(.*?)<\/h3>\s*<p>(.*?)<\/p>/gi)];
+    // Auto-extract genuine FAQ items for Google Rich Snippets (only from the FAQ section)
+    const faqSection = (post.content || '').split(/<h2[^>]*>.*?(?:FAQ|Frequently Asked Questions).*?<\/h2>/i)[1] || '';
+    const faqMatches = [...faqSection.matchAll(/<h3>(.*?)<\/h3>\s*<p>(.*?)<\/p>/gi)];
     if (faqMatches.length > 0) {
-      const faqEntities = faqMatches.slice(0, 6).map(m => ({
+      const faqEntities = faqMatches.slice(0, 8).map(m => ({
         "@type": "Question",
         "name": m[1].replace(/<[^>]*>/g, '').trim(),
         "acceptedAnswer": {

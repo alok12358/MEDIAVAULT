@@ -38,5 +38,13 @@
     "description": "Video editing, tools, format guides, and device optimization tips",
     "color": "#0057d9",
     "icon": "💡"
+  },
+  {
+    "id": "tech-news",
+    "name": "Tech News & Trends",
+    "slug": "tech-news",
+    "description": "Breaking technology news, product launches, hardware benchmarks, and verified analysis",
+    "color": "#0284c7",
+    "icon": "⚡"
   }
 ]
