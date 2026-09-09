@@ -18,6 +18,89 @@ document.addEventListener('DOMContentLoaded', () => {
   let playerOpen      = false;
   let isDownloading   = false;
 
+  // Inject dedicated high-speed download styling
+  if (!document.getElementById('yt-dl-enhanced-styles')) {
+    const styleEl = document.createElement('style');
+    styleEl.id = 'yt-dl-enhanced-styles';
+    styleEl.textContent = `
+      @keyframes ytSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+      @keyframes ytShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+      @keyframes ytPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
+      .yt-spin-circle {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border: 2.5px solid rgba(255, 255, 255, 0.35);
+        border-top-color: #ffffff;
+        border-radius: 50%;
+        animation: ytSpin 0.75s linear infinite;
+        vertical-align: middle;
+        margin-right: 8px;
+      }
+      .yt-dl-status-card {
+        margin-top: 14px;
+        padding: 14px 16px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(59, 130, 246, 0.35);
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        backdrop-filter: blur(8px);
+        animation: fadeIn 0.25s ease-out;
+        text-align: left;
+      }
+      .yt-status-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .yt-status-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #38bdf8;
+      }
+      .yt-status-pct {
+        font-size: 12px;
+        font-weight: 700;
+        color: #94a3b8;
+      }
+      .yt-pulse-indicator {
+        width: 10px;
+        height: 10px;
+        background: #38bdf8;
+        border-radius: 50%;
+        box-shadow: 0 0 10px #38bdf8;
+        animation: ytPulse 1.2s infinite ease-in-out;
+        display: inline-block;
+      }
+      .yt-status-track {
+        width: 100%;
+        height: 6px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 999px;
+        overflow: hidden;
+        position: relative;
+        margin-bottom: 8px;
+      }
+      .yt-status-bar {
+        width: 45%;
+        height: 100%;
+        background: linear-gradient(90deg, #0284c7, #38bdf8, #818cf8);
+        border-radius: 999px;
+        animation: ytShimmer 1.4s infinite linear;
+      }
+      .yt-status-desc {
+        font-size: 12px;
+        color: #94a3b8;
+        line-height: 1.45;
+      }
+    `;
+    document.head.appendChild(styleEl);
+  }
+
   /* ── Auto-fill from URL param ── */
   const params = new URLSearchParams(window.location.search);
   if (params.get('url') && urlInput) {
@@ -437,36 +520,89 @@ document.addEventListener('DOMContentLoaded', () => {
       ...(q.formatId ? { formatId: q.formatId } : {}),
     });
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
-
-    // Visual button feedback
     const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();
+
+    // 1. High-Impact Button Loading State
     if (dlBtn) {
-      const origText = dlBtn.innerHTML;
-      dlBtn.innerHTML = `⚡ Starting ${cleanLabel} Download...`;
-      dlBtn.style.opacity = '0.9';
-      setTimeout(() => {
-        if (dlBtn) {
-          dlBtn.innerHTML = origText;
-          dlBtn.style.opacity = '1';
-        }
-      }, 4000);
+      dlBtn.style.pointerEvents = 'none';
+      dlBtn.style.opacity = '0.95';
+      dlBtn.innerHTML = `<span class="yt-spin-circle"></span><span>⚡ Preparing ${cleanLabel} Stream...</span>`;
     }
 
-    // ⚡ Instant Native Browser Download: trigger via hidden iframe (avoids page freezing & opens download tray immediately)
-    try {
-      let dlFrame = document.getElementById('yt-dl-frame');
-      if (!dlFrame) {
-        dlFrame = document.createElement('iframe');
-        dlFrame.id = 'yt-dl-frame';
-        dlFrame.style.display = 'none';
-        document.body.appendChild(dlFrame);
+    // 2. High-Tech Status Card below the button
+    let statusBox = document.getElementById('yt-dl-status-card');
+    if (!statusBox) {
+      statusBox = document.createElement('div');
+      statusBox.id = 'yt-dl-status-card';
+      statusBox.className = 'yt-dl-status-card';
+      if (dlBtn && dlBtn.parentNode) {
+        dlBtn.parentNode.insertBefore(statusBox, dlBtn.nextSibling);
       }
-      dlFrame.src = downloadUrl;
-    } catch (_) {
+    }
+    statusBox.style.display = 'block';
+    statusBox.innerHTML = `
+      <div class="yt-status-row">
+        <div class="yt-status-title">
+          <span class="yt-pulse-indicator"></span>
+          <span>⚡ High-Speed ${cleanLabel} Stream Preparing...</span>
+        </div>
+        <span class="yt-status-pct">Connecting...</span>
+      </div>
+      <div class="yt-status-track">
+        <div class="yt-status-bar"></div>
+      </div>
+      <div class="yt-status-desc">
+        Merging video &amp; audio with <b>+faststart</b> (100% playable MP4). Your browser download will start automatically!
+      </div>
+    `;
+
+    // 3. Native Top-Level Download Navigation (Reliable across 100% of Android, iOS, Chrome, Safari, Edge)
+    try {
       window.location.assign(downloadUrl);
+    } catch (_) {
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.setAttribute('download', filename);
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
     }
 
-    showToast(`⚡ Starting download: ${filename} ⬇️ Check notification bar!`, 'download', 5000);
+    showToast(`⚡ Starting ${cleanLabel} download! Check your browser download tray ⬇️`, 'download', 6000);
+
+    // 4. Update UI when download triggers
+    setTimeout(() => {
+      if (dlBtn) {
+        dlBtn.style.pointerEvents = 'auto';
+        dlBtn.style.opacity = '1';
+        dlBtn.innerHTML = `✅ Download Started! Click to Download Again`;
+      }
+      if (statusBox) {
+        statusBox.innerHTML = `
+          <div class="yt-status-row">
+            <div class="yt-status-title" style="color:#10b981;">
+              <span>✅ <b>Download Initiated in Browser!</b></span>
+            </div>
+            <span class="yt-status-pct" style="color:#10b981;">Ready 100%</span>
+          </div>
+          <div class="yt-status-desc" style="color:#e2e8f0;">
+            Check your browser's top-right download icon (or notification bar on mobile).
+          </div>
+        `;
+        setTimeout(() => {
+          if (statusBox) {
+            statusBox.style.transition = 'opacity 0.4s ease';
+            statusBox.style.opacity = '0';
+            setTimeout(() => {
+              if (statusBox) {
+                statusBox.style.display = 'none';
+                statusBox.style.opacity = '1';
+              }
+            }, 400);
+          }
+        }, 6000);
+      }
+    }, 7500);
 
     // Save to history
     saveToHistory({

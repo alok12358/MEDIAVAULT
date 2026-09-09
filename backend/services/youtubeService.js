@@ -734,11 +734,12 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       '--no-part',
       ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
       ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
-      '--js-runtimes', `node:${process.execPath}`,
+      ...getJsRuntimeArgs(),
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '60',
       '--concurrent-fragments', '8',
       '--buffer-size', '1024K',
+      '--downloader-args', 'ffmpeg_i:-probesize 32K -analyzeduration 100000',
       '-o', tempTemplate,
     ];
 
