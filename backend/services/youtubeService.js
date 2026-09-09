@@ -76,16 +76,19 @@ if (initialCookies) {
   console.log(`[YouTube Service] 🍪 Using cookies from: ${initialCookies}`);
 }
 
-function getProxyArgs() {
+function getProxyUrl() {
   const proxy = process.env.YOUTUBE_PROXY || process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
-  if (proxy) {
-    return ['--proxy', proxy];
-  }
+  if (proxy) return proxy;
   // On Linux (production Lightsail server), Privoxy routes through Cloudflare WARP to bypass YouTube bot blocking
   if (process.platform === 'linux') {
-    return ['--proxy', 'http://127.0.0.1:8118'];
+    return 'http://127.0.0.1:8118';
   }
-  return [];
+  return null;
+}
+
+function getProxyArgs() {
+  const proxy = getProxyUrl();
+  return proxy ? ['--proxy', proxy] : [];
 }
 
 /**
@@ -937,7 +940,7 @@ function buildFormatSelector(formatId, isAudio) {
 
   // 720p HD (Instant & Standard)
   if (f.includes('720')) {
-    return `bestvideo[height=720][vcodec^=avc1]+${aacAudio}/bestvideo[height=720]+${aacAudio}/22/bestvideo[height<=720][height>480]+${aacAudio}/best[height=720]`;
+    return `22/bestvideo[height=720][vcodec^=avc1]+${aacAudio}/bestvideo[height=720]+${aacAudio}/bestvideo[height<=720][height>480]+${aacAudio}/best[height=720]`;
   }
 
   // 480p SD
@@ -1042,16 +1045,40 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
 
   return new Promise((resolve, reject) => {
     let proc;
-    const proxyUrl = process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
+    const activeProxy = getProxyUrl();
     const spawnEnv = {
       ...process.env,
-      ...(proxyUrl ? { http_proxy: proxyUrl, https_proxy: proxyUrl, HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl } : {}),
+      ...(activeProxy ? {
+        http_proxy: activeProxy,
+        https_proxy: activeProxy,
+        HTTP_PROXY: activeProxy,
+        HTTPS_PROXY: activeProxy,
+        ALL_PROXY: activeProxy,
+        all_proxy: activeProxy,
+      } : {}),
     };
+    const isWindows = process.platform === 'win32';
     try {
-      proc = spawn(ytdlpBin, args, { env: spawnEnv });
+      proc = spawn(ytdlpBin, args, {
+        env: spawnEnv,
+        detached: !isWindows,
+      });
     } catch (err) {
       return reject(err);
     }
+
+    const killProc = () => {
+      if (!proc || proc.exitCode !== null) return;
+      try {
+        if (!isWindows && proc.pid) {
+          process.kill(-proc.pid, 'SIGKILL');
+        } else {
+          proc.kill('SIGKILL');
+        }
+      } catch (_) {
+        try { proc.kill('SIGKILL'); } catch (_) {}
+      }
+    };
 
     let headersSent = false;
     let bytesSent = 0;
@@ -1098,8 +1125,8 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     // Cleanup process immediately if user aborts or browser closes download
     const onCloseHandler = () => {
       if (proc && proc.exitCode === null) {
-        console.log('[YouTube Stream] Connection closed by client, terminating process.');
-        try { proc.kill('SIGKILL'); } catch (_) {}
+        console.log('[YouTube Stream] Connection closed by client, terminating process group.');
+        killProc();
       }
     };
     res.on('close', onCloseHandler);
@@ -1107,10 +1134,10 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     const timeout = setTimeout(() => {
       if (bytesSent === 0 && proc.exitCode === null) {
         console.warn('[YouTube Stream] Timeout waiting for first data chunk.');
-        try { proc.kill('SIGKILL'); } catch (_) {}
+        killProc();
         reject(new Error('Streaming timed out before data could be transferred.'));
       }
-    }, 60000);
+    }, 120000);
 
     proc.on('error', (err) => {
       clearTimeout(timeout);

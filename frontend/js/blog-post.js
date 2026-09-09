@@ -276,7 +276,7 @@ function updatePostSeoAndSchema(post) {
           "@type": "ListItem",
           "position": 1,
           "name": "Home",
-          "item": "https://mediavault.social"
+          "item": "https://mediavault.social/"
         },
         {
           "@type": "ListItem",
@@ -287,7 +287,7 @@ function updatePostSeoAndSchema(post) {
         {
           "@type": "ListItem",
           "position": 3,
-          "name": post.title,
+          "name": (post.seo?.metaTitle || post.title || "Article").trim(),
           "item": canonicalUrl
         }
       ]

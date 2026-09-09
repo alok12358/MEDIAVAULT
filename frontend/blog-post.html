@@ -238,28 +238,16 @@
   <main class="container">
     <article class="post-article" itemscope itemtype="https://schema.org/BlogPosting">
 
-      <!-- Breadcrumbs with Schema.org Microdata -->
+      <!-- Article Breadcrumbs -->
       <nav class="post-breadcrumbs" id="post-breadcrumbs" aria-label="Breadcrumb">
-        <ol itemscope itemtype="https://schema.org/BreadcrumbList" style="display:flex; align-items:center; gap:6px; list-style:none; padding:0; margin:0 0 16px 0; flex-wrap:wrap; font-size:13px;">
-          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-            <a href="/" itemprop="item"><span itemprop="name">Home</span></a>
-            <meta itemprop="position" content="1" />
-          </li>
+        <ol style="display:flex; align-items:center; gap:6px; list-style:none; padding:0; margin:0 0 16px 0; flex-wrap:wrap; font-size:13px;">
+          <li><a href="/">Home</a></li>
           <span aria-hidden="true" style="color:var(--text-muted);">›</span>
-          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-            <a href="/blog" itemprop="item"><span itemprop="name">Blog</span></a>
-            <meta itemprop="position" content="2" />
-          </li>
+          <li><a href="/blog">Blog</a></li>
           <span aria-hidden="true" style="color:var(--text-muted);">›</span>
-          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-            <a href="/blog" id="crumb-category" itemprop="item"><span itemprop="name">Category</span></a>
-            <meta itemprop="position" content="3" />
-          </li>
+          <li><a href="/blog" id="crumb-category">Category</a></li>
           <span aria-hidden="true" style="color:var(--text-muted);">›</span>
-          <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-            <span id="crumb-title" itemprop="name" style="color:var(--text-primary); font-weight:700;">Loading...</span>
-            <meta itemprop="position" content="4" />
-          </li>
+          <li><span id="crumb-title" style="color:var(--text-primary); font-weight:700;">Loading...</span></li>
         </ol>
       </nav>
 

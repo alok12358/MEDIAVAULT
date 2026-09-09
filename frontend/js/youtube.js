@@ -326,7 +326,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.setAttribute('data-idx', idx);
       btn.innerHTML = `
         <span class="quality-res-badge" style="background:${color}">${isAudio ? '🎵 MP3 Audio' : res}</span>
-        <span class="instant-tag">⚡ Starts in 1s</span>
+        <span class="instant-tag">⚡ Direct Stream</span>
         <span class="quality-label">${isAudio ? 'Audio Only' : (isProgressive ? 'Fast Direct Stream' : 'Full HD Video + Sound')}</span>
         <span class="quality-sub">${esc(q.quality || (isAudio ? 'Best quality MP3' : res))}</span>
         ${q.size ? `<span class="quality-size">~${q.size}</span>` : ''}

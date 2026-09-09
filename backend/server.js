@@ -248,7 +248,7 @@ app.get('/blog/:slug', async (req, res, next) => {
         "itemListElement": [
           { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mediavault.social/" },
           { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://mediavault.social/blog" },
-          { "@type": "ListItem", "position": 3, "name": post.title, "item": pageUrl }
+          { "@type": "ListItem", "position": 3, "name": (post.seo?.metaTitle || post.title || "Article").trim(), "item": pageUrl }
         ]
       }
     ];
@@ -289,7 +289,7 @@ app.get('/blog/:slug', async (req, res, next) => {
     // Full-Body SSR Pre-rendering (Crawlers get 100% article content on initial HTTP request)
     html = html
       .replace(/<h1\b[^>]*id="post-title"[^>]*>[\s\S]*?<\/h1>/i, `<h1 id="post-title" class="post-title" itemprop="headline">${post.title}</h1>`)
-      .replace(/<span\b[^>]*id="crumb-category"[^>]*>[\s\S]*?<\/span>/i, `<span id="crumb-category">${categoryName}</span>`)
+      .replace(/<a\b[^>]*id="crumb-category"[^>]*>[\s\S]*?<\/a>/i, `<a href="/blog?category=${encodeURIComponent(post.category || '')}" id="crumb-category">${categoryName}</a>`)
       .replace(/<span\b[^>]*id="crumb-title"[^>]*>[\s\S]*?<\/span>/i, `<span id="crumb-title" style="color:var(--text-primary); font-weight:700;">${post.title}</span>`)
       .replace(/<span\b[^>]*id="post-category-badge"[^>]*>[\s\S]*?<\/span>/i, `<span class="post-badge" id="post-category-badge" itemprop="articleSection">${categoryName}</span>`)
       .replace(/<time\b[^>]*id="post-date"[^>]*>[\s\S]*?<\/time>/i, `<time id="post-date" itemprop="datePublished" datetime="${post.createdAt}">📅 ${formattedDate}</time>`)
