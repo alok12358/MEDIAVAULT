@@ -125,6 +125,40 @@ function sanitizeFilename(title, fallback = 'MediaVault_Media') {
 }
 
 /**
+ * Build clean MediaVault-branded filename: MediaVault_<Title>_<Quality>.<ext>
+ */
+function buildMediaVaultFilename(title, qualityOrFormatId, isAudio, ext) {
+  let clean = (title || (isAudio ? 'Audio' : 'Video'))
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
+    .replace(/[^\w\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_');
+
+  clean = clean.replace(/^mediavault_+/i, '');
+  if (!clean || clean === '_') clean = isAudio ? 'YouTube_Audio' : 'YouTube_Video';
+  if (clean.length > 55) clean = clean.substring(0, 55).replace(/_+$/, '');
+
+  let qTag = '';
+  if (isAudio) {
+    qTag = '320kbps';
+  } else {
+    const qStr = String(qualityOrFormatId || '').toLowerCase();
+    if (qStr.includes('2160') || qStr.includes('4k')) qTag = '4K';
+    else if (qStr.includes('1440') || qStr.includes('2k')) qTag = '2K';
+    else if (qStr.includes('1080')) qTag = '1080p';
+    else if (qStr.includes('720')) qTag = '720p';
+    else if (qStr.includes('480')) qTag = '480p';
+    else if (qStr.includes('360')) qTag = '360p';
+    else if (qStr.includes('240')) qTag = '240p';
+    else if (qStr.includes('144')) qTag = '144p';
+    else qTag = 'HD';
+  }
+
+  return `MediaVault_${clean}_${qTag}.${ext}`;
+}
+
+/**
  * Clean up all temporary files matching tempId
  */
 function cleanupTempFiles(tempId) {
@@ -843,8 +877,8 @@ function buildFormatSelector(formatId, isAudio) {
   const f = String(formatId).toLowerCase();
 
   // Instant / Progressive Formats (Starts in 1-2s in browser, zero merge wait!)
-  if (f === '720p_instant' || f === '720p_fast') {
-    return `22/best[height<=720][ext=mp4]/best[height<=720]/bestvideo[height<=720]+${aacAudio}/best`;
+  if (f === '720p_instant' || f === '720p_fast' || f === '720p') {
+    return `22/best[height<=720][ext=mp4]/bestvideo[height<=720]+${aacAudio}/best[height<=720]/best`;
   }
   if (f === '360p_instant' || f === '360p' || f === '18') {
     return `18/best[height<=360][ext=mp4]/best[height<=360]/bestvideo[height<=360]+${aacAudio}/best`;
@@ -858,7 +892,7 @@ function buildFormatSelector(formatId, isAudio) {
     return `bestvideo[height<=1440]+${aacAudio}/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best`;
   }
   if (f.includes('1080')) {
-    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best`;
+    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/22/best[height<=1080]/best`;
   }
   if (f.includes('720')) {
     return `22/best[height<=720][ext=mp4]/bestvideo[height<=720]+${aacAudio}/best[height<=720]/best`;
@@ -913,8 +947,8 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  const clientProfiles = ['default', 'android', 'mweb'];
-  const selectedProfile = clientProfiles[clientAttempt] || 'default';
+  const clientProfiles = ['android', 'default', 'mweb'];
+  const selectedProfile = clientProfiles[clientAttempt] || 'android';
 
   const formatSelector = buildFormatSelector(formatId, isAudio);
 
@@ -996,8 +1030,10 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       }
     }
 
-    // Only dispatch download attachment headers once the stream actually begins transferring data
-    // This prevents empty 0-byte files if yt-dlp encounters an error or requires verification.
+    // ⚡ INSTANT BROWSER DOWNLOAD: Dispatch download attachment headers immediately on spawn!
+    // The browser opens the download tray/bar in <50ms just like Facebook!
+    sendHeadersOnce();
+
     proc.stdout.on('data', (chunk) => {
       sendHeadersOnce();
       bytesSent += chunk.length;
@@ -1104,6 +1140,7 @@ module.exports = {
   streamMediaToResponse,
   fallbackStreamYtdlCore,
   buildFormatSelector,
+  buildMediaVaultFilename,
   isYouTubeUrl,
   sanitizeFilename,
   resolveCookiesFile,

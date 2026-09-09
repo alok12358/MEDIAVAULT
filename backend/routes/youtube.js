@@ -120,9 +120,13 @@ router.get('/download', downloadLimiter, async (req, res) => {
   const cleanTitle = sanitizeFilename(title, defaultFallback);
   const is4K = !isAudio && safeFormatId && (safeFormatId.includes('2160') || safeFormatId.includes('4k') || safeFormatId.includes('1440') || safeFormatId.includes('2k'));
   const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
-  const filename = `${cleanTitle}.${ext}`;
 
-  analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: cleanTitle, success: true });
+  // Format filename strictly as requested: MediaVault_<Title>_<Quality>.<ext>
+  const filename = ytService.buildMediaVaultFilename
+    ? ytService.buildMediaVaultFilename(cleanTitle, safeFormatId, isAudio, ext)
+    : `MediaVault_${cleanTitle}.${ext}`;
+
+  analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: filename, success: true });
 
   // 1. PRIMARY FAST-PATH: Instant Zero-Wait Direct Streaming for ALL formats (1080p, 720p, 480p, 360p, 4K, MP3)
   // Sends HTTP 200 + Content-Disposition attachment headers in under 50ms so browser download starts IMMEDIATELY in 1 second!
