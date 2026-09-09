@@ -411,7 +411,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
     }
 
     const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-    const clientProfiles = ['default', 'android', 'mweb'];
+    const clientProfiles = ['default', 'mweb'];
     const playerClients = clientProfiles[clientAttempt] || 'default';
 
     const args = [
@@ -668,7 +668,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['default', 'android', 'mweb'];
+    const clientProfiles = ['default', 'mweb'];
     const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
     const tempId = crypto.randomBytes(8).toString('hex');
@@ -868,48 +868,58 @@ function isYouTubeUrl(url) {
 
 function buildFormatSelector(formatId, isAudio) {
   if (isAudio) {
-    return 'bestaudio/140/251/18/best';
+    return 'bestaudio[ext=m4a]/bestaudio/140/251/best';
   }
-  const aacAudio = '(140/bestaudio[ext=m4a]/bestaudio/best)';
+  const aacAudio = '(140/bestaudio[ext=m4a]/bestaudio)';
   if (!formatId) {
-    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/22/best[height<=720]/best`;
+    return `bestvideo[height=1080]+${aacAudio}/bestvideo[height<=1080][height>720]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/22/best`;
   }
   const f = String(formatId).toLowerCase();
 
-  // Instant / Progressive Formats (Starts in 1-2s in browser, zero merge wait!)
-  if (f === '720p_instant' || f === '720p_fast' || f === '720p') {
-    return `22/best[height<=720][ext=mp4]/bestvideo[height<=720]+${aacAudio}/best[height<=720]/best`;
-  }
-  if (f === '360p_instant' || f === '360p' || f === '18') {
-    return `18/best[height<=360][ext=mp4]/best[height<=360]/bestvideo[height<=360]+${aacAudio}/best`;
+  // 4K Ultra HD (2160p)
+  if (f.includes('2160') || f.includes('4k')) {
+    return `bestvideo[height=2160]+${aacAudio}/bestvideo[height=2160]+bestaudio/bestvideo[height>1440]+${aacAudio}/bestvideo[height>1440]+bestaudio/best[height=2160]`;
   }
 
-  // Standard Tiers (High Quality Merged)
-  if (f.includes('2160') || f.includes('4k')) {
-    return `bestvideo[height<=2160]+${aacAudio}/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best`;
-  }
+  // 2K QHD (1440p)
   if (f.includes('1440') || f.includes('2k')) {
-    return `bestvideo[height<=1440]+${aacAudio}/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best`;
+    return `bestvideo[height=1440]+${aacAudio}/bestvideo[height=1440]+bestaudio/bestvideo[height<=1440][height>1080]+${aacAudio}/best[height=1440]`;
   }
+
+  // 1080p Full HD
   if (f.includes('1080')) {
-    return `bestvideo[height<=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/22/best[height<=1080]/best`;
+    return `bestvideo[height=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height=1080]+${aacAudio}/bestvideo[height<=1080][height>720]+${aacAudio}/best[height=1080]`;
   }
+
+  // 720p HD (Instant & Standard)
   if (f.includes('720')) {
-    return `22/best[height<=720][ext=mp4]/bestvideo[height<=720]+${aacAudio}/best[height<=720]/best`;
+    return `bestvideo[height=720][vcodec^=avc1]+${aacAudio}/bestvideo[height=720]+${aacAudio}/22/bestvideo[height<=720][height>480]+${aacAudio}/best[height=720]`;
   }
+
+  // 480p SD
   if (f.includes('480')) {
-    return `bestvideo[height<=480]+${aacAudio}/best[height<=480]/best`;
+    return `bestvideo[height=480]+${aacAudio}/bestvideo[height<=480][height>360]+${aacAudio}/best[height=480]`;
   }
+
+  // 360p Fast / SD
+  if (f.includes('360') || f === '18') {
+    return `18/bestvideo[height=360]+${aacAudio}/best[height<=360]`;
+  }
+
+  // 240p
   if (f.includes('240')) {
-    return `bestvideo[height<=240]+${aacAudio}/best[height<=240]/best`;
+    return `bestvideo[height=240]+${aacAudio}/best[height<=240]`;
   }
+
+  // 144p
   if (f.includes('144')) {
-    return `bestvideo[height<=144]+${aacAudio}/best[height<=144]/best`;
+    return `bestvideo[height=144]+${aacAudio}/best[height<=144]`;
   }
+
   if (formatId.includes('+')) {
-    return `${formatId}/bestvideo+${aacAudio}/best`;
+    return `${formatId}`;
   }
-  return `${formatId}+${aacAudio}/best`;
+  return `${formatId}+${aacAudio}/${formatId}`;
 }
 
 /**
@@ -947,8 +957,8 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  const clientProfiles = ['android', 'default', 'mweb'];
-  const selectedProfile = clientProfiles[clientAttempt] || 'android';
+  const clientProfiles = ['default', 'mweb'];
+  const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
   const formatSelector = buildFormatSelector(formatId, isAudio);
 
