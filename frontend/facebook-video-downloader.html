@@ -200,7 +200,16 @@
         <p style="color:var(--text-muted); font-size:13px">Fetching Facebook video streams…</p>
       </div>
 
+      <!-- Error State -->
+      <div id="fb-error" class="hidden error-state" style="margin-top:var(--space-md)">
+        <div class="error-icon">❌</div>
+        <p id="fb-error-msg">Could not fetch video. Please check the link and try again.</p>
+      </div>
+
       <div id="fb-result" class="hidden fb-result" style="padding:20px;">
+        <div id="fb-thumb-wrap" style="display:none; margin-bottom:16px; border-radius:var(--radius-lg); overflow:hidden; aspect-ratio:16/9; background:#000;">
+          <img id="fb-thumb" src="" alt="Facebook Video Preview" style="width:100%; height:100%; object-fit:cover;" />
+        </div>
         <div id="fb-title" style="font-weight:700; font-size:15px; margin-bottom:12px;"></div>
         <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-secondary); text-transform:uppercase">
           📥 Available Downloads:

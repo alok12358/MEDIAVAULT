@@ -1,16 +1,16 @@
 /* highlights.js — Highlights explorer page logic */
 document.addEventListener('DOMContentLoaded', () => {
-  const usernameInput = document.getElementById('hl-username-input');
-  const loadBtn       = document.getElementById('load-highlights-btn');
+  const usernameInput = document.getElementById('hl-username-input') || document.getElementById('highlights-username-input');
+  const loadBtn       = document.getElementById('load-highlights-btn') || document.getElementById('get-hl-btn');
   const loadingDiv    = document.getElementById('hl-loading');
-  const coversWrap    = document.getElementById('hl-covers-wrap');
-  const coversDiv     = document.getElementById('hl-covers');
-  const viewer        = document.getElementById('hl-viewer');
+  const coversWrap    = document.getElementById('hl-covers-wrap') || document.getElementById('hl-result');
+  const coversDiv     = document.getElementById('hl-covers') || document.getElementById('hl-tray');
+  const viewer        = document.getElementById('hl-viewer') || document.getElementById('hl-stories-section');
   const backBtn       = document.getElementById('hl-back-btn');
-  const hlTitle       = document.getElementById('hl-title');
+  const hlTitle       = document.getElementById('hl-title') || document.getElementById('hl-active-title');
   const hlCount       = document.getElementById('hl-count');
   const storiesLoading= document.getElementById('hl-stories-loading');
-  const storiesList   = document.getElementById('hl-stories-list');
+  const storiesList   = document.getElementById('hl-stories-list') || document.getElementById('hl-stories-grid');
   const errorDiv      = document.getElementById('hl-error');
   const errorMsg      = document.getElementById('hl-error-msg');
   const initialDiv    = document.getElementById('hl-initial');
@@ -27,17 +27,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Init from URL ──────────────────────────────────────────
   const params = new URLSearchParams(window.location.search);
-  if (params.get('u')) {
+  if (params.get('u') && usernameInput) {
     usernameInput.value = params.get('u');
     loadHighlights(params.get('u'));
   }
 
-  loadBtn.addEventListener('click', () => {
-    const val = usernameInput.value.trim().replace(/^@/, '');
-    if (!val) return;
-    history.replaceState({}, '', `${window.location.pathname}?u=${encodeURIComponent(val)}`);
-    loadHighlights(val);
-  });
+  if (loadBtn) {
+    loadBtn.addEventListener('click', () => {
+      if (!usernameInput) return;
+      const val = usernameInput.value.trim().replace(/^@/, '');
+      if (!val) return;
+      history.replaceState({}, '', `${window.location.pathname}?u=${encodeURIComponent(val)}`);
+      loadHighlights(val);
+    });
+  }
+
+  if (usernameInput) {
+    usernameInput.addEventListener('keydown', e => { if (e.key === 'Enter' && loadBtn) loadBtn.click(); });
+  }
 
   usernameInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBtn.click(); });
 
@@ -117,20 +124,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
       renderCovers(highlights, username);
       setState('covers');
-      profileTitle.textContent = `@${username}'s Highlights (${highlights.length})`;
+      if (profileTitle) profileTitle.textContent = `@${username}'s Highlights (${highlights.length})`;
 
       // Auto-open if highlight id in params
+      const params = new URLSearchParams(window.location.search);
       if (params.get('id')) {
         const found = highlights.find(h => h.id === params.get('id'));
         if (found) openHighlight(found);
       }
     } catch (err) {
       setState('error');
-      errorMsg.textContent = err.message || 'Failed to load highlights.';
+      if (errorMsg) errorMsg.textContent = err.message || 'Failed to load highlights.';
     }
   }
 
   function renderCovers(highlights, username) {
+    if (!coversDiv) return;
     coversDiv.innerHTML = '';
     highlights.forEach((h, i) => {
       const item = document.createElement('div');
@@ -153,21 +162,24 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function openHighlight(highlight) {
-    hlTitle.textContent = `⭐ ${highlight.title}`;
-    hlCount.textContent = `${highlight.itemCount || '?'} stories`;
-    coversWrap.classList.add('hidden');
-    viewer.classList.remove('hidden');
-    storiesLoading.classList.remove('hidden');
-    storiesList.innerHTML = '';
+    if (hlTitle) hlTitle.textContent = `⭐ ${highlight.title}`;
+    if (hlCount) hlCount.textContent = `${highlight.itemCount || '?'} stories`;
+    if (coversWrap) coversWrap.classList.add('hidden');
+    if (viewer) {
+      viewer.classList.remove('hidden');
+      viewer.style.display = 'block';
+    }
+    if (storiesLoading) storiesLoading.classList.remove('hidden');
+    if (storiesList) storiesList.innerHTML = '';
 
     try {
       const data = await API.getHighlightItems(highlight.id);
       const stories = data.stories || [];
-      storiesLoading.classList.add('hidden');
+      if (storiesLoading) storiesLoading.classList.add('hidden');
       renderHighlightStories(stories, highlight.title);
     } catch (err) {
-      storiesLoading.classList.add('hidden');
-      storiesList.innerHTML = `<p style="color:var(--accent-red)">Failed to load stories: ${err.message}</p>`;
+      if (storiesLoading) storiesLoading.classList.add('hidden');
+      if (storiesList) storiesList.innerHTML = `<p style="color:var(--accent-red)">Failed to load stories: ${err.message}</p>`;
     }
   }
 
@@ -233,26 +245,38 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.style.overflow = 'hidden';
   }
 
-  fsClose.addEventListener('click', () => {
-    fs.style.display = 'none';
-    fsVideo.pause();
-    fsVideo.src = '';
-    document.body.style.overflow = '';
-  });
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      setState('covers');
+    });
+  }
+
+  if (fsClose) {
+    fsClose.addEventListener('click', () => {
+      if (fs) fs.style.display = 'none';
+      if (fsVideo) {
+        fsVideo.pause();
+        fsVideo.src = '';
+      }
+      document.body.style.overflow = '';
+    });
+  }
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && fs.style.display !== 'none') fsClose.click();
+    if (e.key === 'Escape' && fs && fs.style.display !== 'none' && fsClose) fsClose.click();
   });
 
   function setState(state) {
-    loadingDiv.classList.toggle('hidden', state !== 'loading');
-    coversWrap.classList.toggle('hidden', state !== 'covers');
-    errorDiv.classList.toggle('hidden', state !== 'error');
-    initialDiv.classList.toggle('hidden', state !== 'initial');
-    if (state !== 'viewer') viewer.classList.add('hidden');
-    loadBtn.classList.toggle('loading', state === 'loading');
-    loadBtn.disabled = state === 'loading';
-    if (state === 'loading') initialDiv.classList.add('hidden');
+    if (loadingDiv) loadingDiv.classList.toggle('hidden', state !== 'loading');
+    if (coversWrap) coversWrap.classList.toggle('hidden', state !== 'covers');
+    if (errorDiv)   errorDiv.classList.toggle('hidden', state !== 'error');
+    if (initialDiv) initialDiv.classList.toggle('hidden', state !== 'initial');
+    if (viewer && state !== 'viewer') viewer.classList.add('hidden');
+    if (loadBtn) {
+      loadBtn.classList.toggle('loading', state === 'loading');
+      loadBtn.disabled = state === 'loading';
+    }
+    if (state === 'loading' && initialDiv) initialDiv.classList.add('hidden');
   }
   setState('initial');
 });

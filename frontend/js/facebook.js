@@ -4,7 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   const urlInput   = document.getElementById('fb-url-input');
-  const getBtn     = document.getElementById('get-fb-btn');
+  const getBtn     = document.getElementById('get-fb-btn') || document.getElementById('fb-search-btn');
   const loadingDiv = document.getElementById('fb-loading');
   const errorDiv   = document.getElementById('fb-error');
   const errorMsg   = document.getElementById('fb-error-msg');
@@ -15,27 +15,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Auto-fill from URL param ───────────────────────────────────
   const params = new URLSearchParams(window.location.search);
-  if (params.get('url')) {
+  if (params.get('url') && urlInput) {
     urlInput.value = params.get('url');
     fetchVideo(params.get('url'));
   }
 
-  getBtn.addEventListener('click', () => {
-    let url = urlInput.value.trim();
-    if (!url) return;
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      url = 'https://' + url;
-      urlInput.value = url;
-    }
-    if (!isFBUrl(url)) {
-      showToast('Please paste a valid Facebook video URL', 'error');
-      return;
-    }
-    history.replaceState({}, '', `${window.location.pathname}?url=${encodeURIComponent(url)}`);
-    fetchVideo(url);
-  });
+  if (getBtn) {
+    getBtn.addEventListener('click', () => {
+      if (!urlInput) return;
+      let url = urlInput.value.trim();
+      if (!url) return;
+      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+        url = 'https://' + url;
+        urlInput.value = url;
+      }
+      if (!isFBUrl(url)) {
+        showToast('Please paste a valid Facebook video URL', 'error');
+        return;
+      }
+      history.replaceState({}, '', `${window.location.pathname}?url=${encodeURIComponent(url)}`);
+      fetchVideo(url);
+    });
+  }
 
-  urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') getBtn.click(); });
+  if (urlInput) {
+    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter' && getBtn) getBtn.click(); });
+  }
 
   urlInput.addEventListener('paste', () => {
     setTimeout(() => {
@@ -87,17 +92,22 @@ document.addEventListener('DOMContentLoaded', () => {
   // ─── Populate result ─────────────────────────────────────────────
   function populateResult(video) {
     const thumb = document.getElementById('fb-thumb');
-    if (video.thumbnail) {
-      thumb.src = video.thumbnail;
-      document.getElementById('fb-thumb-wrap').style.display = 'block';
-    } else {
-      document.getElementById('fb-thumb-wrap').style.display = 'none';
+    const thumbWrap = document.getElementById('fb-thumb-wrap');
+    if (thumb) {
+      if (video.thumbnail) {
+        thumb.src = video.thumbnail;
+        if (thumbWrap) thumbWrap.style.display = 'block';
+      } else {
+        if (thumbWrap) thumbWrap.style.display = 'none';
+      }
     }
 
-    document.getElementById('fb-title').textContent = video.title || 'Facebook Video';
+    const titleEl = document.getElementById('fb-title');
+    if (titleEl) titleEl.textContent = video.title || 'Facebook Video';
 
     // Build download option buttons
     const optionsEl = document.getElementById('fb-dl-options');
+    if (!optionsEl) return;
     optionsEl.innerHTML = '';
 
     if (!video.links || video.links.length === 0) {

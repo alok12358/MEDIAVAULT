@@ -13,11 +13,9 @@ if (!fs.existsSync(TEMP_DIR)) {
 }
 
 function getProxyArgs() {
-  if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
-    return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
-  }
-  if (process.platform === 'linux') {
-    return ['--proxy', 'http://127.0.0.1:8118'];
+  const proxy = process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
+  if (proxy) {
+    return ['--proxy', proxy];
   }
   return [];
 }

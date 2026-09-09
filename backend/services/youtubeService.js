@@ -77,11 +77,9 @@ if (initialCookies) {
 }
 
 function getProxyArgs() {
-  if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
-    return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
-  }
-  if (process.platform === 'linux') {
-    return ['--proxy', 'http://127.0.0.1:8118'];
+  const proxy = process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
+  if (proxy) {
+    return ['--proxy', proxy];
   }
   return [];
 }
@@ -375,7 +373,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
     }
 
     const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-    const clientProfiles = ['default', 'web', 'android'];
+    const clientProfiles = ['default', 'android', 'mweb'];
     const playerClients = clientProfiles[clientAttempt] || 'default';
 
     const args = [
@@ -632,7 +630,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['default', 'web', 'android'];
+    const clientProfiles = ['default', 'android', 'mweb'];
     const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
     const tempId = crypto.randomBytes(8).toString('hex');
@@ -899,7 +897,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  const clientProfiles = ['default', 'web', 'android'];
+  const clientProfiles = ['default', 'android', 'mweb'];
   const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
   const formatSelector = buildFormatSelector(formatId, isAudio);
@@ -940,7 +938,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
 
   return new Promise((resolve, reject) => {
     let proc;
-    const proxyUrl = process.platform === 'linux' ? (process.env.HTTP_PROXY || 'http://127.0.0.1:8118') : (process.env.HTTP_PROXY || null);
+    const proxyUrl = process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
     const spawnEnv = {
       ...process.env,
       ...(proxyUrl ? { http_proxy: proxyUrl, https_proxy: proxyUrl, HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl } : {}),

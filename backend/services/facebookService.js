@@ -11,11 +11,9 @@ const { isSafeUrl } = require('../utils/security');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 function getProxyArgs() {
-  if (process.env.HTTP_PROXY || process.env.HTTPS_PROXY) {
-    return ['--proxy', process.env.HTTP_PROXY || process.env.HTTPS_PROXY];
-  }
-  if (process.platform === 'linux') {
-    return ['--proxy', 'http://127.0.0.1:8118'];
+  const proxy = process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
+  if (proxy) {
+    return ['--proxy', proxy];
   }
   return [];
 }
@@ -71,7 +69,7 @@ async function getFBVideoInfo(url) {
     const ffmpegBin = getFfmpegPath();
     const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
 
-    const proxyUrl = process.platform === 'linux' ? (process.env.HTTP_PROXY || 'http://127.0.0.1:8118') : (process.env.HTTP_PROXY || null);
+    const proxyUrl = process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
     const spawnEnv = {
       ...process.env,
       ...(proxyUrl ? { http_proxy: proxyUrl, https_proxy: proxyUrl, HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl } : {}),

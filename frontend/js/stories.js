@@ -1,10 +1,10 @@
 /* stories.js — Story viewer with fullscreen slideshow */
 document.addEventListener('DOMContentLoaded', () => {
-  const usernameInput = document.getElementById('story-username-input');
-  const loadBtn       = document.getElementById('load-stories-btn');
+  const usernameInput = document.getElementById('story-username-input') || document.getElementById('stories-username-input');
+  const loadBtn       = document.getElementById('load-stories-btn') || document.getElementById('get-stories-btn');
   const loadingDiv    = document.getElementById('stories-loading');
-  const wrapDiv       = document.getElementById('stories-wrap');
-  const storiesList   = document.getElementById('stories-list');
+  const wrapDiv       = document.getElementById('stories-wrap') || document.getElementById('stories-result');
+  const storiesList   = document.getElementById('stories-list') || document.getElementById('stories-container');
   const storiesCount  = document.getElementById('stories-count');
   const errorDiv      = document.getElementById('stories-error');
   const errorMsg      = document.getElementById('stories-error-msg');
@@ -30,20 +30,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Load from URL ──────────────────────────────────────────
   const params = new URLSearchParams(window.location.search);
-  if (params.get('u')) {
+  if (params.get('u') && usernameInput) {
     usernameInput.value = params.get('u');
     loadStories(params.get('u'));
   }
 
-  loadBtn.addEventListener('click', () => {
-    const val = usernameInput.value.trim().replace(/^@/, '');
-    if (!val) return;
-    currentUsername = val;
-    history.replaceState({}, '', `${window.location.pathname}?u=${encodeURIComponent(val)}`);
-    loadStories(val);
-  });
+  if (loadBtn) {
+    loadBtn.addEventListener('click', () => {
+      if (!usernameInput) return;
+      const val = usernameInput.value.trim().replace(/^@/, '');
+      if (!val) return;
+      currentUsername = val;
+      history.replaceState({}, '', `${window.location.pathname}?u=${encodeURIComponent(val)}`);
+      loadStories(val);
+    });
+  }
 
-  usernameInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadBtn.click(); });
+  if (usernameInput) {
+    usernameInput.addEventListener('keydown', e => { if (e.key === 'Enter' && loadBtn) loadBtn.click(); });
+  }
 
   async function loadStories(username) {
     currentUsername = username;
@@ -121,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       renderStoriesGrid(stories, username);
       setState('content');
-      storiesCount.textContent = `${stories.length} story${stories.length === 1 ? '' : 's'} found — Anonymous viewing`;
+      if (storiesCount) storiesCount.textContent = `${stories.length} story${stories.length === 1 ? '' : 's'} found — Anonymous viewing`;
 
       // Auto-open if idx param
       const idxParam = params.get('idx');
@@ -131,11 +136,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     } catch (err) {
       setState('error');
-      errorMsg.textContent = err.message || 'Failed to load stories.';
+      if (errorMsg) errorMsg.textContent = err.message || 'Failed to load stories.';
     }
   }
 
   function renderStoriesGrid(stories, username) {
+    if (!storiesList) return;
     storiesList.innerHTML = '';
     stories.forEach((story, i) => {
       const card = document.createElement('div');
@@ -267,29 +273,31 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.style.overflow = '';
   }
 
-  svPrev.addEventListener('click', () => {
+  if (svPrev) svPrev.addEventListener('click', () => {
     if (currentIndex > 0) { currentIndex--; renderCurrentStory(); }
   });
-  svNext.addEventListener('click', () => {
+  if (svNext) svNext.addEventListener('click', () => {
     if (currentIndex < stories.length - 1) { currentIndex++; renderCurrentStory(); }
     else closeStoryViewer();
   });
-  svClose.addEventListener('click', closeStoryViewer);
+  if (svClose) svClose.addEventListener('click', closeStoryViewer);
   document.addEventListener('keydown', (e) => {
-    if (!fullscreen.classList.contains('open')) return;
+    if (!fullscreen || !fullscreen.classList.contains('open')) return;
     if (e.key === 'ArrowLeft')  { if (currentIndex > 0) { currentIndex--; renderCurrentStory(); } }
     if (e.key === 'ArrowRight') { if (currentIndex < stories.length-1) { currentIndex++; renderCurrentStory(); } else closeStoryViewer(); }
     if (e.key === 'Escape')     closeStoryViewer();
   });
 
   function setState(state) {
-    loadingDiv.classList.toggle('hidden', state !== 'loading');
-    wrapDiv.classList.toggle('hidden', state !== 'content');
-    errorDiv.classList.toggle('hidden', state !== 'error');
-    initialDiv.classList.toggle('hidden', state !== 'initial');
-    loadBtn.classList.toggle('loading', state === 'loading');
-    loadBtn.disabled = state === 'loading';
-    if (state === 'loading') initialDiv.classList.add('hidden');
+    if (loadingDiv) loadingDiv.classList.toggle('hidden', state !== 'loading');
+    if (wrapDiv)    wrapDiv.classList.toggle('hidden', state !== 'content');
+    if (errorDiv)   errorDiv.classList.toggle('hidden', state !== 'error');
+    if (initialDiv) initialDiv.classList.toggle('hidden', state !== 'initial');
+    if (loadBtn) {
+      loadBtn.classList.toggle('loading', state === 'loading');
+      loadBtn.disabled = state === 'loading';
+    }
+    if (state === 'loading' && initialDiv) initialDiv.classList.add('hidden');
   }
   setState('initial');
 });

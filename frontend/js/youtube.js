@@ -6,11 +6,11 @@
 document.addEventListener('DOMContentLoaded', () => {
   /* ── DOM refs ── */
   const urlInput    = document.getElementById('yt-url-input');
-  const getBtn      = document.getElementById('get-yt-btn');
+  const getBtn      = document.getElementById('get-yt-btn') || document.getElementById('yt-search-btn');
   const loadingDiv  = document.getElementById('yt-loading');
   const errorDiv    = document.getElementById('yt-error');
   const errorMsg    = document.getElementById('yt-error-msg');
-  const resultDiv   = document.getElementById('yt-result');
+  const resultDiv   = document.getElementById('yt-result') || document.getElementById('yt-result-section');
   const dlBtn       = document.getElementById('yt-download-btn');
 
   let currentVideo    = null;
@@ -20,17 +20,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ── Auto-fill from URL param ── */
   const params = new URLSearchParams(window.location.search);
-  if (params.get('url')) {
+  if (params.get('url') && urlInput) {
     urlInput.value = params.get('url');
     fetchVideo(params.get('url'));
   }
 
   /* ── Trigger on button / enter / paste ── */
-  getBtn.addEventListener('click', () => doFetch());
-  urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') doFetch(); });
-  urlInput.addEventListener('paste', () => setTimeout(() => {
-    if (isYouTubeUrl(urlInput.value.trim())) doFetch();
-  }, 120));
+  if (getBtn) {
+    getBtn.addEventListener('click', () => doFetch());
+  }
+  if (urlInput) {
+    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') doFetch(); });
+    urlInput.addEventListener('paste', () => setTimeout(() => {
+      if (isYouTubeUrl(urlInput.value.trim())) doFetch();
+    }, 120));
+  }
 
   function normalizeUrl(input) {
     let u = (input || '').trim();
@@ -85,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderResult(currentVideo);
       setState('result');
     } catch (err) {
-      errorMsg.textContent = err.message || 'Failed to fetch video details. Check URL or try again.';
+      if (errorMsg) errorMsg.textContent = err.message || 'Failed to fetch video details. Check URL or try again.';
       setState('error');
     }
   }
@@ -501,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
             · ${fmtDate(h.downloadedAt)}
           </div>
         </div>
-        <button class="btn btn-sm btn-ghost" style="flex-shrink:0" onclick="document.getElementById('yt-url-input').value='${esc(h.mediaUrl)}'; document.getElementById('get-yt-btn').click()">
+        <button class="btn btn-sm btn-ghost" style="flex-shrink:0" onclick="const inp=document.getElementById('yt-url-input'); if(inp){inp.value='${esc(h.mediaUrl)}'; (document.getElementById('get-yt-btn') || document.getElementById('yt-search-btn'))?.click();}">
           🔄 Re-download
         </button>
       </div>
