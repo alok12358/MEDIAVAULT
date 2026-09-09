@@ -88,6 +88,40 @@ function getProxyArgs() {
   return [];
 }
 
+/**
+ * Rotate Cloudflare WARP client IP on Linux to bypass YouTube BotGuard rate-limiting
+ */
+function rotateWarpIp() {
+  if (process.platform === 'linux') {
+    try {
+      const { execSync } = require('child_process');
+      execSync('warp-cli --accept-tos disconnect >/dev/null 2>&1 || true; warp-cli --accept-tos connect >/dev/null 2>&1 || true', { timeout: 3000 });
+      console.log('[YouTube Service] 🔄 Rotated Cloudflare WARP IP to bypass bot detection');
+      return true;
+    } catch (e) {
+      console.warn('[YouTube Service] ⚠️ WARP IP rotation warning:', e.message);
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Return optimal JS runtime args for yt-dlp (Deno preferred for fast signature decoding)
+ */
+function getJsRuntimeArgs() {
+  if (process.platform === 'linux') {
+    if (fs.existsSync('/usr/local/bin/deno')) {
+      return ['--js-runtimes', 'deno:/usr/local/bin/deno'];
+    }
+    if (fs.existsSync('/usr/bin/deno')) {
+      return ['--js-runtimes', 'deno:/usr/bin/deno'];
+    }
+    return ['--js-runtimes', `node:${process.execPath}`];
+  }
+  return [];
+}
+
 
 // Ensure temp_downloads directory exists
 if (!fs.existsSync(TEMP_DIR)) {
@@ -421,7 +455,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
       '--no-playlist',
       '--no-warnings',
       ...(playerClients !== 'default' ? ['--extractor-args', `youtube:player_client=${playerClients}`] : []),
-      '--js-runtimes', `node:${process.execPath}`,
+      ...getJsRuntimeArgs(),
       ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '20',
@@ -474,6 +508,19 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
       if (code !== 0 || !stdout.trim()) {
         console.warn(`[YouTube] yt-dlp (${playerClients}) closed with error, code:`, code, 'stderr:', stderr.trim());
 
+        const errLower = (stderr || '').toLowerCase();
+        const isUnavailable = errLower.includes('unavailable') || errLower.includes('does not exist');
+
+        // If bot detection or sign-in challenge encountered, rotate WARP IP and retry!
+        if (!isUnavailable && (errLower.includes('bot') || errLower.includes('sign in'))) {
+          console.log('[YouTube] Bot challenge encountered. Rotating WARP IP and retrying...');
+          rotateWarpIp();
+          const retryAfterRotate = await fetchVideoInfoInternal(url, clientAttempt, false);
+          if (retryAfterRotate && retryAfterRotate.success) {
+            return safeResolve(retryAfterRotate);
+          }
+        }
+
         // Fallback 1: If it failed with cookies, retry WITHOUT cookies!
         if (useCookies && cookiesFile) {
           console.log('[YouTube] Run with cookies failed, retrying cleanly without cookies...');
@@ -482,9 +529,6 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
             return safeResolve(retryNoCookies);
           }
         }
-
-        const errLower = (stderr || '').toLowerCase();
-        const isUnavailable = errLower.includes('unavailable') || errLower.includes('does not exist');
 
         // Fallback retry with next client profile ONLY IF the video wasn't marked unavailable
         if (!isUnavailable && clientAttempt < clientProfiles.length - 1) {
@@ -965,7 +1009,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const args = [
     '--cache-dir', YT_CACHE_DIR,
     ...getProxyArgs(),
-    '--js-runtimes', `node:${process.execPath}`,
+    ...getJsRuntimeArgs(),
     ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
     '--no-playlist',
     '--no-warnings',
@@ -1040,10 +1084,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       }
     }
 
-    // ⚡ INSTANT BROWSER DOWNLOAD: Dispatch download attachment headers immediately on spawn!
-    // The browser opens the download tray/bar in <50ms just like Facebook!
-    sendHeadersOnce();
-
+    // High performance live streaming: pipe chunks directly into res as soon as yt-dlp produces them
     proc.stdout.on('data', (chunk) => {
       sendHeadersOnce();
       bytesSent += chunk.length;
@@ -1084,6 +1125,16 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       console.log(`[YouTube Stream] Process completed (code: ${code}, bytesSent: ${bytesSent})`);
 
       if (code !== 0 && !headersSent) {
+        const errLower = (stderr || '').toLowerCase();
+        if (errLower.includes('bot') || errLower.includes('sign in')) {
+          console.log('[YouTube Stream] Bot challenge encountered during stream. Rotating WARP IP and retrying...');
+          rotateWarpIp();
+          try {
+            const retryRotated = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
+            return resolve(retryRotated);
+          } catch (_) {}
+        }
+
         // If cookies caused an issue, retry once without cookies
         if (useCookies && cookiesFile) {
           console.log('[YouTube Stream] Stream failed with cookies, retrying without cookies...');

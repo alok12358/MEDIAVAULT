@@ -129,10 +129,20 @@ router.get('/download', downloadLimiter, async (req, res) => {
 
   analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: filename, success: true });
 
-  // 1. PRIMARY PIPELINE: High-Speed Parallel Download + Faststart MP4 Muxing
-  // Downloads video & audio streams simultaneously in 1-2s on the server,
-  // merges into genuine MP4 with seekable moov headers (+faststart) and streams with exact Content-Length!
+  // 1. PRIMARY PIPELINE: Instant Zero-Wait Live Streaming
+  // Directly pipes ffmpeg/yt-dlp merged stdout to HTTP response without waiting for server disk buffer!
   try {
+    console.log(`[YouTube Download] ⚡ Starting zero-wait direct stream for ${safeFormatId || 'default'} (${filename})...`);
+    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
+    return;
+  } catch (streamErr) {
+    console.warn('[YouTube Download] Live stream pipeline failed, attempting temp download fallback:', streamErr.message);
+    if (res.headersSent) return;
+  }
+
+  // 2. SECONDARY FALLBACK: High-Speed Parallel Temp Disk Download + Faststart MP4 Muxing
+  try {
+    console.log(`[YouTube Download] Fallback: downloading to temp disk for ${filename}...`);
     const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
     const stat = fs.statSync(downloaded.filePath);
     const fileExt = downloaded.ext || (isAudio ? 'mp3' : (downloaded.filePath.endsWith('.mkv') ? 'mkv' : 'mp4'));
@@ -171,21 +181,11 @@ router.get('/download', downloadLimiter, async (req, res) => {
     res.on('close', safeCleanup);
     return;
   } catch (dlErr) {
-    console.warn('[YouTube Download] Temp download pipeline failed, attempting fallback stream:', dlErr.message);
+    console.warn('[YouTube Download] Temp download fallback also failed:', dlErr.message);
     if (res.headersSent) return;
   }
 
-  // 2. Secondary fallback: direct streaming pipeline
-  try {
-    console.log(`[YouTube Download] ⚡ Fallback: direct streaming for ${safeFormatId || 'default'} (${filename})...`);
-    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
-    return;
-  } catch (streamErr) {
-    console.warn('[YouTube Download] Direct stream fallback error:', streamErr.message);
-    if (res.headersSent) return;
-  }
-
-  // 3. Pure JS ytdl-core fallback for audio if available
+  // 3. Tertiary fallback: Pure JS ytdl-core fallback for audio if available
   if (isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, true, res, filename)) {
     return;
   }

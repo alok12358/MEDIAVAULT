@@ -352,13 +352,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
     const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
     const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
-    const filename = buildMediaVaultFilename(currentVideo?.title, q.label || q.formatId, isAudio, ext);
+    const rawTitle = currentVideo?.title || 'YouTube_Video';
+    const filename = buildMediaVaultFilename(rawTitle, q.label || q.formatId, isAudio, ext);
 
     const url = currentVideo?.resolvedUrl || currentVideo?.webpageUrl || urlInput.value.trim();
     const qs = new URLSearchParams({
       url,
       type: isAudio ? 'audio' : 'video',
-      title: filename.replace(/\.(mp4|mp3|mkv)$/i, ''),
+      title: rawTitle,
       ...(q.formatId ? { formatId: q.formatId } : {}),
     });
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
@@ -425,44 +426,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
     const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
     const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
-    const filename = buildMediaVaultFilename(currentVideo.title, q.label || q.formatId, isAudio, ext);
+    const rawTitle = currentVideo.title || 'YouTube_Video';
+    const filename = buildMediaVaultFilename(rawTitle, q.label || q.formatId, isAudio, ext);
 
     const url = currentVideo.resolvedUrl || currentVideo.webpageUrl || urlInput.value.trim();
     const qs = new URLSearchParams({
       url,
       type: isAudio ? 'audio' : 'video',
-      title: filename.replace(/\.(mp4|mp3|mkv)$/i, ''),
+      title: rawTitle,
       ...(q.formatId ? { formatId: q.formatId } : {}),
     });
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
 
     // Visual button feedback
+    const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();
     if (dlBtn) {
       const origText = dlBtn.innerHTML;
-      dlBtn.innerHTML = `⏳ Downloading ${q.label}...`;
-      dlBtn.style.opacity = '0.85';
+      dlBtn.innerHTML = `⚡ Starting ${cleanLabel} Download...`;
+      dlBtn.style.opacity = '0.9';
       setTimeout(() => {
         if (dlBtn) {
           dlBtn.innerHTML = origText;
           dlBtn.style.opacity = '1';
         }
-      }, 3500);
+      }, 4000);
     }
 
-    // ⚡ Direct Instant Download: Trigger browser download via location.assign (guaranteed native download on iOS & Android)
+    // ⚡ Instant Native Browser Download: trigger via hidden iframe (avoids page freezing & opens download tray immediately)
     try {
-      window.location.assign(downloadUrl);
+      let dlFrame = document.getElementById('yt-dl-frame');
+      if (!dlFrame) {
+        dlFrame = document.createElement('iframe');
+        dlFrame.id = 'yt-dl-frame';
+        dlFrame.style.display = 'none';
+        document.body.appendChild(dlFrame);
+      }
+      dlFrame.src = downloadUrl;
     } catch (_) {
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.setAttribute('download', filename);
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 2000);
+      window.location.assign(downloadUrl);
     }
 
-    showToast(`⚡ Download started for ${filename}! Check your browser downloads bar ⬇️`, 'success', 5000);
+    showToast(`⚡ Starting download: ${filename} ⬇️ Check notification bar!`, 'download', 5000);
 
     // Save to history
     saveToHistory({
