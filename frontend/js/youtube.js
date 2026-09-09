@@ -415,16 +415,31 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
 
-    // ⚡ Direct Instant Download: Trigger browser download immediately without any blocking
-    const a = document.createElement('a');
-    a.href = downloadUrl;
-    a.setAttribute('download', filename);
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      if (a.parentNode) a.parentNode.removeChild(a);
-    }, 2000);
+    // Visual button feedback
+    if (dlBtn) {
+      const origText = dlBtn.innerHTML;
+      dlBtn.innerHTML = `⏳ Starting Download...`;
+      dlBtn.style.opacity = '0.85';
+      setTimeout(() => {
+        if (dlBtn) {
+          dlBtn.innerHTML = origText;
+          dlBtn.style.opacity = '1';
+        }
+      }, 3000);
+    }
+
+    // ⚡ Direct Instant Download: Trigger browser download via location.assign (guaranteed native download on iOS & Android)
+    try {
+      window.location.assign(downloadUrl);
+    } catch (_) {
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.setAttribute('download', filename);
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 2000);
+    }
 
     showToast(`⚡ Download started for ${q.label || 'Video'}! Check your browser downloads bar ⬇️`, 'success', 5000);
 

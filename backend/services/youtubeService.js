@@ -77,9 +77,13 @@ if (initialCookies) {
 }
 
 function getProxyArgs() {
-  const proxy = process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
+  const proxy = process.env.YOUTUBE_PROXY || process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
   if (proxy) {
     return ['--proxy', proxy];
+  }
+  // On Linux (production Lightsail server), Privoxy routes through Cloudflare WARP to bypass YouTube bot blocking
+  if (process.platform === 'linux') {
+    return ['--proxy', 'http://127.0.0.1:8118'];
   }
   return [];
 }
@@ -673,9 +677,15 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
 
     console.log(`[YouTube] Starting download (${selectedProfile}, cookies: ${!!cookiesFile}): ${url} -> ${expectedPath}`);
 
+    const proxyUrl = process.env.YOUTUBE_PROXY || process.env.HTTP_PROXY || process.env.HTTPS_PROXY || (process.platform === 'linux' ? 'http://127.0.0.1:8118' : null);
+    const spawnEnv = {
+      ...process.env,
+      ...(proxyUrl ? { http_proxy: proxyUrl, https_proxy: proxyUrl, HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl } : {}),
+    };
+
     let proc;
     try {
-      proc = spawn(ytdlpBin, args);
+      proc = spawn(ytdlpBin, args, { env: spawnEnv });
     } catch (err) {
       return fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
     }
@@ -856,6 +866,12 @@ function buildFormatSelector(formatId, isAudio) {
   if (f.includes('480')) {
     return `bestvideo[height<=480]+${aacAudio}/best[height<=480]/best`;
   }
+  if (f.includes('240')) {
+    return `bestvideo[height<=240]+${aacAudio}/best[height<=240]/best`;
+  }
+  if (f.includes('144')) {
+    return `bestvideo[height<=144]+${aacAudio}/best[height<=144]/best`;
+  }
   if (formatId.includes('+')) {
     return `${formatId}/bestvideo+${aacAudio}/best`;
   }
@@ -956,15 +972,25 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     function sendHeadersOnce() {
       if (headersSent || res.headersSent) return;
       headersSent = true;
-      const encodedFilename = encodeURIComponent(filename);
-      const asciiFilename = filename.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
-      res.writeHead(200, {
-        'Content-Type': contentType,
-        'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
-        'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
-        'X-Accel-Buffering': 'no',
-        'Cache-Control': 'no-cache, no-transform',
-      });
+      const encodedFilename = encodeURIComponent(filename).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+      const asciiFilename = filename.replace(/[^a-zA-Z0-9_.-]/g, '_').replace(/_+/g, '_');
+      try {
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
+          'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
+          'X-Accel-Buffering': 'no',
+          'Cache-Control': 'no-cache, no-transform',
+        });
+      } catch (_) {
+        try {
+          res.writeHead(200, {
+            'Content-Type': contentType,
+            'Content-Disposition': `attachment; filename="youtube_${Date.now()}.${isAudio ? 'mp3' : 'mp4'}"`,
+            'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
+          });
+        } catch (_) {}
+      }
       if (typeof res.flushHeaders === 'function') {
         res.flushHeaders();
       }

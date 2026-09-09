@@ -31,11 +31,22 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
   const ext = isVideo ? '.mp4' : '.jpg';
   const safeFilename = `${cleanBase}${ext}`;
 
-  // ASCII-only fallback for the standard 'filename' parameter (HTTP headers only support Latin1 / ASCII)
-  let asciiBase = cleanBase.replace(/[^\x20-\x7E]/g, '').replace(/_+/g, '_').trim();
-  if (!asciiBase) asciiBase = `mediavault_${Date.now()}`;
+  // Strictly alphanumeric + underscore + hyphen for ASCII fallback (100% header-safe)
+  let asciiBase = cleanBase.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').trim();
+  if (!asciiBase || asciiBase === '_') asciiBase = `mediavault_${Date.now()}`;
   const asciiFilename = `${asciiBase}${ext}`;
-  const encodedFilename = encodeURIComponent(safeFilename);
+  // In RFC 5987/6266, single quotes and parentheses must be percent-encoded in filename*=
+  const encodedFilename = encodeURIComponent(safeFilename).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+
+  function setSafeContentDisposition(targetRes) {
+    try {
+      targetRes.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`);
+    } catch (_) {
+      try {
+        targetRes.setHeader('Content-Disposition', `attachment; filename="media_${Date.now()}${ext}"`);
+      } catch (_) {}
+    }
+  }
 
   const forwardHeaders = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -62,7 +73,7 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
 
     const contentType = response.headers['content-type'] || (isVideo ? 'video/mp4' : 'image/jpeg');
 
-    res.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`);
+    setSafeContentDisposition(res);
     res.setHeader('Content-Type', contentType);
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');
@@ -110,7 +121,7 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
         }
 
         const contentType = streamRes.headers['content-type'] || (isVideo ? 'video/mp4' : 'image/jpeg');
-        res.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`);
+        setSafeContentDisposition(res);
         res.setHeader('Content-Type', contentType);
         res.setHeader('Accept-Ranges', 'bytes');
         res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');

@@ -17,6 +17,9 @@ function getProxyArgs() {
   if (proxy) {
     return ['--proxy', proxy];
   }
+  if (process.platform === 'linux') {
+    return ['--proxy', 'http://127.0.0.1:8118'];
+  }
   return [];
 }
 
