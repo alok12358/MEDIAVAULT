@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>Facebook Video Downloader — Download FB Reels &amp; Watch Videos in 1080p Full HD</title>
-  <meta name="description" content="Download Facebook videos and FB Reels in 1080p Full HD with synchronized sound. Free, fast browser tool with no login required on Android, iPhone & PC." />
-  <meta name="keywords" content="facebook video downloader, download facebook reels, save fb video 1080p, fb video download online free, facebook watch video saver" />
+  <title>Facebook Video &amp; Story Downloader — 1080p Full HD FB Reels &amp; Stories Free</title>
+  <meta name="description" content="Download Facebook videos, FB Reels, Watch clips, and Facebook Stories in 1080p Full HD with synchronized sound. Free, fast browser tool with no login required on Android, iPhone &amp; PC." />
+  <meta name="keywords" content="facebook video downloader, facebook story downloader, download facebook reels, save fb video 1080p, fb story saver, fb video download online free, facebook watch video saver" />
   <meta name="author" content="MediaVault" />
   <meta name="robots" content="index, follow" />
-  <meta name="theme-color" content="#0057d9" />
+  <meta name="theme-color" content="#1877f2" />
   <link rel="canonical" href="https://mediavault.social/facebook-video-downloader" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/facebook-video-downloader" />
-  <meta property="og:title" content="Facebook Video Downloader — Download FB Reels in 1080p Full HD" />
-  <meta property="og:description" content="Download Facebook videos, Reels, and Watch clips in 1080p Full HD with crystal-clear audio." />
+  <meta property="og:title" content="Facebook Video &amp; Story Downloader — 1080p Full HD" />
+  <meta property="og:description" content="Download Facebook videos, Reels, Stories, and Watch clips in 1080p Full HD with crystal-clear audio." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Facebook Video Downloader — 1080p Full HD" />
-  <meta name="twitter:description" content="Download Facebook videos and Reels in Full HD with audio. Free web utility." />
+  <meta name="twitter:title" content="Facebook Video &amp; Story Downloader — 1080p Full HD" />
+  <meta name="twitter:description" content="Download Facebook videos, Stories, and Reels in Full HD with sound. Free web utility." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org -->
@@ -31,9 +31,9 @@
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "MediaVault Facebook Video Downloader",
+      "name": "MediaVault Facebook Video & Story Downloader",
       "url": "https://mediavault.social/facebook-video-downloader",
-      "description": "Download Facebook videos, Reels, and Watch streams in 1080p Full HD with audio.",
+      "description": "Download Facebook videos, Reels, Stories, and Watch streams in 1080p Full HD with synchronized sound.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "All",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -50,6 +50,14 @@
       "@context": "https://schema.org",
       "@type": "FAQPage",
       "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can I download Facebook Stories using this tool?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes! MediaVault allows you to download public Facebook Stories including both high-definition video stories (MP4) and high-resolution photo stories (HD JPG)."
+          }
+        },
         {
           "@type": "Question",
           "name": "Does this tool download Facebook videos with audio in 1080p?",
@@ -71,7 +79,7 @@
           "name": "Do I need to enter my Facebook login or password?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Never. MediaVault does not require any Facebook login, credentials, or personal information. All downloads are anonymous."
+            "text": "Never. MediaVault does not require any Facebook login, credentials, or personal information. All downloads are anonymous and secure."
           }
         }
       ]
@@ -87,8 +95,89 @@
   <link rel="stylesheet" href="/css/animations.css?v=35.0" />
 
   <style>
+    :root {
+      --fb-blue: #1877f2;
+      --fb-blue-hover: #166fe5;
+      --fb-blue-light: rgba(24, 119, 242, 0.08);
+      --fb-blue-glow: rgba(24, 119, 242, 0.28);
+    }
+
+    .fb-hero-badges {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: var(--space-md);
+    }
+
+    .fb-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--fb-blue-light);
+      color: var(--fb-blue);
+      border: 1px solid rgba(24, 119, 242, 0.25);
+    }
+
+    .fb-mode-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin: 0 auto var(--space-lg);
+      max-width: 520px;
+      background: var(--bg-secondary);
+      padding: 4px;
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .fb-mode-tab {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: var(--radius-lg);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .fb-mode-tab:hover {
+      color: var(--text-primary);
+      background: var(--bg-card);
+    }
+
+    .fb-mode-tab.active {
+      color: #fff;
+      background: var(--fb-blue);
+      box-shadow: 0 4px 12px var(--fb-blue-glow);
+    }
+
+    .fb-tab-badge {
+      background: #10b981;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 99px;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
     .fb-card {
-      max-width: 720px;
+      max-width: 740px;
       margin: 0 auto;
       background: var(--bg-card);
       border: 1.5px solid var(--border-subtle);
@@ -96,21 +185,225 @@
       padding: var(--space-xl);
       box-shadow: var(--shadow-card);
       position: relative;
+      transition: border-color var(--transition-normal);
     }
+
+    .fb-card:focus-within {
+      border-color: var(--fb-blue);
+    }
+
     .fb-brand-btn {
-      background: #1877f2;
-      color: white; border: none;
-      padding: 0 20px; border-radius: var(--radius-md);
-      font-weight: 700; cursor: pointer;
-      font-size: 14px; min-height: 44px;
+      background: var(--fb-blue);
+      color: #fff;
+      border: none;
+      padding: 0 24px;
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      font-size: 14px;
+      min-height: 46px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
     }
-    .fb-result {
+
+    .fb-brand-btn:hover {
+      background: var(--fb-blue-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px var(--fb-blue-glow);
+    }
+
+    .fb-brand-btn:active {
+      transform: translateY(0);
+    }
+
+    .fb-result-container {
       background: var(--bg-secondary);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-xl);
       overflow: hidden;
       margin-top: var(--space-xl);
+      padding: var(--space-lg);
       animation: fadeInUp 0.35s ease;
+    }
+
+    .fb-media-wrap {
+      position: relative;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: #000;
+      aspect-ratio: 16/9;
+      max-height: 380px;
+      margin-bottom: var(--space-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fb-media-wrap.story-mode {
+      aspect-ratio: 9/16;
+      max-height: 460px;
+      max-width: 290px;
+      margin: 0 auto var(--space-md);
+    }
+
+    .fb-media-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .fb-media-wrap video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .fb-play-trigger {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 56px;
+      height: 56px;
+      background: rgba(24, 119, 242, 0.9);
+      color: #fff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+      transition: all var(--transition-fast);
+      z-index: 2;
+    }
+
+    .fb-play-trigger:hover {
+      background: var(--fb-blue);
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+
+    .fb-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .fb-meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: var(--space-md);
+    }
+
+    .fb-meta-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .fb-dl-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fb-dl-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      transition: all var(--transition-fast);
+      cursor: pointer;
+    }
+
+    .fb-dl-card:hover {
+      border-color: var(--fb-blue);
+      transform: translateY(-1px);
+      box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+    }
+
+    .fb-dl-card.highlight {
+      border-color: rgba(24, 119, 242, 0.45);
+      background: linear-gradient(135deg, var(--bg-card), var(--fb-blue-light));
+    }
+
+    .fb-dl-card.instant {
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .fb-dl-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .fb-dl-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .fb-dl-note {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .fb-instant-tag {
+      display: inline-block;
+      background: #10b981;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      letter-spacing: 0.02em;
+    }
+
+    .fb-btn-dl {
+      background: var(--fb-blue);
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all var(--transition-fast);
+    }
+
+    .fb-btn-dl:hover {
+      background: var(--fb-blue-hover);
+      box-shadow: 0 2px 8px var(--fb-blue-glow);
+    }
+
+    @media (max-width: 600px) {
+      .fb-card { padding: var(--space-md); }
+      .fb-dl-card { flex-direction: column; align-items: stretch; gap: 8px; }
+      .fb-btn-dl { width: 100%; text-align: center; }
     }
   </style>
 </head>
@@ -148,18 +441,19 @@
   <!-- Mobile Drawer Menu -->
   <div class="nav-mobile-menu" id="nav-mobile-menu">
     <a href="/" class="nav-link">🏠 Home</a>
-    <a href="/youtube-video-downloader" class="nav-link">▶️ YouTube HD & MP3</a>
+    <a href="/youtube-video-downloader" class="nav-link">▶️ YouTube HD &amp; MP3</a>
     <a href="/youtube-shorts-downloader" class="nav-link">⚡ YouTube Shorts</a>
     <a href="/instagram-reels-downloader" class="nav-link">🎬 Instagram Reels</a>
     <a href="/tiktok-video-downloader" class="nav-link">🎵 TikTok (No Watermark)</a>
-    <a href="/facebook-video-downloader" class="nav-link active">📘 Facebook Video</a>
+    <a href="/facebook-video-downloader" class="nav-link active">📘 Facebook Video &amp; Story</a>
+    <a href="/facebook-story-downloader" class="nav-link">📖 Facebook Stories</a>
     <a href="/twitter-video-downloader" class="nav-link">🐦 Twitter/X</a>
     <a href="/pinterest-video-downloader" class="nav-link">📌 Pinterest</a>
     <a href="/instagram-video-downloader" class="nav-link">🖼️ Instagram Posts</a>
     <a href="/instagram-story-downloader" class="nav-link">📖 Instagram Stories</a>
     <a href="/instagram-highlights-downloader" class="nav-link">⭐ Highlights</a>
-    <a href="/blog" class="nav-link">📝 Blog & Guides</a>
-    <a href="/support.html" class="nav-link">💬 Help & Support</a>
+    <a href="/blog" class="nav-link">📝 Blog &amp; Guides</a>
+    <a href="/support.html" class="nav-link">💬 Help &amp; Support</a>
     <div class="nav-mobile-divider"></div>
     <div class="nav-mobile-auth">
       <a href="/" class="btn btn-primary btn-sm w-full">All Media Downloaders</a>
@@ -170,13 +464,37 @@
 <main class="page">
   <div class="container container-sm">
     <header class="page-header" style="text-align:center; margin-bottom:var(--space-xl);">
+      <div class="fb-hero-badges">
+        <span class="fb-badge">✨ 1080p Full HD</span>
+        <span class="fb-badge">📖 FB Stories &amp; Reels</span>
+        <span class="fb-badge">⚡ Instant 0s Delay</span>
+        <span class="fb-badge">🔊 Sound Synced</span>
+      </div>
+
       <h1 style="font-size:clamp(26px, 4.5vw, 38px); font-weight:900; letter-spacing:-0.03em;">
-        📘 Facebook Video Downloader
+        📘 Facebook Video &amp; Story Downloader
       </h1>
-      <p style="font-size:15px; color:var(--text-secondary); max-width:560px; margin:8px auto 0;">
-        Download Facebook videos, FB Reels, and Watch clips in 1080p Full HD with synchronized sound. Free, fast, and no login required.
+      <p style="font-size:15px; color:var(--text-secondary); max-width:580px; margin:8px auto 0;">
+        Download Facebook videos, FB Reels, Watch clips, and Stories in 1080p Full HD with synchronized sound. 100% free, instant, and private.
       </p>
     </header>
+
+    <!-- Interactive Mode Switcher Tabs -->
+    <div class="fb-mode-tabs" role="tablist">
+      <button class="fb-mode-tab active" data-mode="video" role="tab" aria-selected="true">
+        <span>🎬</span>
+        <span>Videos &amp; Reels</span>
+      </button>
+      <button class="fb-mode-tab" data-mode="story" role="tab" aria-selected="false">
+        <span>📖</span>
+        <span>Stories</span>
+        <span class="fb-tab-badge">New</span>
+      </button>
+      <button class="fb-mode-tab" data-mode="watch" role="tab" aria-selected="false">
+        <span>⚡</span>
+        <span>Watch Clips</span>
+      </button>
+    </div>
 
     <div class="fb-card">
       <div class="search-row">
@@ -184,87 +502,100 @@
           type="url"
           id="fb-url-input"
           class="input"
-          placeholder="Paste Facebook video or Reel link (e.g. https://www.facebook.com/watch/...)"
+          placeholder="Paste Facebook video or Reel link (e.g. https://www.facebook.com/reel/...)"
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"
-          aria-label="Facebook video URL"
+          aria-label="Facebook URL"
         />
         <button class="btn-paste" type="button" title="Paste from clipboard">📋 Paste</button>
-        <button class="fb-brand-btn" id="fb-search-btn">Get Video</button>
+        <button class="fb-brand-btn" id="fb-search-btn">
+          <span>Get Media</span>
+        </button>
       </div>
-      <p class="search-helper">💡 Supports facebook.com, fb.watch, and mobile Facebook video links.</p>
+      <p class="search-helper" id="fb-search-helper">
+        💡 <strong>Videos &amp; Reels:</strong> Supports 1080p Full HD, Reels, Stories, and Facebook Watch links.
+      </p>
 
-      <div id="fb-loading" class="hidden" style="text-align:center; padding:var(--space-xl) 0;">
+      <!-- Loading State -->
+      <div id="fb-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
         <div class="spinner" style="margin:0 auto var(--space-md); border-top-color:#1877f2;"></div>
-        <p style="color:var(--text-muted); font-size:13px">Fetching Facebook video streams…</p>
+        <p style="font-size:14px; font-weight:700; color:var(--text-primary)">Analyzing Facebook Media Streams…</p>
+        <p style="font-size:12px; color:var(--text-muted)">Fetching available 1080p HD streams &amp; audio tracks</p>
       </div>
 
       <!-- Error State -->
       <div id="fb-error" class="hidden error-state" style="margin-top:var(--space-md)">
         <div class="error-icon">❌</div>
-        <p id="fb-error-msg">Could not fetch video. Please check the link and try again.</p>
+        <p id="fb-error-msg">Could not fetch media. Please check the link and try again.</p>
       </div>
 
-      <div id="fb-result" class="hidden fb-result" style="padding:20px;">
-        <div id="fb-thumb-wrap" style="display:none; margin-bottom:16px; border-radius:var(--radius-lg); overflow:hidden; aspect-ratio:16/9; background:#000;">
-          <img id="fb-thumb" src="" alt="Facebook Video Preview" style="width:100%; height:100%; object-fit:cover;" />
+      <!-- Result Card -->
+      <div id="fb-result" class="hidden fb-result-container">
+        <!-- Live Player / Thumbnail Wrapper -->
+        <div id="fb-media-wrap" class="fb-media-wrap" style="display:none;">
+          <img id="fb-thumb" src="" alt="Facebook Media Preview" />
+          <div id="fb-play-trigger" class="fb-play-trigger" title="Play Live Preview">▶</div>
+          <video id="fb-video-player" controls playsinline style="display:none;"></video>
         </div>
-        <div id="fb-title" style="font-weight:700; font-size:15px; margin-bottom:12px;"></div>
-        <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-secondary); text-transform:uppercase">
-          📥 Available Downloads:
+
+        <div id="fb-title" class="fb-title"></div>
+        <div id="fb-meta-pills" class="fb-meta-pills"></div>
+
+        <div style="font-size:12px; font-weight:800; margin:16px 0 8px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em;">
+          📥 Available Download Formats:
         </div>
-        <div id="fb-dl-options" style="display:flex; flex-direction:column; gap:10px;"></div>
+        <div id="fb-dl-options" class="fb-dl-list"></div>
       </div>
     </div>
   </div>
 
   <div class="seo-content-wrap">
     <section class="seo-section">
-      <h2 class="seo-heading-h2">📖 How to Download Facebook Videos in 3 Steps</h2>
+      <h2 class="seo-heading-h2">📖 How to Download Facebook Videos &amp; Stories in 3 Steps</h2>
       <p class="seo-lead-text">
-        Saving Facebook videos and Reels to your phone or computer takes just a few seconds:
+        Saving Facebook videos, Reels, and Stories to your phone or computer takes just a few seconds:
       </p>
 
       <div class="seo-steps-grid">
         <div class="seo-step-card">
           <div class="seo-step-num">1</div>
           <h3 class="seo-step-title">Copy Facebook Link</h3>
-          <p class="seo-step-desc">On Facebook, tap <strong>Share</strong> on any video or Reel and click <strong>Copy link</strong>.</p>
+          <p class="seo-step-desc">On Facebook, tap <strong>Share</strong> on any video, Story, or Reel and click <strong>Copy link</strong>.</p>
         </div>
 
         <div class="seo-step-card">
           <div class="seo-step-num">2</div>
           <h3 class="seo-step-title">Paste in Search Box</h3>
-          <p class="seo-step-desc">Paste the link into the search bar above and click the blue <strong>Get Video</strong> button.</p>
+          <p class="seo-step-desc">Paste the link into the search bar above and click the blue <strong>Get Media</strong> button.</p>
         </div>
 
         <div class="seo-step-card">
           <div class="seo-step-num">3</div>
-          <h3 class="seo-step-title">Download 1080p MP4</h3>
-          <p class="seo-step-desc">Choose between Full HD (1080p) or SD video and download instantly with sound.</p>
+          <h3 class="seo-step-title">Instant HD Download</h3>
+          <p class="seo-step-desc">Pick 1080p Full HD, Story Photo, or MP3 audio and start download instantly with zero waiting.</p>
         </div>
       </div>
     </section>
 
     <section class="seo-section">
-      <h2 class="seo-heading-h2">⚡ Features of MediaVault Facebook Video Saver</h2>
+      <h2 class="seo-heading-h2">⚡ Features of MediaVault Facebook Saver</h2>
       <div class="seo-features-grid">
         <div class="seo-feature-box">
           <h3>🎬 1080p Full HD Video Quality</h3>
-          <p>Extract the highest available resolution uploaded to Facebook with original stereo sound tracks.</p>
+          <p>Extract the highest resolution uploaded to Facebook with perfectly synchronized stereo sound tracks.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>📖 Facebook Stories (Photos &amp; Videos)</h3>
+          <p>Download full-resolution vertical video stories in MP4 or original high-resolution photo stories in HD JPG.</p>
         </div>
         <div class="seo-feature-box">
           <h3>📱 Facebook Reels &amp; Watch Support</h3>
-          <p>Seamlessly handles both mobile short-form Reels and long-form Facebook Watch video streams.</p>
+          <p>Seamlessly handles both mobile short-form Reels and long-form Facebook Watch clips with 0 delay.</p>
         </div>
         <div class="seo-feature-box">
-          <h3>🔒 Private &amp; Anonymous</h3>
-          <p>No Facebook login required. All downloads are private and nothing is stored permanently on our servers.</p>
-        </div>
-        <div class="seo-feature-box">
-          <h3>🚫 Zero Watermarks</h3>
-          <p>Download clean, original MP4 files without intrusive logos, promotional overlays, or borders.</p>
+          <h3>🔒 100% Anonymous &amp; Private</h3>
+          <p>No Facebook login required. All downloads are private and nothing is permanently stored on our servers.</p>
         </div>
       </div>
     </section>
@@ -272,6 +603,13 @@
     <section class="seo-section">
       <h2 class="seo-heading-h2">❓ Frequently Asked Questions</h2>
       <details class="seo-details-accordion" open>
+        <summary class="seo-summary-heading">Can I download Facebook Stories using this tool?</summary>
+        <div class="seo-details-body">
+          Yes! MediaVault allows you to download public Facebook Stories including both high-definition video stories (MP4) and high-resolution photo stories (HD JPG).
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
         <summary class="seo-summary-heading">Does this tool download Facebook videos with audio in 1080p?</summary>
         <div class="seo-details-body">
           Yes! MediaVault automatically merges the HD 1080p video stream with the original audio track so you never get a muted video.
@@ -296,12 +634,12 @@
     <section class="seo-section">
       <h2 class="seo-heading-h2">🔗 Explore Related Free Downloaders</h2>
       <div class="seo-related-grid">
+        <a href="/facebook-story-downloader" class="seo-related-card">📖 Facebook Story Downloader</a>
         <a href="/instagram-reels-downloader" class="seo-related-card">🎬 Instagram Reels</a>
         <a href="/youtube-video-downloader" class="seo-related-card">▶️ YouTube Downloader</a>
         <a href="/tiktok-video-downloader" class="seo-related-card">🎵 TikTok Downloader</a>
         <a href="/twitter-video-downloader" class="seo-related-card">🐦 Twitter/X Video</a>
         <a href="/pinterest-video-downloader" class="seo-related-card">📌 Pinterest Downloader</a>
-        <a href="/instagram-video-downloader" class="seo-related-card">🖼️ Instagram Posts</a>
       </div>
     </section>
   </div>
@@ -328,6 +666,7 @@
           <li><a href="/youtube-video-downloader">YouTube Video &amp; MP3</a></li>
           <li><a href="/tiktok-video-downloader">TikTok (No Watermark)</a></li>
           <li><a href="/facebook-video-downloader">Facebook Video</a></li>
+          <li><a href="/facebook-story-downloader">Facebook Stories</a></li>
           <li><a href="/twitter-video-downloader">X / Twitter</a></li>
           <li><a href="/pinterest-video-downloader">Pinterest</a></li>
         </ul>

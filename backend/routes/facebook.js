@@ -18,8 +18,8 @@ const allowedFBHosts = [
  * Handle streaming download for Facebook (either direct CDN proxy or ffmpeg merge)
  */
 async function handleFBDownload(req, res, targetUrl, customFilename) {
-  const query = req.query || {};
-  const body = req.body || {};
+  const query = req ? req.query || {} : {};
+  const body = req ? req.body || {} : {};
   let url = (targetUrl || query.url || body.url || '').trim();
   const formatId = query.formatId || body.formatId || null;
   const type = (query.type || body.type || 'video').toLowerCase();
@@ -36,12 +36,19 @@ async function handleFBDownload(req, res, targetUrl, customFilename) {
     return res.status(403).json({ error: 'Access to this host is not permitted' });
   }
 
-  const rawFilename = customFilename || query.filename || body.filename || `mediavault_fb_${Date.now()}`;
-  const safeFilename = sanitizeFilename(rawFilename, `mediavault_fb_${Date.now()}`);
+  const isAudio = type === 'audio';
+  const isImage = type === 'image' || type === 'photo' || url.includes('.jpg') || url.includes('.jpeg') || url.includes('.png');
+  const ext = isAudio ? '.mp3' : (isImage ? '.jpg' : '.mp4');
+
+  const rawFilename = customFilename || query.filename || body.filename || '';
+  const safeFilename = fbService.buildMediaVaultFBFilename
+    ? fbService.buildMediaVaultFBFilename(rawFilename, formatId || (isImage ? 'Photo' : 'HD'), type)
+    : `MediaVault_FB_${Date.now()}${ext}`;
+
   analyticsService.recordDownload({
     platform: 'facebook',
-    type: type === 'audio' ? 'audio' : 'video',
-    format: type === 'audio' ? 'mp3' : 'mp4',
+    type: isAudio ? 'audio' : (isImage ? 'image' : 'video'),
+    format: isAudio ? 'mp3' : (isImage ? 'jpg' : 'mp4'),
     title: safeFilename,
     success: true
   });
@@ -55,21 +62,26 @@ async function handleFBDownload(req, res, targetUrl, customFilename) {
 
   // If audio, 1080p, or page URL, download & process with yt-dlp & ffmpeg
   try {
-    const isAudio = type === 'audio';
     const dlResult = await socialMediaService.downloadSocialMedia(url, formatId, type);
-    const ext = isAudio ? '.mp3' : '.mp4';
 
-    let cleanBase = safeFilename.replace(/[^\x20-\x7E]/g, '').replace(/_+/g, '_').replace(/\.(mp4|mp3)$/i, '').trim();
-    if (!cleanBase) cleanBase = `mediavault_fb_${Date.now()}`;
+    let cleanBase = safeFilename.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/\.(mp4|mp3|jpg)$/i, '').trim();
+    if (!cleanBase) cleanBase = `MediaVault_FB_${Date.now()}`;
     const asciiFilename = `${cleanBase}${ext}`;
-    const utf8Filename = `${safeFilename.replace(/\.(mp4|mp3)$/i, '')}${ext}`;
+    const encodedFilename = encodeURIComponent(safeFilename).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 
     const stat = fs.statSync(dlResult.filePath);
 
-    res.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(utf8Filename)}`);
-    res.setHeader('Content-Type', isAudio ? 'audio/mpeg' : 'video/mp4');
-    res.setHeader('Content-Length', stat.size);
-    res.setHeader('Accept-Ranges', 'bytes');
+    res.writeHead(200, {
+      'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
+      'Content-Type': isAudio ? 'audio/mpeg' : (isImage ? 'image/jpeg' : 'video/mp4'),
+      'Content-Length': stat.size,
+      'Accept-Ranges': 'bytes',
+      'X-Accel-Buffering': 'no',
+      'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length',
+    });
+    if (typeof res.flushHeaders === 'function') {
+      res.flushHeaders();
+    }
 
     const fileStream = fs.createReadStream(dlResult.filePath);
     fileStream.pipe(res);

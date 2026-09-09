@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Facebook Story Downloader — Download FB Stories (Video &amp; Photos) in HD Free</title>
+  <meta name="description" content="Download Facebook Stories online in 1080p Full HD video and high-resolution photos. 100% free, anonymous, and no login required on Android, iPhone &amp; PC." />
+  <meta name="keywords" content="facebook story downloader, download fb story, save facebook story video, fb story saver hd, download facebook story photos, anonymous facebook story downloader" />
+  <meta name="author" content="MediaVault" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#1877f2" />
+  <link rel="canonical" href="https://mediavault.social/facebook-story-downloader" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mediavault.social/facebook-story-downloader" />
+  <meta property="og:title" content="Facebook Story Downloader — Download FB Stories (Video &amp; Photos)" />
+  <meta property="og:description" content="Download Facebook Stories in 1080p Full HD video &amp; high-res photos. 100% free &amp; anonymous." />
+  <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
+  <meta property="og:site_name" content="MediaVault" />
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Facebook Story Downloader — 1080p Full HD" />
+  <meta name="twitter:description" content="Download Facebook Stories in 1080p Full HD video &amp; high-res photos anonymously." />
+  <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
+
+  <!-- Schema.org -->
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "MediaVault Facebook Story Downloader",
+      "url": "https://mediavault.social/facebook-story-downloader",
+      "description": "Download public Facebook Stories in 1080p Full HD video and original high-resolution photo formats anonymously.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "All",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mediavault.social/" },
+        { "@type": "ListItem", "position": 2, "name": "Facebook Story Downloader", "item": "https://mediavault.social/facebook-story-downloader" }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can I download Facebook Stories anonymously?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes! MediaVault allows 100% anonymous downloads. Your identity is never revealed, and you will not appear in the Facebook Story viewer list."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does this tool support both photo and video stories?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. MediaVault automatically detects whether the Facebook Story is a vertical MP4 video or a high-resolution JPG picture, allowing instant downloads of both."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I get the link of a Facebook Story?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open the Facebook Story on the mobile app or browser, tap the 3 dots or Share icon, and select 'Copy link'. Then paste it into MediaVault."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I download stories from private Facebook accounts?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "To respect user privacy, only public Facebook Stories can be retrieved. Stories restricted to friends-only cannot be downloaded without account authorization."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/css/main.css?v=35.0" />
+  <link rel="stylesheet" href="/css/components.css?v=35.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=35.0" />
+
+  <style>
+    :root {
+      --fb-blue: #1877f2;
+      --fb-blue-hover: #166fe5;
+      --fb-blue-light: rgba(24, 119, 242, 0.08);
+      --fb-blue-glow: rgba(24, 119, 242, 0.28);
+    }
+
+    .fb-hero-badges {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: var(--space-md);
+    }
+
+    .fb-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--fb-blue-light);
+      color: var(--fb-blue);
+      border: 1px solid rgba(24, 119, 242, 0.25);
+    }
+
+    .fb-mode-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin: 0 auto var(--space-lg);
+      max-width: 520px;
+      background: var(--bg-secondary);
+      padding: 4px;
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .fb-mode-tab {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: var(--radius-lg);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .fb-mode-tab:hover {
+      color: var(--text-primary);
+      background: var(--bg-card);
+    }
+
+    .fb-mode-tab.active {
+      color: #fff;
+      background: var(--fb-blue);
+      box-shadow: 0 4px 12px var(--fb-blue-glow);
+    }
+
+    .fb-card {
+      max-width: 740px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-2xl);
+      padding: var(--space-xl);
+      box-shadow: var(--shadow-card);
+      position: relative;
+      transition: border-color var(--transition-normal);
+    }
+
+    .fb-card:focus-within {
+      border-color: var(--fb-blue);
+    }
+
+    .fb-brand-btn {
+      background: var(--fb-blue);
+      color: #fff;
+      border: none;
+      padding: 0 24px;
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      font-size: 14px;
+      min-height: 46px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+    }
+
+    .fb-brand-btn:hover {
+      background: var(--fb-blue-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px var(--fb-blue-glow);
+    }
+
+    .fb-brand-btn:active {
+      transform: translateY(0);
+    }
+
+    .fb-result-container {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      margin-top: var(--space-xl);
+      padding: var(--space-lg);
+      animation: fadeInUp 0.35s ease;
+    }
+
+    .fb-media-wrap {
+      position: relative;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: #000;
+      aspect-ratio: 9/16;
+      max-height: 460px;
+      max-width: 290px;
+      margin: 0 auto var(--space-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-md);
+    }
+
+    .fb-media-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .fb-media-wrap video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .fb-play-trigger {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 56px;
+      height: 56px;
+      background: rgba(24, 119, 242, 0.9);
+      color: #fff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+      transition: all var(--transition-fast);
+      z-index: 2;
+    }
+
+    .fb-play-trigger:hover {
+      background: var(--fb-blue);
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+
+    .fb-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .fb-meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: var(--space-md);
+    }
+
+    .fb-meta-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .fb-dl-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fb-dl-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      transition: all var(--transition-fast);
+      cursor: pointer;
+    }
+
+    .fb-dl-card:hover {
+      border-color: var(--fb-blue);
+      transform: translateY(-1px);
+      box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+    }
+
+    .fb-dl-card.highlight {
+      border-color: rgba(24, 119, 242, 0.45);
+      background: linear-gradient(135deg, var(--bg-card), var(--fb-blue-light));
+    }
+
+    .fb-dl-card.instant {
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .fb-dl-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .fb-dl-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .fb-dl-note {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .fb-instant-tag {
+      display: inline-block;
+      background: #10b981;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      letter-spacing: 0.02em;
+    }
+
+    .fb-btn-dl {
+      background: var(--fb-blue);
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all var(--transition-fast);
+    }
+
+    .fb-btn-dl:hover {
+      background: var(--fb-blue-hover);
+      box-shadow: 0 2px 8px var(--fb-blue-glow);
+    }
+
+    @media (max-width: 600px) {
+      .fb-card { padding: var(--space-md); }
+      .fb-dl-card { flex-direction: column; align-items: stretch; gap: 8px; }
+      .fb-btn-dl { width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+<!-- ═══════════ NAVBAR ═══════════ -->
+<nav class="navbar" id="main-navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-logo">
+      <div class="logo-icon">⬇️</div>
+      <span class="logo-text">MediaVault</span>
+    </a>
+
+    <div class="navbar-nav">
+      <a href="/" class="nav-link">🏠 Home</a>
+      <a href="/instagram-reels-downloader" class="nav-link ">🎬 Reels</a>
+      <a href="/instagram-video-downloader" class="nav-link ">🖼️ Posts</a>
+      <a href="/instagram-story-downloader" class="nav-link ">📖 Stories</a>
+      <a href="/youtube-video-downloader" class="nav-link ">▶️ YouTube</a>
+      <a href="/facebook-video-downloader" class="nav-link active">📘 Facebook</a>
+      <a href="/tiktok-video-downloader" class="nav-link ">🎵 TikTok</a>
+      <a href="/twitter-video-downloader" class="nav-link ">🐦 Twitter/X</a>
+      <a href="/pinterest-video-downloader" class="nav-link ">📌 Pinterest</a>
+      <a href="/blog" class="nav-link">📝 Blog</a>
+    </div>
+
+    <div class="navbar-actions">
+      <button class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">🌙</button>
+      <a href="/" class="btn btn-primary btn-sm">All Tools</a>
+      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open mobile menu" aria-expanded="false" onclick="window.toggleMobileMenu && window.toggleMobileMenu(event)">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Drawer Menu -->
+  <div class="nav-mobile-menu" id="nav-mobile-menu">
+    <a href="/" class="nav-link">🏠 Home</a>
+    <a href="/youtube-video-downloader" class="nav-link">▶️ YouTube HD &amp; MP3</a>
+    <a href="/youtube-shorts-downloader" class="nav-link">⚡ YouTube Shorts</a>
+    <a href="/instagram-reels-downloader" class="nav-link">🎬 Instagram Reels</a>
+    <a href="/tiktok-video-downloader" class="nav-link">🎵 TikTok (No Watermark)</a>
+    <a href="/facebook-video-downloader" class="nav-link">📘 Facebook Video &amp; Story</a>
+    <a href="/facebook-story-downloader" class="nav-link active">📖 Facebook Stories</a>
+    <a href="/twitter-video-downloader" class="nav-link">🐦 Twitter/X</a>
+    <a href="/pinterest-video-downloader" class="nav-link">📌 Pinterest</a>
+    <a href="/instagram-video-downloader" class="nav-link">🖼️ Instagram Posts</a>
+    <a href="/instagram-story-downloader" class="nav-link">📖 Instagram Stories</a>
+    <a href="/instagram-highlights-downloader" class="nav-link">⭐ Highlights</a>
+    <a href="/blog" class="nav-link">📝 Blog &amp; Guides</a>
+    <a href="/support.html" class="nav-link">💬 Help &amp; Support</a>
+    <div class="nav-mobile-divider"></div>
+    <div class="nav-mobile-auth">
+      <a href="/" class="btn btn-primary btn-sm w-full">All Media Downloaders</a>
+    </div>
+  </div>
+</nav>
+
+<main class="page">
+  <div class="container container-sm">
+    <header class="page-header" style="text-align:center; margin-bottom:var(--space-xl);">
+      <div class="fb-hero-badges">
+        <span class="fb-badge">📸 High-Res Photo Stories</span>
+        <span class="fb-badge">🎬 1080p Video Stories</span>
+        <span class="fb-badge">🔒 100% Anonymous</span>
+        <span class="fb-badge">⚡ Instant 0s Delay</span>
+      </div>
+
+      <h1 style="font-size:clamp(26px, 4.5vw, 38px); font-weight:900; letter-spacing:-0.03em;">
+        📖 Facebook Story Downloader
+      </h1>
+      <p style="font-size:15px; color:var(--text-secondary); max-width:580px; margin:8px auto 0;">
+        Download public Facebook Stories anonymously in HD video (MP4) and crystal-clear original photos (JPG). No login required.
+      </p>
+    </header>
+
+    <!-- Interactive Mode Switcher Tabs -->
+    <div class="fb-mode-tabs" role="tablist">
+      <a href="/facebook-video-downloader" class="fb-mode-tab">
+        <span>🎬</span>
+        <span>Videos &amp; Reels</span>
+      </a>
+      <button class="fb-mode-tab active" data-mode="story" role="tab" aria-selected="true">
+        <span>📖</span>
+        <span>Stories (Active)</span>
+      </button>
+      <a href="/facebook-video-downloader" class="fb-mode-tab">
+        <span>⚡</span>
+        <span>Watch Clips</span>
+      </a>
+    </div>
+
+    <div class="fb-card">
+      <div class="search-row">
+        <input
+          type="url"
+          id="fb-url-input"
+          class="input"
+          placeholder="Paste Facebook Story link (e.g. https://www.facebook.com/stories/...)"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          aria-label="Facebook Story URL"
+        />
+        <button class="btn-paste" type="button" title="Paste from clipboard">📋 Paste</button>
+        <button class="fb-brand-btn" id="fb-search-btn">
+          <span>Get Story</span>
+        </button>
+      </div>
+      <p class="search-helper" id="fb-search-helper">
+        💡 <strong>Stories Mode:</strong> Supports Facebook Stories (both vertical videos &amp; high-res photos).
+      </p>
+
+      <!-- Loading State -->
+      <div id="fb-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
+        <div class="spinner" style="margin:0 auto var(--space-md); border-top-color:#1877f2;"></div>
+        <p style="font-size:14px; font-weight:700; color:var(--text-primary)">Analyzing Facebook Story…</p>
+        <p style="font-size:12px; color:var(--text-muted)">Extracting full-resolution vertical video &amp; picture streams</p>
+      </div>
+
+      <!-- Error State -->
+      <div id="fb-error" class="hidden error-state" style="margin-top:var(--space-md)">
+        <div class="error-icon">❌</div>
+        <p id="fb-error-msg">Could not fetch story. Make sure the story is public and not expired.</p>
+      </div>
+
+      <!-- Result Card -->
+      <div id="fb-result" class="hidden fb-result-container">
+        <!-- Live Player / Thumbnail Wrapper (9:16 vertical ratio) -->
+        <div id="fb-media-wrap" class="fb-media-wrap story-mode" style="display:none;">
+          <img id="fb-thumb" src="" alt="Facebook Story Preview" />
+          <div id="fb-play-trigger" class="fb-play-trigger" title="Play Video Story">▶</div>
+          <video id="fb-video-player" controls playsinline style="display:none;"></video>
+        </div>
+
+        <div id="fb-title" class="fb-title"></div>
+        <div id="fb-meta-pills" class="fb-meta-pills"></div>
+
+        <div style="font-size:12px; font-weight:800; margin:16px 0 8px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em;">
+          📥 Available Story Downloads:
+        </div>
+        <div id="fb-dl-options" class="fb-dl-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="seo-content-wrap">
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">📖 How to Download Facebook Stories in 3 Steps</h2>
+      <p class="seo-lead-text">
+        Saving Facebook Stories anonymously to your phone or computer takes just a few seconds:
+      </p>
+
+      <div class="seo-steps-grid">
+        <div class="seo-step-card">
+          <div class="seo-step-num">1</div>
+          <h3 class="seo-step-title">Copy Facebook Story Link</h3>
+          <p class="seo-step-desc">Open the Story on Facebook, tap the <strong>Share</strong> icon or 3 dots, and tap <strong>Copy link</strong>.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">2</div>
+          <h3 class="seo-step-title">Paste in Search Box</h3>
+          <p class="seo-step-desc">Paste the story link into the search bar above and click the blue <strong>Get Story</strong> button.</p>
+        </div>
+
+        <div class="seo-step-card">
+          <div class="seo-step-num">3</div>
+          <h3 class="seo-step-title">Instant HD Download</h3>
+          <p class="seo-step-desc">Click Download to save the story in full HD MP4 or crystal-clear JPG photo instantly.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">⚡ Why Use MediaVault Facebook Story Saver?</h2>
+      <div class="seo-features-grid">
+        <div class="seo-feature-box">
+          <h3>🔒 100% Anonymous Viewing</h3>
+          <p>Watch and download public Facebook Stories without the author knowing. You will never appear on their viewers list.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>📸 Photo &amp; Video Support</h3>
+          <p>Works seamlessly for both vertical MP4 video stories and high-resolution JPEG picture stories.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>🚫 No Login Required</h3>
+          <p>You never need to give your Facebook password or log into your account. Completely safe and secure.</p>
+        </div>
+        <div class="seo-feature-box">
+          <h3>⚡ Instant Direct Downloads</h3>
+          <p>Fast streaming pipeline ensures downloads start in milliseconds with no annoying redirects or popups.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">❓ Frequently Asked Questions</h2>
+      <details class="seo-details-accordion" open>
+        <summary class="seo-summary-heading">Can I download Facebook Stories anonymously?</summary>
+        <div class="seo-details-body">
+          Yes! MediaVault allows 100% anonymous downloads. Your identity is never revealed, and you will not appear in the Facebook Story viewer list.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Does this tool support both photo and video stories?</summary>
+        <div class="seo-details-body">
+          Yes. MediaVault automatically detects whether the Facebook Story is a vertical MP4 video or a high-resolution JPG picture, allowing instant downloads of both.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">How do I get the link of a Facebook Story?</summary>
+        <div class="seo-details-body">
+          Open the Facebook Story on the mobile app or browser, tap the 3 dots or Share icon, and select 'Copy link'. Then paste it into MediaVault.
+        </div>
+      </details>
+
+      <details class="seo-details-accordion">
+        <summary class="seo-summary-heading">Can I download stories from private Facebook accounts?</summary>
+        <div class="seo-details-body">
+          To respect user privacy, only public Facebook Stories can be retrieved. Stories restricted to friends-only cannot be downloaded without account authorization.
+        </div>
+      </details>
+    </section>
+
+    <section class="seo-section">
+      <h2 class="seo-heading-h2">🔗 Explore Related Free Downloaders</h2>
+      <div class="seo-related-grid">
+        <a href="/facebook-video-downloader" class="seo-related-card">📘 Facebook Video &amp; Reels</a>
+        <a href="/instagram-story-downloader" class="seo-related-card">📖 Instagram Story Downloader</a>
+        <a href="/instagram-reels-downloader" class="seo-related-card">🎬 Instagram Reels</a>
+        <a href="/youtube-video-downloader" class="seo-related-card">▶️ YouTube Downloader</a>
+        <a href="/tiktok-video-downloader" class="seo-related-card">🎵 TikTok Downloader</a>
+        <a href="/twitter-video-downloader" class="seo-related-card">🐦 Twitter/X Video</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ═══════════ FOOTER ═══════════ -->
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-grid">
+      <div class="footer-col footer-brand-col">
+        <a href="/" class="navbar-logo" aria-label="MediaVault Home">
+          <div class="logo-icon">⬇️</div>
+          <span class="logo-text">MediaVault</span>
+        </a>
+        <p class="footer-brand-desc">
+          Universal browser-based social media downloader. Fast, privacy-first media downloads with no added watermarks.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Platforms</h4>
+        <ul class="footer-links-list">
+          <li><a href="/instagram-reels-downloader">Instagram Reels</a></li>
+          <li><a href="/youtube-video-downloader">YouTube Video &amp; MP3</a></li>
+          <li><a href="/tiktok-video-downloader">TikTok (No Watermark)</a></li>
+          <li><a href="/facebook-video-downloader">Facebook Video</a></li>
+          <li><a href="/facebook-story-downloader">Facebook Stories</a></li>
+          <li><a href="/twitter-video-downloader">X / Twitter</a></li>
+          <li><a href="/pinterest-video-downloader">Pinterest</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Resources</h4>
+        <ul class="footer-links-list">
+          <li><a href="/blog">Blog &amp; Guides</a></li>
+          <li><a href="/about.html">About Us</a></li>
+          <li><a href="/support.html">Contact &amp; Support</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4 class="footer-col-title">Legal</h4>
+        <ul class="footer-links-list">
+          <li><a href="/privacy.html">Privacy Policy</a></li>
+          <li><a href="/terms.html">Terms of Service</a></li>
+          <li><a href="/dmca.html">DMCA / Copyright Policy</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="footer-copyright">&copy; 2026 MediaVault. All rights reserved.</div>
+      <div class="footer-disclaimer">
+        MediaVault is an independent web utility and is not affiliated with Meta, Instagram, YouTube, TikTok, Twitter/X, or Pinterest.
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/api.js?v=35.0"></script>
+<script src="/js/theme.js?v=35.0"></script>
+<script src="/js/auth.js?v=35.0"></script>
+<script src="/js/download.js?v=35.0"></script>
+<script src="/js/facebook.js?v=35.0"></script>
+</body>
+</html>

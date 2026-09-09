@@ -41,6 +41,43 @@ function isFBUrl(url) {
   }
 }
 
+function isFBStoryUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  return /facebook\.com\/(?:stories\/|story\.php|share\/p\/|share\/r\/|share\/v\/)/i.test(url);
+}
+
+function buildMediaVaultFBFilename(title, quality, type) {
+  const isAudio = type === 'audio';
+  const isImage = type === 'image' || type === 'photo';
+  const ext = isAudio ? 'mp3' : (isImage ? 'jpg' : 'mp4');
+
+  let clean = (title || 'Facebook_Media')
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
+    .replace(/[^\w\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_');
+
+  clean = clean.replace(/^mediavault_+/i, '').replace(/^fb_+/i, '');
+  if (!clean || clean === '_') clean = isAudio ? 'Audio' : (isImage ? 'Story_Photo' : 'Video');
+  if (clean.length > 50) clean = clean.substring(0, 50).replace(/_+$/, '');
+
+  let qTag = '';
+  if (isAudio) {
+    qTag = '320kbps';
+  } else if (isImage) {
+    qTag = 'HD_Photo';
+  } else {
+    const qStr = String(quality || '').toLowerCase();
+    if (qStr.includes('1080')) qTag = '1080p_FullHD';
+    else if (qStr.includes('720')) qTag = '720p_HD';
+    else if (qStr.includes('360')) qTag = '360p_SD';
+    else qTag = 'HD';
+  }
+
+  return `MediaVault_FB_${clean}_${qTag}.${ext}`;
+}
+
 function normalizeFBUrl(url) {
   try {
     let cleanUrl = (url || '').trim();
@@ -56,14 +93,14 @@ function normalizeFBUrl(url) {
 }
 
 /**
- * Extract video download links from a public Facebook video/reel URL
- * @param {string} url - Facebook video URL
+ * Extract video and story download links from a public Facebook URL
+ * @param {string} url - Facebook video or story URL
  */
 async function getFBVideoInfo(url) {
   const normalizedUrl = normalizeFBUrl(url);
 
   if (!isFBUrl(normalizedUrl) || !isSafeUrl(normalizedUrl)) {
-    return { success: false, error: 'Please provide a valid public Facebook video URL', code: 400 };
+    return { success: false, error: 'Please provide a valid public Facebook video or story URL', code: 400 };
   }
 
   // 1. PRIMARY ENGINE: Fast extraction via yt-dlp
@@ -106,12 +143,15 @@ async function getFBVideoInfo(url) {
       proc.stdout.on('data', d => { stdout += d.toString(); });
       proc.stderr.on('data', d => { stderr += d.toString(); });
 
-      const timeout = setTimeout(() => {
-        if (proc.exitCode === null) {
-          try { proc.kill('SIGKILL'); } catch (_) {}
-          safeResolve({ success: false, error: 'Request timed out' });
-        }
-      }, 35000);
+    const isStory = isFBStoryUrl(normalizedUrl);
+    const timeoutMs = isStory ? 8000 : 25000;
+
+    const timeout = setTimeout(() => {
+      if (proc.exitCode === null) {
+        try { proc.kill('SIGKILL'); } catch (_) {}
+        safeResolve({ success: false, error: 'Request timed out' });
+      }
+    }, timeoutMs);
 
       proc.on('error', err => {
         clearTimeout(timeout);
@@ -242,10 +282,11 @@ async function getFBVideoInfo(url) {
 }
 
 /**
- * Fallback HTML Scraper
+ * Fallback HTML Scraper (Enhanced for Videos, Reels & Stories)
  */
 async function getFBVideoInfoHtmlFallback(url) {
   try {
+    const isStory = isFBStoryUrl(url);
     const mobileUrl = url.replace('www.facebook.com', 'm.facebook.com');
     const response = await axios.get(mobileUrl, {
       headers: {
@@ -261,33 +302,75 @@ async function getFBVideoInfoHtmlFallback(url) {
     const html = response.data;
     const hdUrl = extractVideoUrl(html, 'hd');
     const sdUrl = extractVideoUrl(html, 'sd');
+    const photoUrl = extractPhotoUrl(html);
     const title = extractTitle(html);
-    const thumb = extractThumbnail(html);
+    const thumb = extractThumbnail(html) || photoUrl;
 
-    if (!hdUrl && !sdUrl) {
+    if (!hdUrl && !sdUrl && !photoUrl) {
       return {
         success: false,
-        error: 'Could not extract video. Make sure the video is public and accessible.',
+        error: isStory
+          ? 'Could not extract Facebook Story. The story may be expired, private, or restricted to friends.'
+          : 'Could not extract video. Make sure the video or story is public and accessible.',
         code: 404,
       };
     }
 
     const links = [];
-    if (hdUrl) links.push({ label: 'HD Video', url: hdUrl, quality: 'HD', type: 'video' });
-    if (sdUrl) links.push({ label: 'SD Video', url: sdUrl, quality: 'SD', type: 'video' });
+    if (hdUrl) {
+      links.push({
+        label: isStory ? '1080p / HD Video Story' : 'HD Video',
+        url: hdUrl,
+        quality: 'HD',
+        type: 'video',
+        isDirect: true,
+        note: isStory ? 'High-definition story video' : 'Fast direct download (HD)'
+      });
+    }
+    if (sdUrl && sdUrl !== hdUrl) {
+      links.push({
+        label: isStory ? 'SD Video Story' : 'SD Video',
+        url: sdUrl,
+        quality: 'SD',
+        type: 'video',
+        isDirect: true,
+        note: isStory ? 'Standard quality story video' : 'Standard quality'
+      });
+    }
+    if (photoUrl && (!hdUrl && !sdUrl || isStory)) {
+      links.push({
+        label: 'Story Photo (High Resolution HD)',
+        url: photoUrl,
+        quality: 'Photo HD',
+        type: 'image',
+        isDirect: true,
+        note: 'Original high-res Facebook Story picture'
+      });
+    }
+    if (hdUrl || sdUrl) {
+      links.push({
+        label: 'MP3 Audio (Studio Quality)',
+        url: `/api/facebook/download?url=${encodeURIComponent(url)}&type=audio`,
+        quality: 'MP3',
+        type: 'audio',
+        isDirect: false,
+        note: 'High-bitrate MP3 sound track'
+      });
+    }
 
     return {
       success: true,
       video: {
-        title: title || 'Facebook Video',
+        title: title || (isStory ? 'Facebook Story' : 'Facebook Video'),
         thumbnail: thumb || null,
         url,
+        isStory,
         links,
       },
     };
   } catch (err) {
     console.error('[Facebook Fallback] error:', err.message);
-    return { success: false, error: 'Failed to fetch Facebook video. Please check the URL and try again.', code: 500 };
+    return { success: false, error: 'Failed to fetch Facebook media. Please check the URL and try again.', code: 500 };
   }
 }
 
@@ -297,22 +380,59 @@ function extractVideoUrl(html, quality = 'hd') {
     /"hd_src_no_ratelimit":"([^"]+)"/,
     /hd_src\\u003A\\u0022([^\\]+)\\u0022/,
     /"playable_url_quality_hd":"([^"]+)"/,
+    /"browser_native_hd_url":"([^"]+)"/,
+    /browser_native_hd_url\\u003A\\u0022([^\\]+)\\u0022/,
+    /"hd_url":"([^"]+)"/,
   ] : [
     /"sd_src":"([^"]+)"/,
     /"sd_src_no_ratelimit":"([^"]+)"/,
     /"playable_url":"([^"]+)"/,
     /sd_src\\u003A\\u0022([^\\]+)\\u0022/,
+    /"browser_native_sd_url":"([^"]+)"/,
+    /browser_native_sd_url\\u003A\\u0022([^\\]+)\\u0022/,
+    /"sd_url":"([^"]+)"/,
+    /property="og:video" content="([^"]+)"/,
+    /content="([^"]+)" property="og:video"/,
+    /property="og:video:url" content="([^"]+)"/,
   ];
 
   for (const pattern of patterns) {
     const match = html.match(pattern);
     if (match && match[1]) {
-      return decodeURIComponent(
-        match[1]
+      try {
+        let clean = match[1]
           .replace(/\\/g, '')
           .replace(/\\u0026/g, '&')
-          .replace(/\\u003D/g, '=')
-      );
+          .replace(/&amp;/g, '&')
+          .replace(/\\u003D/g, '=');
+        if (clean.startsWith('http://') || clean.startsWith('https://')) {
+          return clean;
+        }
+      } catch (_) {}
+    }
+  }
+  return null;
+}
+
+function extractPhotoUrl(html) {
+  const patterns = [
+    /"story_image":\{"uri":"([^"]+)"/,
+    /"full_res_image":\{"uri":"([^"]+)"/,
+    /"image":\{"uri":"([^"]+)"/,
+    /property="og:image" content="([^"]+)"/,
+    /content="([^"]+)" property="og:image"/,
+    /property="og:image:secure_url" content="([^"]+)"/,
+    /"preferred_thumbnail":\{"uri":"([^"]+)"/,
+  ];
+  for (const p of patterns) {
+    const match = html.match(p);
+    if (match && match[1]) {
+      try {
+        let clean = match[1].replace(/\\/g, '').replace(/\\u0026/g, '&').replace(/&amp;/g, '&');
+        if (clean.includes('fbcdn.net') && !clean.includes('rsrc.php')) {
+          return clean;
+        }
+      } catch (_) {}
     }
   }
   return null;
@@ -322,6 +442,7 @@ function extractTitle(html) {
   const patterns = [
     /<title>([^<]+)<\/title>/,
     /"og:title" content="([^"]+)"/,
+    /property="og:title" content="([^"]+)"/,
     /"title":"([^"]+)"/,
   ];
   for (const p of patterns) {
@@ -334,12 +455,13 @@ function extractTitle(html) {
 function extractThumbnail(html) {
   const patterns = [
     /"og:image" content="([^"]+)"/,
+    /property="og:image" content="([^"]+)"/,
     /"thumbnailUrl":"([^"]+)"/,
     /"preferred_thumbnail":\{"uri":"([^"]+)"/,
   ];
   for (const p of patterns) {
     const m = html.match(p);
-    if (m?.[1]) return m[1].replace(/\\/g, '');
+    if (m?.[1]) return m[1].replace(/\\/g, '').replace(/&amp;/g, '&');
   }
   return null;
 }
@@ -353,4 +475,10 @@ function decodeHTMLEntities(text) {
     .replace(/&#39;/g, "'");
 }
 
-module.exports = { getFBVideoInfo, isFBUrl, normalizeFBUrl };
+module.exports = {
+  getFBVideoInfo,
+  isFBUrl,
+  isFBStoryUrl,
+  normalizeFBUrl,
+  buildMediaVaultFBFilename,
+};
