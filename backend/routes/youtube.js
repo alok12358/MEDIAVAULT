@@ -157,9 +157,18 @@ router.get('/download', downloadLimiter, async (req, res) => {
     }
 
     const fileStream = fs.createReadStream(downloaded.filePath);
+    let cleaned = false;
+    const safeCleanup = () => {
+      if (!cleaned) {
+        cleaned = true;
+        try { downloaded.cleanup(); } catch (_) {}
+      }
+    };
     fileStream.pipe(res);
-    fileStream.on('close', () => { downloaded.cleanup(); });
-    fileStream.on('error', () => { downloaded.cleanup(); });
+    fileStream.on('close', safeCleanup);
+    fileStream.on('error', safeCleanup);
+    res.on('finish', safeCleanup);
+    res.on('close', safeCleanup);
     return;
   } catch (dlErr) {
     console.warn('[YouTube Download] Temp download pipeline failed, attempting fallback stream:', dlErr.message);
