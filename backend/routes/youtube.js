@@ -1,5 +1,6 @@
 const express = require('express');
 const router  = express.Router();
+const fs      = require('fs');
 const ytService = require('../services/youtubeService');
 const analyticsService = require('../services/analyticsService');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
