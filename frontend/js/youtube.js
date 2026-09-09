@@ -369,15 +369,17 @@ document.addEventListener('DOMContentLoaded', () => {
       dlBtn.style.pointerEvents = 'auto';
       dlBtn.style.opacity = '1';
       dlBtn.style.background = isAudio ? '#059669' : '#0284c7';
+      const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();
       dlBtn.innerHTML = isAudio
         ? `🎵 Download MP3 Audio (Instant)`
-        : `⚡ Download ${q.label} (Instant)`;
+        : `⚡ Download ${cleanLabel} (Instant)`;
     }
 
+    const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();
     const infoEl = document.getElementById('selected-info');
     const labelEl = document.getElementById('selected-label');
     if (infoEl) infoEl.style.display = 'block';
-    if (labelEl) labelEl.textContent = `${q.label} — ⚡ Instant Direct Browser Stream (${filename})`;
+    if (labelEl) labelEl.textContent = `${cleanLabel} — ⚡ Instant Direct Browser Stream (${filename})`;
   }
 
   /* ════════════════════════════════════════════════════════════
