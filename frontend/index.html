@@ -204,6 +204,47 @@
       color: var(--text-secondary);
       line-height: 1.6;
     }
+
+    /* Icons8 asset helpers */
+    .tab-icon, .tab-btn img {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+    .btn-paste img {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      vertical-align: middle;
+    }
+    .platform-card-icon img {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+    }
+    .dropdown-item-icon img {
+      width: 22px;
+      height: 22px;
+      object-fit: contain;
+    }
+    .why-card-icon img {
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+    }
+    .trust-icon img {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      vertical-align: middle;
+    }
+    .featured-sub-icon img {
+      width: 22px;
+      height: 22px;
+      object-fit: contain;
+    }
   </style>
 </head>
 <body>
@@ -236,7 +277,7 @@
             <div class="dropdown-col">
               <div class="dropdown-col-title">Instagram &amp; YouTube</div>
               <a href="/instagram-reels-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">🎬</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-instagram-logo.gif" width="22" height="22" alt="Instagram"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Instagram Reels</span>
                   <span class="dropdown-item-desc">Full sound guaranteed</span>
@@ -244,28 +285,28 @@
                 <span class="dropdown-pill badge-purple">Popular</span>
               </a>
               <a href="/instagram-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">🖼️</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-camera.svg" width="22" height="22" alt="Posts"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Instagram Posts</span>
                   <span class="dropdown-item-desc">Photos &amp; Carousels</span>
                 </div>
               </a>
               <a href="/instagram-story-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">📖</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-film-reel.svg" width="22" height="22" alt="Stories"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Instagram Stories</span>
                   <span class="dropdown-item-desc">Anonymous viewer</span>
                 </div>
               </a>
               <a href="/instagram-highlights-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">⭐</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-film-reel.svg" width="22" height="22" alt="Highlights"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Instagram Highlights</span>
                   <span class="dropdown-item-desc">Full story archives</span>
                 </div>
               </a>
               <a href="/youtube-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">▶️</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="22" height="22" alt="YouTube"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">YouTube Video &amp; MP3</span>
                   <span class="dropdown-item-desc">4K, 1080p &amp; Studio Audio</span>
@@ -278,35 +319,35 @@
             <div class="dropdown-col">
               <div class="dropdown-col-title">Other Platforms</div>
               <a href="/tiktok-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">🎵</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-tiktok-50.gif" width="22" height="22" alt="TikTok"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">TikTok</span>
                   <span class="dropdown-item-desc">No watermark MP4</span>
                 </div>
               </a>
               <a href="/facebook-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">📘</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-facebook.gif" width="22" height="22" alt="Facebook"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Facebook</span>
                   <span class="dropdown-item-desc">HD Reels &amp; Watch videos</span>
                 </div>
               </a>
               <a href="/twitter-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">🐦</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-twitter-50.png" width="22" height="22" alt="X / Twitter"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">X / Twitter</span>
                   <span class="dropdown-item-desc">Video clips &amp; GIFs</span>
                 </div>
               </a>
               <a href="/pinterest-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">📌</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-pinterest.png" width="22" height="22" alt="Pinterest"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Pinterest</span>
                   <span class="dropdown-item-desc">Pins &amp; Video ideas</span>
                 </div>
               </a>
               <a href="/profile.html" class="dropdown-item">
-                <div class="dropdown-item-icon">📸</div>
+                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-camera.svg" width="22" height="22" alt="Profile"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Instagram Profile</span>
                   <span class="dropdown-item-desc">Public account gathering</span>
@@ -382,16 +423,16 @@
 
   <!-- Mobile Drawer Menu -->
   <div class="nav-mobile-menu" id="nav-mobile-menu">
-    <a href="/" class="nav-link active">🏠 Home</a>
-    <a href="/instagram-reels-downloader" class="nav-link">🎬 Instagram Reels</a>
-    <a href="/youtube-video-downloader" class="nav-link">▶️ YouTube HD &amp; MP3</a>
-    <a href="/tiktok-video-downloader" class="nav-link">🎵 TikTok (No Watermark)</a>
-    <a href="/facebook-video-downloader" class="nav-link">📘 Facebook Video</a>
-    <a href="/twitter-video-downloader" class="nav-link">🐦 Twitter/X</a>
-    <a href="/pinterest-video-downloader" class="nav-link">📌 Pinterest</a>
-    <a href="/instagram-video-downloader" class="nav-link">🖼️ Instagram Posts</a>
-    <a href="/instagram-story-downloader" class="nav-link">📖 Instagram Stories</a>
-    <a href="/instagram-highlights-downloader" class="nav-link">⭐ Highlights</a>
+    <a href="/" class="nav-link active"><img src="/assets/icons/icons8-download-from-cloud.svg" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Home"> Home</a>
+    <a href="/instagram-reels-downloader" class="nav-link"><img src="/assets/icons/icons8-instagram-logo.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Instagram"> Instagram Reels</a>
+    <a href="/youtube-video-downloader" class="nav-link"><img src="/assets/icons/icons8-youtube-logo.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="YouTube"> YouTube HD &amp; MP3</a>
+    <a href="/tiktok-video-downloader" class="nav-link"><img src="/assets/icons/icons8-tiktok-50.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="TikTok"> TikTok (No Watermark)</a>
+    <a href="/facebook-video-downloader" class="nav-link"><img src="/assets/icons/icons8-facebook.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Facebook"> Facebook Video</a>
+    <a href="/twitter-video-downloader" class="nav-link"><img src="/assets/icons/icons8-twitter-50.png" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Twitter"> Twitter/X</a>
+    <a href="/pinterest-video-downloader" class="nav-link"><img src="/assets/icons/icons8-pinterest.png" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Pinterest"> Pinterest</a>
+    <a href="/instagram-video-downloader" class="nav-link"><img src="/assets/icons/icons8-camera.svg" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Posts"> Instagram Posts</a>
+    <a href="/instagram-story-downloader" class="nav-link"><img src="/assets/icons/icons8-film-reel.svg" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Stories"> Instagram Stories</a>
+    <a href="/instagram-highlights-downloader" class="nav-link"><img src="/assets/icons/icons8-film-reel.svg" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Highlights"> Highlights</a>
     <a href="/blog" class="nav-link">📰 Blog &amp; Tutorials</a>
     <a href="/support.html" class="nav-link">💬 Help &amp; Support</a>
     <a href="/dashboard.html" class="nav-link" data-auth="show" style="display:none">📊 Dashboard</a>
@@ -445,7 +486,7 @@
         />
         <div class="hero-search-actions">
           <button class="btn-paste" id="main-paste-btn" type="button" title="Paste link from clipboard">
-            📋 Paste
+            <img src="/assets/icons/icons8-paste-94.png" width="18" height="18" alt="Paste"> Paste
           </button>
           <button class="btn-hero-download" id="main-search-btn">
             <span>Download</span>
@@ -475,13 +516,13 @@
       <!-- Secondary Segmented Controls (Platform Selectors) -->
       <div class="hero-tabs-wrap">
         <div class="tabs" role="tablist" id="search-tabs">
-          <button class="tab-btn active" role="tab" data-mode="reels" id="tab-reels" aria-selected="true">🎬 Instagram</button>
-          <button class="tab-btn" role="tab" data-mode="youtube" id="tab-youtube" aria-selected="false">▶️ YouTube</button>
-          <button class="tab-btn" role="tab" data-mode="tiktok" id="tab-tiktok" aria-selected="false">🎵 TikTok</button>
-          <button class="tab-btn" role="tab" data-mode="facebook" id="tab-facebook" aria-selected="false">📘 Facebook</button>
-          <button class="tab-btn" role="tab" data-mode="twitter" id="tab-twitter" aria-selected="false">🐦 Twitter/X</button>
-          <button class="tab-btn" role="tab" data-mode="pinterest" id="tab-pinterest" aria-selected="false">📌 Pinterest</button>
-          <button class="tab-btn" role="tab" data-mode="profile" id="tab-profile" aria-selected="false">👤 IG Profile</button>
+          <button class="tab-btn active" role="tab" data-mode="reels" id="tab-reels" aria-selected="true"><img src="/assets/icons/icons8-instagram-logo.gif" alt="Instagram" class="tab-icon"> Instagram</button>
+          <button class="tab-btn" role="tab" data-mode="youtube" id="tab-youtube" aria-selected="false"><img src="/assets/icons/icons8-youtube-logo.gif" alt="YouTube" class="tab-icon"> YouTube</button>
+          <button class="tab-btn" role="tab" data-mode="tiktok" id="tab-tiktok" aria-selected="false"><img src="/assets/icons/icons8-tiktok-50.gif" alt="TikTok" class="tab-icon"> TikTok</button>
+          <button class="tab-btn" role="tab" data-mode="facebook" id="tab-facebook" aria-selected="false"><img src="/assets/icons/icons8-facebook.gif" alt="Facebook" class="tab-icon"> Facebook</button>
+          <button class="tab-btn" role="tab" data-mode="twitter" id="tab-twitter" aria-selected="false"><img src="/assets/icons/icons8-twitter-50.png" alt="Twitter" class="tab-icon"> Twitter/X</button>
+          <button class="tab-btn" role="tab" data-mode="pinterest" id="tab-pinterest" aria-selected="false"><img src="/assets/icons/icons8-pinterest.png" alt="Pinterest" class="tab-icon"> Pinterest</button>
+          <button class="tab-btn" role="tab" data-mode="profile" id="tab-profile" aria-selected="false"><img src="/assets/icons/icons8-camera.svg" alt="IG Profile" class="tab-icon"> IG Profile</button>
         </div>
       </div>
 
@@ -492,19 +533,19 @@
     <!-- Authentic Benefit Strip (Section 12 of spec) -->
     <div class="trust-strip">
       <div class="trust-strip-item">
-        <span class="trust-icon">⚡</span>
+        <span class="trust-icon"><img src="/assets/icons/icons8-lightning-bolt-480.png" width="18" height="18" alt="Fast"></span>
         <span>Fast processing</span>
       </div>
       <div class="trust-strip-item">
-        <span class="trust-icon">🔒</span>
+        <span class="trust-icon"><img src="/assets/icons/icons8-shield.svg" width="18" height="18" alt="Privacy"></span>
         <span>Privacy focused</span>
       </div>
       <div class="trust-strip-item">
-        <span class="trust-icon">📱</span>
+        <span class="trust-icon"><img src="/assets/icons/using-laptop-and-phone-multitasking-and-remote-work.png" width="22" height="22" alt="Mobile" style="object-fit:contain; border-radius:4px;"></span>
         <span>Mobile ready</span>
       </div>
       <div class="trust-strip-item">
-        <span class="trust-icon">🎧</span>
+        <span class="trust-icon"><img src="/assets/icons/icons8-music.svg" width="18" height="18" alt="Audio"></span>
         <span>Audio supported</span>
       </div>
     </div>
@@ -524,7 +565,7 @@
       <!-- Instagram -->
       <a href="/instagram-reels-downloader" class="platform-card" id="card-ig">
         <div class="platform-card-header">
-          <div class="platform-card-icon">📸</div>
+          <div class="platform-card-icon"><img src="/assets/icons/icons8-instagram-logo.gif" width="30" height="30" alt="Instagram"></div>
           <span class="platform-arrow">→</span>
         </div>
         <div class="platform-card-name">Instagram</div>
@@ -534,7 +575,7 @@
       <!-- YouTube -->
       <a href="/youtube-video-downloader" class="platform-card" id="card-yt">
         <div class="platform-card-header">
-          <div class="platform-card-icon">▶️</div>
+          <div class="platform-card-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="30" height="30" alt="YouTube"></div>
           <span class="platform-arrow">→</span>
         </div>
         <div class="platform-card-name">YouTube</div>
@@ -544,7 +585,7 @@
       <!-- TikTok -->
       <a href="/tiktok-video-downloader" class="platform-card" id="card-tt">
         <div class="platform-card-header">
-          <div class="platform-card-icon">🎵</div>
+          <div class="platform-card-icon"><img src="/assets/icons/icons8-tiktok-200.gif" width="30" height="30" alt="TikTok"></div>
           <span class="platform-arrow">→</span>
         </div>
         <div class="platform-card-name">TikTok</div>
@@ -554,7 +595,7 @@
       <!-- Facebook -->
       <a href="/facebook-video-downloader" class="platform-card" id="card-fb">
         <div class="platform-card-header">
-          <div class="platform-card-icon">📘</div>
+          <div class="platform-card-icon"><img src="/assets/icons/icons8-facebook.gif" width="30" height="30" alt="Facebook"></div>
           <span class="platform-arrow">→</span>
         </div>
         <div class="platform-card-name">Facebook</div>
@@ -564,7 +605,7 @@
       <!-- X / Twitter -->
       <a href="/twitter-video-downloader" class="platform-card" id="card-tw">
         <div class="platform-card-header">
-          <div class="platform-card-icon">🐦</div>
+          <div class="platform-card-icon"><img src="/assets/icons/icons8-twitter-500.png" width="30" height="30" alt="X / Twitter"></div>
           <span class="platform-arrow">→</span>
         </div>
         <div class="platform-card-name">X / Twitter</div>
@@ -574,7 +615,7 @@
       <!-- Pinterest -->
       <a href="/pinterest-video-downloader" class="platform-card" id="card-pin">
         <div class="platform-card-header">
-          <div class="platform-card-icon">📌</div>
+          <div class="platform-card-icon"><img src="/assets/icons/icons8-pinterest.png" width="30" height="30" alt="Pinterest"></div>
           <span class="platform-arrow">→</span>
         </div>
         <div class="platform-card-name">Pinterest</div>
@@ -584,7 +625,7 @@
       <!-- Anonymous Story Viewer -->
       <a href="/instagram-story-downloader" class="platform-card" id="card-story">
         <div class="platform-card-header">
-          <div class="platform-card-icon">📖</div>
+          <div class="platform-card-icon"><img src="/assets/icons/icons8-film-reel.svg" width="28" height="28" alt="Anonymous Story Viewer"></div>
           <span class="platform-arrow">→</span>
         </div>
         <div class="platform-card-name">Anonymous Viewer</div>
@@ -594,7 +635,7 @@
       <!-- Profile Gathering -->
       <a href="/profile.html" class="platform-card" id="card-profile">
         <div class="platform-card-header">
-          <div class="platform-card-icon">👤</div>
+          <div class="platform-card-icon"><img src="/assets/icons/icons8-camera.svg" width="28" height="28" alt="Profile Explorer"></div>
           <span class="platform-arrow">→</span>
         </div>
         <div class="platform-card-name">Profile Explorer</div>
@@ -640,7 +681,7 @@
       <div class="featured-sub-grid">
         <a href="/youtube-video-downloader" class="featured-sub-card" id="subcard-yt">
           <div>
-            <div class="featured-sub-icon">▶️</div>
+            <div class="featured-sub-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="22" height="22" alt="YouTube"></div>
             <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">YouTube 4K &amp; MP3</h4>
             <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Download YouTube videos, Shorts and extract available MP3 audio streams.</p>
           </div>
@@ -652,7 +693,7 @@
 
         <a href="/tiktok-video-downloader" class="featured-sub-card" id="subcard-tt">
           <div>
-            <div class="featured-sub-icon">🎵</div>
+            <div class="featured-sub-icon"><img src="/assets/icons/icons8-tiktok-50.gif" width="22" height="22" alt="TikTok"></div>
             <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">TikTok Clean MP4</h4>
             <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Extract TikTok videos free of bouncing watermark logos for creator reuse.</p>
           </div>
@@ -664,7 +705,7 @@
 
         <a href="/facebook-video-downloader" class="featured-sub-card" id="subcard-fb">
           <div>
-            <div class="featured-sub-icon">📘</div>
+            <div class="featured-sub-icon"><img src="/assets/icons/icons8-facebook.gif" width="22" height="22" alt="Facebook"></div>
             <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">Facebook Video HD</h4>
             <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Save public Facebook videos, Reels and stories in crystal-clear MP4 quality.</p>
           </div>
@@ -676,7 +717,7 @@
 
         <a href="/twitter-video-downloader" class="featured-sub-card" id="subcard-tw">
           <div>
-            <div class="featured-sub-icon">🐦</div>
+            <div class="featured-sub-icon"><img src="/assets/icons/icons8-twitter-50.png" width="22" height="22" alt="X / Twitter"></div>
             <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">X / Twitter Media</h4>
             <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Grab high bitrate videos and looping animated GIFs directly from tweets.</p>
           </div>
@@ -702,28 +743,28 @@
     <div class="why-grid">
       <!-- 1. Fast -->
       <div class="why-card">
-        <div class="why-card-icon">⚡</div>
+        <div class="why-card-icon"><img src="/assets/icons/3d-fluency-speedometer.png" width="38" height="38" alt="Fast Processing" style="object-fit:contain;"></div>
         <h3 class="why-card-title">Fast</h3>
         <p class="why-card-desc">Simple processing and a streamlined workflow designed to download files in seconds.</p>
       </div>
 
       <!-- 2. Privacy focused -->
       <div class="why-card">
-        <div class="why-card-icon">🔒</div>
+        <div class="why-card-icon"><img src="/assets/icons/icons8-shield.svg" width="36" height="36" alt="Privacy Focused"></div>
         <h3 class="why-card-title">Privacy focused</h3>
         <p class="why-card-desc">Designed to minimize unnecessary data collection. We do not store your credentials or tracking history.</p>
       </div>
 
       <!-- 3. Mobile ready -->
       <div class="why-card">
-        <div class="why-card-icon">📱</div>
+        <div class="why-card-icon"><img src="/assets/icons/using-laptop-and-phone-multitasking-and-remote-work.png" width="40" height="40" alt="Mobile Ready" style="object-fit:contain; border-radius:6px;"></div>
         <h3 class="why-card-title">Mobile ready</h3>
         <p class="why-card-desc">Works beautifully across desktop and mobile browsers — iOS Safari, Android Chrome, and tablets.</p>
       </div>
 
       <!-- 4. High quality -->
       <div class="why-card">
-        <div class="why-card-icon">✨</div>
+        <div class="why-card-icon"><img src="/assets/icons/icons8-4k.svg" width="36" height="36" alt="4K High Quality"></div>
         <h3 class="why-card-title">High quality</h3>
         <p class="why-card-desc">Choose from the quality and format options actually available — from 1080p/4K HD to studio audio.</p>
       </div>
