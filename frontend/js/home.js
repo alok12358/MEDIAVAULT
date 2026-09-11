@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Smart URL Auto-Detection ───────────────────────────────
   function detectPlatform(val) {
-    const v = (val || '').trim().toLowerCase();
+    const v = (val || '').replace(/[\u2000-\u200F\u2028-\u202F\u205F-\u206F\uFEFF]/g, '').trim().toLowerCase();
     if (!v) return;
     if (v.includes('youtube.com') || v.includes('youtu.be')) {
       switchTab('youtube');
@@ -101,7 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Main Search ─────────────────────────────────────────────
   function doSearch() {
-    const rawVal = searchInput ? searchInput.value.trim() : '';
+    const rawVal = searchInput ? searchInput.value.replace(/[\u2000-\u200F\u2028-\u202F\u205F-\u206F\uFEFF]/g, '').trim() : '';
     if (!rawVal) { if (searchInput) searchInput.focus(); return; }
 
     const val = rawVal.replace(/^@/, '');

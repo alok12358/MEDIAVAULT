@@ -29,6 +29,7 @@ backend/temp_downloads/*
 !backend/temp_downloads/.gitkeep
 *.part
 *.mp4
+!frontend/assets/icons/*.mp4
 *.mp3
 *.webm
 

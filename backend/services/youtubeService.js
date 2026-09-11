@@ -284,15 +284,21 @@ async function getInfoViaYtdlCore(url) {
   }
 }
 
+function cleanInputString(input) {
+  if (!input || typeof input !== 'string') return '';
+  return input
+    .replace(/[\u2000-\u200F\u2028-\u202F\u205F-\u206F\uFEFF]/g, '')
+    .trim();
+}
+
 /**
  * Generate alternative candidate URLs for ambiguous characters in YouTube video IDs
  * (e.g. capital 'I' vs lowercase 'l', digit '0' vs uppercase 'O')
  */
 function generateFuzzyCandidates(urlStr) {
   if (!urlStr || typeof urlStr !== 'string') return [];
-  const m = urlStr.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
-  if (!m) return [];
-  const id = m[1];
+  const id = extractVideoId(urlStr);
+  if (!id) return [];
   const candidates = [];
   
   // Prioritize swapping 'I' <-> 'l' first (by far the most common visual confusion)
@@ -321,8 +327,83 @@ function generateFuzzyCandidates(urlStr) {
 
 function extractVideoId(url) {
   if (!url || typeof url !== 'string') return null;
-  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/|v\/))([\w-]{11})/i);
-  return m ? m[1] : null;
+  const clean = cleanInputString(url);
+
+  // 1. Try URL object parsing
+  try {
+    const raw = clean.startsWith('//') ? 'https:' + clean : (clean.startsWith('http') ? clean : 'https://' + clean);
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+
+    if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0].split(/[?#]/)[0];
+      if (/^[\w-]{11}$/.test(id)) return id;
+    }
+
+    if (host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com')) {
+      // Direct query parameter ?v= (any position in query string)
+      if (parsed.searchParams.has('v')) {
+        const v = parsed.searchParams.get('v');
+        if (/^[\w-]{11}$/.test(v)) return v;
+      }
+
+      // Mobile web hash e.g. #/watch?v=...
+      if (parsed.hash) {
+        const hashMatch = parsed.hash.match(/[?&]v=([\w-]{11})/);
+        if (hashMatch) return hashMatch[1];
+        const hashPath = parsed.hash.match(/(?:shorts|live|embed|v)\/([\w-]{11})/);
+        if (hashPath) return hashPath[1];
+      }
+
+      // Path segments /shorts/ID, /live/ID, /embed/ID, /v/ID
+      const segments = parsed.pathname.split('/').filter(Boolean);
+      for (let i = 0; i < segments.length; i++) {
+        const seg = segments[i].toLowerCase();
+        if (['shorts', 'live', 'embed', 'v'].includes(seg) && segments[i + 1]) {
+          const id = segments[i + 1].split(/[?#]/)[0];
+          if (/^[\w-]{11}$/.test(id)) return id;
+        }
+      }
+
+      // Attribution redirect URLs
+      if (parsed.searchParams.has('u')) {
+        const m = parsed.searchParams.get('u').match(/[?&]v=([\w-]{11})/);
+        if (m) return m[1];
+      }
+    }
+  } catch (_) {}
+
+  // 2. Regex fallback (handles share text, dirty inputs, missing protocols)
+  const shortMatch = clean.match(/youtu\.be\/([\w-]{11})/i);
+  if (shortMatch) return shortMatch[1];
+
+  const standardMatch = clean.match(/(?:youtube\.com|youtube-nocookie\.com)\/(?:(?:watch\?[^#\s"']*?[?&]v=|watch\?v=|shorts\/|live\/|embed\/|v\/))([\w-]{11})/i);
+  if (standardMatch) return standardMatch[1];
+
+  if (/(?:youtube\.com|youtu\.be)/i.test(clean)) {
+    const anyV = clean.match(/[?&]v=([\w-]{11})/i);
+    if (anyV) return anyV[1];
+    const anyPath = clean.match(/(?:shorts|live|embed|v)\/([\w-]{11})/i);
+    if (anyPath) return anyPath[1];
+  }
+
+  return null;
+}
+
+function canonicalizeYouTubeUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  const clean = cleanInputString(url);
+  const videoId = extractVideoId(clean);
+  if (videoId) {
+    return `https://www.youtube.com/watch?v=${videoId}`;
+  }
+  const clipMatch = clean.match(/((?:https?:\/\/)?(?:[a-zA-Z0-9-]+\.)?youtube\.com\/clip\/[\w-]+)/i);
+  if (clipMatch) {
+    let u = clipMatch[1];
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    return u;
+  }
+  return clean.startsWith('//') ? 'https:' + clean : (clean.startsWith('http') ? clean : (clean ? 'https://' + clean : ''));
 }
 
 async function fetchFastOEmbedInfo(url) {
@@ -372,8 +453,9 @@ async function fetchFastOEmbedInfo(url) {
 /**
  * Fetches video metadata and available qualities from YouTube
  */
-async function getVideoInfo(url) {
-  if (!isSafeUrl(url)) {
+async function getVideoInfo(rawUrl) {
+  const url = canonicalizeYouTubeUrl(rawUrl);
+  if (!isSafeUrl(url) || !isYouTubeUrl(url)) {
     return { success: false, error: 'Invalid or restricted URL format' };
   }
 
@@ -686,7 +768,8 @@ function extractQualities(formats) {
 /**
  * Downloads a video or extracts genuine MP3 audio to a temporary file
  */
-async function downloadToTempFile(url, formatId = null, type = 'video') {
+async function downloadToTempFile(rawUrl, formatId = null, type = 'video') {
+  const url = canonicalizeYouTubeUrl(rawUrl);
   try {
     await ensureYtDlpReady();
   } catch (_) {}
@@ -910,8 +993,10 @@ function formatDuration(seconds) {
 
 function isYouTubeUrl(url) {
   if (!url || typeof url !== 'string') return false;
-  const ytRegex = /^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/|v\/)|youtu\.be\/)[\w-]{11}/i;
-  return ytRegex.test(url.trim());
+  const clean = cleanInputString(url);
+  if (extractVideoId(clean)) return true;
+  if (/(?:youtube\.com|youtu\.be)\/clip\/[\w-]+/i.test(clean)) return true;
+  return false;
 }
 
 function buildFormatSelector(formatId, isAudio) {
@@ -1231,6 +1316,9 @@ module.exports = {
   buildFormatSelector,
   buildMediaVaultFilename,
   isYouTubeUrl,
+  extractVideoId,
+  canonicalizeYouTubeUrl,
+  cleanInputString,
   sanitizeFilename,
   resolveCookiesFile,
   getProxyArgs,

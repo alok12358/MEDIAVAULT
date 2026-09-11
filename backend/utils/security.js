@@ -32,7 +32,9 @@ const WINDOWS_RESERVED = new Set([
  */
 function isSafeUrl(urlStr) {
   if (!urlStr || typeof urlStr !== 'string') return false;
-  const trimmed = urlStr.trim();
+  const trimmed = urlStr
+    .replace(/[\u2000-\u200F\u2028-\u202F\u205F-\u206F\uFEFF]/g, '')
+    .trim();
   
   // Guard against command injection flag arguments (e.g. '--exec', '-o')
   if (trimmed.startsWith('-')) return false;
