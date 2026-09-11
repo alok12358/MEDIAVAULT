@@ -7,40 +7,46 @@ document.addEventListener('DOMContentLoaded', () => {
   const quickInput  = document.getElementById('quick-reel-input');
   if (!searchInput && !quickInput) return; // Exit if not on home page
 
-  const tabs        = document.querySelectorAll('.hero-tab');
+  const tabs        = document.querySelectorAll('.hero-tab, .tab-btn');
   const searchBtn   = document.getElementById('main-search-btn');
   const recentWrap  = document.getElementById('recent-searches');
   const quickBtn    = document.getElementById('quick-reel-btn');
   const quickResult = document.getElementById('quick-result');
   const quickContent= document.getElementById('quick-result-content');
 
-  let searchMode = 'profile';
+  let searchMode = 'reel';
 
   // ─── Tab Switching ──────────────────────────────────────────
   const placeholders = {
-    profile:   'Enter Instagram username (e.g. cristiano)',
     reel:      'Paste Instagram Reel URL...',
-    youtube:   'Paste YouTube video URL...',
-    facebook:  'Paste Facebook video URL...',
-    tiktok:    'Paste TikTok video URL (e.g. https://www.tiktok.com/@user/video/...)',
-    twitter:   'Paste Twitter or X video URL (e.g. https://x.com/user/status/...)',
-    pinterest: 'Paste Pinterest pin URL (e.g. https://pinterest.com/pin/...)',
+    reels:     'Paste Instagram Reel URL...',
+    youtube:   'Paste YouTube video or Shorts URL...',
+    facebook:  'Paste Facebook video or Reel URL...',
+    tiktok:    'Paste TikTok video URL (no watermark)...',
+    twitter:   'Paste Twitter or X video URL...',
+    pinterest: 'Paste Pinterest pin or video URL...',
+    profile:   'Enter Instagram username (e.g. cristiano)',
   };
 
   function switchTab(mode) {
+    const norm = (mode === 'reels' || mode === 'reel') ? 'reel' : mode;
     tabs.forEach(t => {
-      const isTarget = t.dataset.mode === mode;
+      const tMode = (t.dataset.mode === 'reels' || t.dataset.mode === 'reel') ? 'reel' : t.dataset.mode;
+      const isTarget = (tMode === norm);
       t.classList.toggle('active', isTarget);
       t.setAttribute('aria-selected', String(isTarget));
     });
-    searchMode = mode;
-    searchInput.placeholder = placeholders[searchMode] || 'Paste URL or enter username...';
+    searchMode = norm;
+    if (searchInput) {
+      searchInput.placeholder = placeholders[searchMode] || 'Paste media URL...';
+    }
   }
 
   tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
+    tab.addEventListener('click', (e) => {
+      e.preventDefault();
       switchTab(tab.dataset.mode);
-      searchInput.focus();
+      if (searchInput) searchInput.focus();
     });
   });
 
