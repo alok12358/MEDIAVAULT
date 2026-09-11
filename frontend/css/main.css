@@ -341,6 +341,14 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   text-decoration: none;
 }
 
+.nav-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
 .nav-link:hover,
 .nav-dropdown-toggle:hover {
   background: var(--primary-light);
