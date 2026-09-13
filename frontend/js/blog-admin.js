@@ -212,7 +212,7 @@ window.admSwitchPane = function(paneName) {
   if (paneName === 'activity') admLoadActivityStream(50);
   if (paneName === 'engine') admLoadSystemMetrics();
   if (paneName === 'newsletter') admLoadSubscribers();
-  if (paneName === 'categories') admLoadCategories();
+  if (paneName === 'categories' || paneName === 'editor') admLoadCategories();
   if (paneName === 'settings') {
     admLoadSettings();
     admLoadHealth();
@@ -1925,29 +1925,55 @@ window.admHandleSave = async function() {
 // ─── Categories ───────────────────────────────────────────────────────────────
 window.admLoadCategories = async function() {
   const grid = document.getElementById('adm-cat-grid');
-  if (!grid) return;
+  const catSelect = document.getElementById('adm-category');
 
   try {
     const res = await fetch('/api/blog/categories');
     const data = await res.json();
 
     if (data.success && Array.isArray(data.categories)) {
-      if (data.categories.length === 0) {
-        grid.innerHTML = `<div class="adm-empty"><div class="adm-empty-text">No categories yet</div></div>`;
-        return;
+      // Update editor category select dropdown
+      if (catSelect) {
+        const currentVal = catSelect.value;
+        catSelect.innerHTML = data.categories.map(c => `
+          <option value="${escHtml(c.slug || c.id)}">${escHtml(c.icon || '📁')} ${escHtml(c.name)}</option>
+        `).join('');
+        if (currentVal) catSelect.value = currentVal;
       }
 
-      grid.innerHTML = data.categories.map(cat => `
-        <div class="adm-cat-item">
-          <div class="adm-cat-info">
-            <div class="adm-cat-name">${escHtml(cat.icon || '')} ${escHtml(cat.name || cat.slug || cat.id)}</div>
-            <div class="adm-cat-count">${cat.postCount || 0} articles</div>
-          </div>
-        </div>
-      `).join('');
+      // Update categories management grid
+      if (grid) {
+        if (data.categories.length === 0) {
+          grid.innerHTML = `<div class="adm-empty"><div class="adm-empty-text">No categories yet</div></div>`;
+          return;
+        }
+
+        grid.innerHTML = data.categories.map(cat => {
+          const catId = cat.slug || cat.id;
+          const count = cat.postCount || 0;
+          const canDelete = count === 0;
+          return `
+            <div class="adm-cat-item">
+              <div class="adm-cat-info" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+                <div>
+                  <div class="adm-cat-name" style="font-weight:700;">${escHtml(cat.icon || '📁')} ${escHtml(cat.name)}</div>
+                  <div class="adm-cat-count" style="font-size:12px; color:var(--adm-text-sec);">${count} ${count === 1 ? 'article' : 'articles'}</div>
+                </div>
+                <div>
+                  ${canDelete ? `
+                    <button class="adm-btn adm-btn-danger adm-btn-xs" onclick="admDeleteCategory('${escHtml(catId)}')" title="Delete empty category">🗑️</button>
+                  ` : `
+                    <span style="font-size:11px; color:var(--adm-text-muted); padding:3px 6px; background:var(--adm-surface2); border-radius:4px;">In Use</span>
+                  `}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
     }
   } catch (err) {
-    grid.innerHTML = `<div style="color:var(--adm-text-muted);">Failed to load categories.</div>`;
+    if (grid) grid.innerHTML = `<div style="color:var(--adm-text-muted);">Failed to load categories.</div>`;
   }
 };
 
@@ -1961,13 +1987,51 @@ window.admHideAddCatForm = function() {
   if (el) el.style.display = 'none';
 };
 
-window.admCreateCategory = function() {
+window.admCreateCategory = async function() {
   const name = document.getElementById('adm-new-cat-name')?.value.trim();
   const icon = document.getElementById('adm-new-cat-icon')?.value.trim() || '📁';
   if (!name) { admToast('Enter a category name.', 'warn'); return; }
-  // Categories are managed in blog_categories.json — show informational message
-  admToast(`Category "${icon} ${name}" saved to backend categories (restart required to reflect in dropdowns).`, 'info', 5000);
-  admHideAddCatForm();
+
+  try {
+    const res = await fetch('/api/admin/blog/categories', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${admToken}`
+      },
+      body: JSON.stringify({ name, icon })
+    });
+    const data = await res.json();
+    if (data.success) {
+      admToast(`Category "${icon} ${name}" created successfully! ✓`, 'success');
+      document.getElementById('adm-new-cat-name').value = '';
+      admHideAddCatForm();
+      admLoadCategories();
+    } else {
+      admToast(data.error || 'Failed to create category.', 'error');
+    }
+  } catch (err) {
+    admToast('Network error creating category.', 'error');
+  }
+};
+
+window.admDeleteCategory = async function(id) {
+  if (!confirm('Are you sure you want to delete this category?')) return;
+  try {
+    const res = await fetch(`/api/admin/blog/categories/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${admToken}` }
+    });
+    const data = await res.json();
+    if (data.success) {
+      admToast('Category deleted successfully! ✓', 'success');
+      admLoadCategories();
+    } else {
+      admToast(data.error || 'Failed to delete category.', 'error');
+    }
+  } catch (err) {
+    admToast('Network error deleting category.', 'error');
+  }
 };
 
 // ─── Newsletter ───────────────────────────────────────────────────────────────

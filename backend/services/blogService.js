@@ -254,6 +254,54 @@ class BlogService {
     return Array.from(tagMap.entries()).map(([name, count]) => ({ name, count }));
   }
 
+  /**
+   * Get category by slug or id
+   */
+  getCategoryBySlug(slug) {
+    if (!slug) return null;
+    const clean = slug.toLowerCase().trim();
+    return this.categoriesCache.find(c => (c.slug && c.slug.toLowerCase() === clean) || (c.id && c.id.toLowerCase() === clean)) || null;
+  }
+
+  /**
+   * Create a new category
+   */
+  async createCategory(data) {
+    const name = (data.name || '').trim();
+    if (!name) throw new Error('Category name is required');
+    const slug = slugify(data.slug || name);
+    if (this.categoriesCache.some(c => c.slug === slug || c.id === slug)) {
+      throw new Error('A category with this slug already exists');
+    }
+    const newCat = {
+      id: slug,
+      name,
+      slug,
+      description: data.description || '',
+      color: data.color || '#0057d9',
+      icon: data.icon || '📁'
+    };
+    this.categoriesCache.push(newCat);
+    await this.persistCategories();
+    return newCat;
+  }
+
+  /**
+   * Delete a category (only if no posts are using it)
+   */
+  async deleteCategory(id) {
+    const index = this.categoriesCache.findIndex(c => c.id === id || c.slug === id);
+    if (index === -1) return false;
+    const cat = this.categoriesCache[index];
+    const hasPosts = this.postsCache.some(p => p.category === cat.slug || p.category === cat.id);
+    if (hasPosts) {
+      throw new Error('Cannot delete category because articles are still assigned to it');
+    }
+    this.categoriesCache.splice(index, 1);
+    await this.persistCategories();
+    return true;
+  }
+
   // ─── Admin / CMS Mutations ───────────────────────────────────────────────────
 
   /**

@@ -24,6 +24,30 @@
     "icon": "🎵"
   },
   {
+    "id": "facebook-guides",
+    "name": "Facebook Guides",
+    "slug": "facebook-guides",
+    "description": "Tutorials on saving Facebook Watch videos, Reels, and private clips in Full HD",
+    "color": "#1877f2",
+    "icon": "📘"
+  },
+  {
+    "id": "twitter-guides",
+    "name": "X / Twitter Guides",
+    "slug": "twitter-guides",
+    "description": "Guides for downloading X (Twitter) video clips, GIFs, and threads in high quality",
+    "color": "#1da1f2",
+    "icon": "🐦"
+  },
+  {
+    "id": "pinterest-guides",
+    "name": "Pinterest Guides",
+    "slug": "pinterest-guides",
+    "description": "How to save Pinterest video pins, aesthetic reels, and idea pins to camera roll",
+    "color": "#e60023",
+    "icon": "📌"
+  },
+  {
     "id": "social-media-growth",
     "name": "Social Media Growth",
     "slug": "social-media-growth",

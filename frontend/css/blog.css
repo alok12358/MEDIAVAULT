@@ -1511,3 +1511,351 @@
   background: var(--primary-light);
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   v33 Additions — Knowledge Hub Hierarchy, Platform Cards, & Breakpoints
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ─── Breadcrumbs Bar ─────────────────────────────────────────── */
+.blog-breadcrumbs-bar {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 10px 0;
+  font-size: 12.5px;
+}
+
+.blog-breadcrumbs-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.blog-breadcrumbs-list li a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: color 0.15s ease;
+  font-weight: 500;
+}
+
+.blog-breadcrumbs-list li a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.blog-breadcrumbs-list li.sep {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.blog-breadcrumbs-list li.active {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+/* ─── Platform Knowledge Base Grid ────────────────────────────── */
+.hub-platforms-section {
+  padding: var(--space-xl) 0;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hub-platforms-header {
+  margin-bottom: var(--space-lg);
+  text-align: center;
+}
+
+.hub-platforms-header h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.hub-platforms-header p {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.hub-platforms-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+}
+
+.hub-platform-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  text-decoration: none;
+  color: inherit;
+  transition: all 0.2s ease;
+  box-shadow: var(--shadow-card);
+}
+
+.hub-platform-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-raised);
+}
+
+.platform-icon-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.platform-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.platform-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.platform-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.platform-arrow {
+  color: var(--text-muted);
+  font-size: 14px;
+  transition: transform 0.2s ease;
+}
+
+.hub-platform-card:hover .platform-arrow {
+  color: var(--primary);
+  transform: translateX(3px);
+}
+
+/* ─── Feed Header Row ─────────────────────────────────────────── */
+.feed-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-sm);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feed-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.post-count-badge {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+}
+
+.pagination-controls-wrap {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: var(--space-2xl);
+  flex-wrap: wrap;
+}
+
+/* ─── Callouts, Notes & Comparison Tables in Post Content ──────── */
+.post-body .callout-note {
+  background: rgba(0, 87, 217, 0.07);
+  border-left: 4px solid var(--primary);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  padding: 16px 20px;
+  margin: var(--space-lg) 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.post-body .callout-tip {
+  background: rgba(34, 197, 94, 0.08);
+  border-left: 4px solid #22c55e;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  padding: 16px 20px;
+  margin: var(--space-lg) 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.post-body .callout-warning {
+  background: rgba(245, 158, 11, 0.08);
+  border-left: 4px solid #f59e0b;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  padding: 16px 20px;
+  margin: var(--space-lg) 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.post-body .step-block {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 22px;
+  margin: var(--space-md) 0;
+  box-shadow: var(--shadow-card);
+}
+
+.post-body .step-block h4 {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.post-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--space-lg) 0;
+  font-size: 14px;
+}
+
+.post-body table th,
+.post-body table td {
+  padding: 10px 14px;
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.post-body table th {
+  background: var(--bg-secondary);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ─── Precision Responsive Breakpoints ────────────────────────── */
+
+/* 1440px+ (Large Displays) */
+@media (min-width: 1440px) {
+  .hub-platforms-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+/* 1280px */
+@media (max-width: 1280px) {
+  .hub-platforms-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* 1024px */
+@media (max-width: 1024px) {
+  .hub-platforms-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* 768px (Tablets) */
+@media (max-width: 768px) {
+  .hub-platforms-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .blog-hero h1 {
+    font-size: 30px;
+  }
+  .blog-hero p {
+    font-size: 15px;
+  }
+  .featured-card {
+    grid-template-columns: 1fr;
+  }
+  .post-article {
+    padding: 0;
+  }
+}
+
+/* 390px & 360px (Mobile Screens - Zero Horizontal Overflow) */
+@media (max-width: 480px) {
+  .hub-platforms-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .blog-search-bar {
+    flex-direction: column;
+    border-radius: var(--radius-lg);
+    padding: 6px;
+  }
+  .blog-search-bar input {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .blog-search-bar button {
+    border-radius: var(--radius-md);
+    padding: 8px 14px;
+    justify-content: center;
+    width: 100%;
+  }
+  .post-header h1 {
+    font-size: 24px;
+    line-height: 1.25;
+  }
+  .post-body {
+    font-size: 16px;
+    line-height: 1.7;
+  }
+  .post-body table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .feed-header-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .blog-sort-bar {
+    gap: 6px;
+  }
+  .sort-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+  .post-card-thumb img {
+    height: 170px;
+  }
+}
+
+@media (max-width: 360px) {
+  .blog-hero h1 {
+    font-size: 24px;
+  }
+  .post-badge {
+    font-size: 10px;
+    padding: 2px 8px;
+  }
+}
+

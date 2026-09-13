@@ -86,9 +86,11 @@ function renderPost(post, relatedPosts) {
   // Breadcrumbs
   const crumbCategory = document.getElementById('crumb-category');
   const crumbTitle = document.getElementById('crumb-title');
+  const catSlug = post.category || 'guides';
+  const catCleanName = catSlug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   if (crumbCategory) {
-    crumbCategory.textContent = post.category ? post.category.replace('-', ' ').toUpperCase() : 'Guides';
-    crumbCategory.href = `/blog?category=${encodeURIComponent(post.category || '')}`;
+    crumbCategory.textContent = catCleanName;
+    crumbCategory.href = `/blog/category/${encodeURIComponent(catSlug)}`;
   }
   if (crumbTitle) {
     crumbTitle.textContent = post.title;
@@ -97,7 +99,7 @@ function renderPost(post, relatedPosts) {
   // Category Badge
   const catBadge = document.getElementById('post-category-badge');
   if (catBadge) {
-    catBadge.textContent = post.category ? post.category.replace('-', ' ').toUpperCase() : 'Article';
+    catBadge.textContent = catCleanName;
   }
 
   // Title
@@ -141,6 +143,9 @@ function renderPost(post, relatedPosts) {
   if (contentEl) {
     contentEl.innerHTML = post.content || `<p>${post.excerpt}</p>`;
   }
+
+  // Contextual In-Article Downloader CTA (Tailored by platform)
+  configureInArticleCta(post.category);
 
   // Author Bio Card
   const bioAvatar = document.getElementById('bio-avatar');
@@ -450,6 +455,70 @@ function renderRelatedPosts(related) {
 }
 
 /**
+ * Configure Contextual In-Article CTA box based on article platform
+ */
+function configureInArticleCta(category) {
+  const box = document.getElementById('article-downloader-box');
+  if (!box) return;
+
+  const titleEl = box.querySelector('h3');
+  const descEl = box.querySelector('p');
+  const inputEl = document.getElementById('in-article-url');
+  const btnEl = box.querySelector('button');
+
+  const configs = {
+    'instagram-guides': {
+      title: '⚡ Download Instagram Reels & Stories with Audio Free',
+      desc: 'Save any Instagram Reel, Video, or Story in 1080p with original sound intact using MediaVault.',
+      placeholder: 'Paste Instagram Reel or Post link...',
+      btn: 'Download Reel HD 🚀'
+    },
+    'youtube-tips': {
+      title: '▶️ Download YouTube Videos, Shorts & MP3 Audio in 4K',
+      desc: 'Extract YouTube videos in 1080p/4K or convert directly to crystal-clear 320kbps MP3 audio.',
+      placeholder: 'Paste YouTube Video or Shorts link...',
+      btn: 'Download YouTube HD 🚀'
+    },
+    'tiktok-tricks': {
+      title: '🎵 Save TikTok Videos Without Watermark Free',
+      desc: 'Download clean TikTok videos with original sound intact for high-impact content repurposing.',
+      placeholder: 'Paste TikTok video link...',
+      btn: 'Download TikTok Clean 🚀'
+    },
+    'facebook-guides': {
+      title: '📘 Save Facebook Videos & Watch Clips in 1080p Full HD',
+      desc: 'Download Facebook Watch, public Reels, and clips in HD with no software required.',
+      placeholder: 'Paste Facebook video link...',
+      btn: 'Download FB Video 🚀'
+    },
+    'twitter-guides': {
+      title: '🐦 Download X / Twitter Videos & GIFs in High Quality',
+      desc: 'Save Twitter video clips, MP4 videos, and animated GIFs from posts instantly.',
+      placeholder: 'Paste X / Twitter post link...',
+      btn: 'Download X Video 🚀'
+    },
+    'pinterest-guides': {
+      title: '📌 Download Pinterest Video Pins to Camera Roll',
+      desc: 'Extract and save Pinterest video pins and idea clips in original resolution without watermark.',
+      placeholder: 'Paste Pinterest pin link...',
+      btn: 'Download Pin HD 🚀'
+    }
+  };
+
+  const cfg = configs[category] || {
+    title: '⚡ Download Social Media Videos with Audio Free',
+    desc: 'Loved this guide? Try our lightning-fast, watermark-free downloader tool right now without leaving this page.',
+    placeholder: 'Paste Instagram Reel, YouTube, TikTok or Pinterest link...',
+    btn: 'Download HD 🚀'
+  };
+
+  if (titleEl) titleEl.textContent = cfg.title;
+  if (descEl) descEl.textContent = cfg.desc;
+  if (inputEl) inputEl.placeholder = cfg.placeholder;
+  if (btnEl) btnEl.textContent = cfg.btn;
+}
+
+/**
  * In-Article Downloader Redirect Handler
  */
 window.handleInArticleDownload = function() {
@@ -458,18 +527,22 @@ window.handleInArticleDownload = function() {
 
   const rawUrl = input.value.trim();
   if (!rawUrl) {
-    alert('Please paste a valid video URL first!');
+    showToast('Please paste a video URL first!', 3000);
     return;
   }
 
-  if (rawUrl.includes('instagram.com/reel')) {
+  if (rawUrl.includes('instagram.com/reel') || rawUrl.includes('instagram.com/p/')) {
     window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('youtube.com') || rawUrl.includes('youtu.be')) {
     window.location.href = `/youtube-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('tiktok.com')) {
     window.location.href = `/tiktok-video-downloader?url=${encodeURIComponent(rawUrl)}`;
-  } else if (rawUrl.includes('facebook.com')) {
+  } else if (rawUrl.includes('facebook.com') || rawUrl.includes('fb.watch')) {
     window.location.href = `/facebook-video-downloader?url=${encodeURIComponent(rawUrl)}`;
+  } else if (rawUrl.includes('twitter.com') || rawUrl.includes('x.com')) {
+    window.location.href = `/twitter-video-downloader?url=${encodeURIComponent(rawUrl)}`;
+  } else if (rawUrl.includes('pinterest.com') || rawUrl.includes('pin.it')) {
+    window.location.href = `/pinterest-video-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else {
     window.location.href = `/?url=${encodeURIComponent(rawUrl)}`;
   }

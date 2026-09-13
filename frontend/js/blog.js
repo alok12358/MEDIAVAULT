@@ -35,17 +35,23 @@ window.setSortOrder = function(order, btn) {
 
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Parse URL query params
-  const urlParams = new URLSearchParams(window.location.search);
-  currentCategory = urlParams.get('category') || '';
-  currentSearch = urlParams.get('search') || '';
-  currentPage = parseInt(urlParams.get('page')) || 1;
+  // Parse URL: supports /blog/category/:slug or ?category= query param
+  const pathParts = window.location.pathname.split('/').filter(Boolean);
+  if (pathParts[0] === 'blog' && pathParts[1] === 'category' && pathParts[2]) {
+    currentCategory = decodeURIComponent(pathParts[2]);
+  } else {
+    const urlParams = new URLSearchParams(window.location.search);
+    currentCategory = urlParams.get('category') || '';
+    currentSearch = urlParams.get('search') || '';
+    currentPage = parseInt(urlParams.get('page')) || 1;
+  }
 
   if (currentSearch) {
     const input = document.getElementById('blog-search-input');
     if (input) input.value = currentSearch;
   }
 
+  updateBreadcrumbsAndTitle(currentCategory);
   loadCategories();
   loadFeaturedPost();
   loadPosts();
@@ -343,33 +349,82 @@ window.handleBlogSearch = function() {
 };
 
 /**
+ * Update breadcrumbs and document title dynamically based on category
+ */
+function updateBreadcrumbsAndTitle(categorySlug) {
+  const breadcrumbsList = document.getElementById('hub-breadcrumbs');
+  const feedTitle = document.getElementById('feed-title');
+
+  if (categorySlug) {
+    const cleanName = categorySlug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    if (breadcrumbsList) {
+      breadcrumbsList.innerHTML = `
+        <li><a href="/">Home</a></li>
+        <li class="sep" aria-hidden="true">›</li>
+        <li><a href="/blog" onclick="window.selectCategory(event, '')">Blog</a></li>
+        <li class="sep" aria-hidden="true">›</li>
+        <li class="active">${escHtml(cleanName)}</li>
+      `;
+    }
+    if (feedTitle) {
+      feedTitle.textContent = `${cleanName} Guides & Articles`;
+    }
+    document.title = `${cleanName} Guides & Tutorials — MediaVault Blog`;
+  } else {
+    if (breadcrumbsList) {
+      breadcrumbsList.innerHTML = `
+        <li><a href="/">Home</a></li>
+        <li class="sep" aria-hidden="true">›</li>
+        <li class="active">Blog Knowledge Hub</li>
+      `;
+    }
+    if (feedTitle) {
+      feedTitle.textContent = currentSearch ? `Search Results for "${currentSearch}"` : 'Latest Articles';
+    }
+    document.title = 'MediaVault Blog — Social Media Tips, Video Guides & Growth Strategies';
+  }
+}
+
+/**
  * Select Category Filter
  */
 window.selectCategory = function(e, categorySlug) {
-  if (e) e.preventDefault();
-  currentCategory = categorySlug;
+  if (e && e.preventDefault) e.preventDefault();
+  currentCategory = categorySlug || '';
   currentPage = 1;
+
+  // Clean URL update via pushState
+  const newUrl = currentCategory ? `/blog/category/${encodeURIComponent(currentCategory)}` : '/blog';
+  if (window.location.pathname !== newUrl) {
+    window.history.pushState({ category: currentCategory }, '', newUrl);
+  }
 
   // Update chip active states
   const chips = document.querySelectorAll('.cat-chip');
   chips.forEach(chip => {
-    if (chip.getAttribute('data-category') === categorySlug) {
-      chip.classList.add('active');
-    } else {
-      chip.classList.remove('active');
-    }
+    chip.classList.toggle('active', (chip.getAttribute('data-category') || '') === currentCategory);
   });
 
-  const feedTitle = document.getElementById('feed-title');
-  if (feedTitle) {
-    feedTitle.textContent = categorySlug 
-      ? `Articles in ${categorySlug.replace('-', ' ').toUpperCase()}` 
-      : 'Latest Articles';
-  }
-
+  updateBreadcrumbsAndTitle(currentCategory);
   loadFeaturedPost();
   loadPosts();
 };
+
+window.addEventListener('popstate', () => {
+  const pathParts = window.location.pathname.split('/').filter(Boolean);
+  if (pathParts[0] === 'blog' && pathParts[1] === 'category' && pathParts[2]) {
+    currentCategory = decodeURIComponent(pathParts[2]);
+  } else {
+    currentCategory = '';
+  }
+  updateBreadcrumbsAndTitle(currentCategory);
+  const chips = document.querySelectorAll('.cat-chip');
+  chips.forEach(chip => {
+    chip.classList.toggle('active', (chip.getAttribute('data-category') || '') === currentCategory);
+  });
+  loadFeaturedPost();
+  loadPosts();
+});
 
 /**
  * Reset filters

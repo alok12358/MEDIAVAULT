@@ -191,7 +191,8 @@ app.get('/blog/:slug', async (req, res, next) => {
   try {
     const post = await blogService.getPostBySlug(slug, true);
     if (!post || post.status !== 'published') {
-      return res.redirect('/blog');
+      res.status(404);
+      return res.sendFile(path.join(__dirname, '..', 'frontend', '404.html'));
     }
 
     // Read blog-post.html template
@@ -290,7 +291,7 @@ app.get('/blog/:slug', async (req, res, next) => {
     // Full-Body SSR Pre-rendering (Crawlers get 100% article content on initial HTTP request)
     html = html
       .replace(/<h1\b[^>]*id="post-title"[^>]*>[\s\S]*?<\/h1>/i, `<h1 id="post-title" class="post-title" itemprop="headline">${post.title}</h1>`)
-      .replace(/<a\b[^>]*id="crumb-category"[^>]*>[\s\S]*?<\/a>/i, `<a href="/blog?category=${encodeURIComponent(post.category || '')}" id="crumb-category">${categoryName}</a>`)
+      .replace(/<a\b[^>]*id="crumb-category"[^>]*>[\s\S]*?<\/a>/i, `<a href="/blog/category/${encodeURIComponent(post.category || '')}" id="crumb-category">${categoryName}</a>`)
       .replace(/<span\b[^>]*id="crumb-title"[^>]*>[\s\S]*?<\/span>/i, `<span id="crumb-title" style="color:var(--text-primary); font-weight:700;">${post.title}</span>`)
       .replace(/<span\b[^>]*id="post-category-badge"[^>]*>[\s\S]*?<\/span>/i, `<span class="post-badge" id="post-category-badge" itemprop="articleSection">${categoryName}</span>`)
       .replace(/<time\b[^>]*id="post-date"[^>]*>[\s\S]*?<\/time>/i, `<time id="post-date" itemprop="datePublished" datetime="${post.createdAt}">📅 ${formattedDate}</time>`)
@@ -301,12 +302,99 @@ app.get('/blog/:slug', async (req, res, next) => {
     res.send(html);
   } catch (err) {
     console.error('[Blog SSR Error]', err.message);
-    res.sendFile(postHtmlPath);
+    res.status(500).sendFile(postHtmlPath);
+  }
+});
+
+// Dedicated Category Route with Pre-rendered HTML & Category Metadata
+app.get('/blog/category/:slug', (req, res) => {
+  const { slug } = req.params;
+  const blogHtmlPath = path.join(__dirname, '..', 'frontend', 'blog.html');
+
+  try {
+    const category = blogService.getCategoryBySlug(slug);
+    if (!category) {
+      res.status(404);
+      return res.sendFile(path.join(__dirname, '..', 'frontend', '404.html'));
+    }
+
+    let html = fs.readFileSync(blogHtmlPath, 'utf8');
+    const { posts } = blogService.getPosts({ status: 'published', category: category.slug, limit: 50 });
+
+    const catTitle = `${category.name} Guides & Tutorials — MediaVault Blog`;
+    const catDesc = category.description || `Browse expert guides and tutorials on ${category.name} with MediaVault.`;
+    const catUrl = `https://mediavault.social/blog/category/${category.slug}`;
+
+    // Meta tags replacement for category page
+    html = html
+      .replace(/<title>.*?<\/title>/i, `<title>${catTitle}</title>`)
+      .replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${catDesc.replace(/"/g, '&quot;')}" />`)
+      .replace(/<link rel="canonical" href=".*?" \/>/i, `<link rel="canonical" href="${catUrl}" />`)
+      .replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${catTitle}" />`)
+      .replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${catDesc.replace(/"/g, '&quot;')}" />`)
+      .replace(/<meta property="og:url" content=".*?" \/>/i, `<meta property="og:url" content="${catUrl}" />`)
+      .replace(/<meta name="twitter:title" content=".*?" \/>/i, `<meta name="twitter:title" content="${catTitle}" />`)
+      .replace(/<meta name="twitter:description" content=".*?" \/>/i, `<meta name="twitter:description" content="${catDesc.replace(/"/g, '&quot;')}" />`);
+
+    let cardsHtml = '';
+    if (posts && posts.length > 0) {
+      for (const p of posts) {
+        const postUrl = `/blog/${encodeURIComponent(p.slug)}`;
+        const coverImg = p.coverImage || 'https://mediavault.social/assets/banner.jpg';
+        const formattedDate = new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', {
+          month: 'short', day: 'numeric', year: 'numeric'
+        });
+        cardsHtml += `
+          <article class="post-card" itemscope itemtype="https://schema.org/BlogPosting">
+            <meta itemprop="headline" content="${p.title ? p.title.replace(/"/g, '&quot;') : ''}" />
+            <meta itemprop="datePublished" content="${p.createdAt || new Date().toISOString()}" />
+            <link itemprop="url" href="https://mediavault.social${postUrl}" />
+            <a href="${postUrl}" class="post-card-thumb-wrap">
+              <img src="${coverImg}" alt="${p.title ? p.title.replace(/"/g, '&quot;') : 'Article thumbnail'}" loading="lazy" itemprop="image" />
+            </a>
+            <div class="post-card-body">
+              <div class="post-meta-row">
+                <span class="cat-chip">${p.category ? p.category.toUpperCase() : 'GUIDE'}</span>
+                <span class="post-date">${formattedDate}</span>
+              </div>
+              <h3 class="post-card-title">
+                <a href="${postUrl}">${p.title}</a>
+              </h3>
+              <p class="post-card-excerpt">${p.excerpt || ''}</p>
+              <div class="post-card-footer">
+                <span class="post-author">By ${p.author || 'MediaVault Team'}</span>
+                <a href="${postUrl}" class="read-more-btn">Read Article →</a>
+              </div>
+            </div>
+          </article>`;
+      }
+      const skeletonPattern = /<div class="posts-grid" id="posts-grid">[\s\S]*?<\/div>/i;
+      html = html.replace(skeletonPattern, `<div class="posts-grid" id="posts-grid">${cardsHtml}\n        </div>`);
+      html = html.replace('id="post-count-badge">Loading...</span>', `id="post-count-badge">${posts.length} Articles in ${category.name}</span>`);
+      html = html.replace('id="feed-title">Latest Articles</h2>', `id="feed-title">${category.icon || '📁'} ${category.name}</h2>`);
+    } else {
+      const skeletonPattern = /<div class="posts-grid" id="posts-grid">[\s\S]*?<\/div>/i;
+      html = html.replace(skeletonPattern, `<div class="posts-grid" id="posts-grid"><div style="grid-column:1/-1; text-align:center; padding:48px 16px; color:var(--text-secondary);">No articles published in this category yet. Check back soon!</div></div>`);
+      html = html.replace('id="post-count-badge">Loading...</span>', `id="post-count-badge">0 Articles</span>`);
+      html = html.replace('id="feed-title">Latest Articles</h2>', `id="feed-title">${category.icon || '📁'} ${category.name}</h2>`);
+    }
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
+  } catch (err) {
+    console.error('[Blog Category SSR Error]', err.message);
+    res.sendFile(blogHtmlPath);
   }
 });
 
 // Blog hub route with Crawlable HTML Article Pre-rendering
 app.get('/blog', (req, res) => {
+  const { category, search, page } = req.query;
+  // If pure category query param, canonical redirect to clean URL
+  if (category && !search && !page) {
+    return res.redirect(301, `/blog/category/${encodeURIComponent(category)}`);
+  }
+
   const blogHtmlPath = path.join(__dirname, '..', 'frontend', 'blog.html');
   try {
     let html = fs.readFileSync(blogHtmlPath, 'utf8');
@@ -387,6 +475,7 @@ app.get('/sitemap.xml', (req, res) => {
   try {
     const today = new Date().toISOString().split('T')[0];
     const { posts } = blogService.getPosts({ status: 'published', limit: 500 });
+    const categories = blogService.getCategories();
     
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
     xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
@@ -417,6 +506,13 @@ app.get('/sitemap.xml', (req, res) => {
       xml += `  <url>\n    <loc>${pg.loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${pg.changefreq}</changefreq>\n    <priority>${pg.priority}</priority>\n  </url>\n`;
     }
 
+    // Active Category Hub Pages (Only index categories with published articles)
+    for (const cat of categories) {
+      if (cat.postCount > 0) {
+        xml += `  <url>\n    <loc>https://mediavault.social/blog/category/${cat.slug}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+      }
+    }
+
     // Dynamic Published Blog Articles
     for (const p of posts) {
       const lastMod = p.updatedAt ? p.updatedAt.split('T')[0] : (p.createdAt ? p.createdAt.split('T')[0] : today);
@@ -435,10 +531,19 @@ app.get('/sitemap.xml', (req, res) => {
 
 app.get('/sitemap-blog.xml', (req, res) => {
   try {
+    const today = new Date().toISOString().split('T')[0];
     const { posts } = blogService.getPosts({ status: 'published', limit: 500 });
+    const categories = blogService.getCategories();
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
     xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
     xml += `  <url>\n    <loc>https://mediavault.social/blog</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.95</priority>\n  </url>\n`;
+
+    // Active Categories
+    for (const cat of categories) {
+      if (cat.postCount > 0) {
+        xml += `  <url>\n    <loc>https://mediavault.social/blog/category/${cat.slug}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+      }
+    }
 
     for (const p of posts) {
       const lastMod = p.updatedAt ? p.updatedAt.split('T')[0] : (p.createdAt ? p.createdAt.split('T')[0] : '2026-09-08');

@@ -256,26 +256,97 @@
   </div>
 </nav>
 
+  <!-- ═══════════ BREADCRUMB ═══════════ -->
+  <nav class="blog-breadcrumbs-bar" aria-label="Breadcrumb">
+    <div class="container">
+      <ol class="blog-breadcrumbs-list" id="hub-breadcrumbs">
+        <li><a href="/">Home</a></li>
+        <li class="sep" aria-hidden="true">›</li>
+        <li class="active" id="hub-crumb-current">Blog Knowledge Hub</li>
+      </ol>
+    </div>
+  </nav>
+
   <!-- ═══════════ BLOG HERO ═══════════ -->
   <header class="blog-hero">
     <div class="container">
       <span class="blog-hero-badge">💡 Insights, Tutorials &amp; Creator Guides</span>
-      <h1>Master Social Media &amp; Video Downloads</h1>
-      <p>Actionable guides, algorithm hacks, and technical walkthroughs to help you save, repurpose, and create high-performing content.</p>
+      <h1>MediaVault Knowledge Hub</h1>
+      <p>Actionable tutorials, platform algorithm breakdowns, and technical download guides for modern creators and power users.</p>
 
       <!-- Search Bar -->
-      <form class="blog-search-bar" id="blog-search-form" onsubmit="event.preventDefault(); window.handleBlogSearch();">
-        <input type="text" id="blog-search-input" placeholder="Search guides, tutorials, keywords..." autocomplete="off" />
-        <button type="submit">🔍 Search</button>
+      <form class="blog-search-bar" id="blog-search-form" onsubmit="event.preventDefault(); window.handleBlogSearch();" role="search">
+        <input type="text" id="blog-search-input" placeholder="Search guides, tutorials, formats, error fixes..." autocomplete="off" aria-label="Search articles" />
+        <button type="submit" aria-label="Search">🔍 Search</button>
       </form>
 
       <!-- Category Filter Chips -->
-      <div class="blog-category-chips" id="category-chips">
-        <a href="#all" class="cat-chip active" data-category="">🔥 All Stories</a>
+      <nav class="blog-category-chips" id="category-chips" aria-label="Category navigation">
+        <a href="/blog" class="cat-chip active" data-category="" onclick="window.selectCategory(event, '')">🔥 All Stories</a>
         <!-- Populated via JS -->
-      </div>
+      </nav>
     </div>
   </header>
+
+  <!-- ═══════════ PLATFORM KNOWLEDGE BASE SHORTCUTS ═══════════ -->
+  <section class="hub-platforms-section" aria-label="Explore Guides by Platform">
+    <div class="container">
+      <div class="hub-platforms-header">
+        <h2>🛠️ Guides &amp; Tools by Platform</h2>
+        <p>Direct access to verified tutorials and instant browser-based downloaders.</p>
+      </div>
+      <div class="hub-platforms-grid">
+        <a href="/blog/category/instagram-guides" class="hub-platform-card" onclick="window.selectCategory(event, 'instagram-guides')">
+          <div class="platform-icon-wrap" style="background:rgba(225,48,108,0.1); color:#e1306c;">📸</div>
+          <div class="platform-info">
+            <span class="platform-name">Instagram</span>
+            <span class="platform-desc">Reels, Audio &amp; Stories</span>
+          </div>
+          <span class="platform-arrow">→</span>
+        </a>
+        <a href="/blog/category/youtube-tips" class="hub-platform-card" onclick="window.selectCategory(event, 'youtube-tips')">
+          <div class="platform-icon-wrap" style="background:rgba(255,0,0,0.1); color:#ff0000;">▶️</div>
+          <div class="platform-info">
+            <span class="platform-name">YouTube</span>
+            <span class="platform-desc">4K Video &amp; 320kbps MP3</span>
+          </div>
+          <span class="platform-arrow">→</span>
+        </a>
+        <a href="/blog/category/tiktok-tricks" class="hub-platform-card" onclick="window.selectCategory(event, 'tiktok-tricks')">
+          <div class="platform-icon-wrap" style="background:rgba(0,242,254,0.1); color:#00f2fe;">🎵</div>
+          <div class="platform-info">
+            <span class="platform-name">TikTok</span>
+            <span class="platform-desc">No Watermark &amp; Audio</span>
+          </div>
+          <span class="platform-arrow">→</span>
+        </a>
+        <a href="/blog/category/facebook-guides" class="hub-platform-card" onclick="window.selectCategory(event, 'facebook-guides')">
+          <div class="platform-icon-wrap" style="background:rgba(24,119,242,0.1); color:#1877f2;">📘</div>
+          <div class="platform-info">
+            <span class="platform-name">Facebook</span>
+            <span class="platform-desc">Reels &amp; Watch HD</span>
+          </div>
+          <span class="platform-arrow">→</span>
+        </a>
+        <a href="/blog/category/twitter-guides" class="hub-platform-card" onclick="window.selectCategory(event, 'twitter-guides')">
+          <div class="platform-icon-wrap" style="background:rgba(29,161,242,0.1); color:#1da1f2;">🐦</div>
+          <div class="platform-info">
+            <span class="platform-name">X / Twitter</span>
+            <span class="platform-desc">Video Clips &amp; GIFs</span>
+          </div>
+          <span class="platform-arrow">→</span>
+        </a>
+        <a href="/blog/category/pinterest-guides" class="hub-platform-card" onclick="window.selectCategory(event, 'pinterest-guides')">
+          <div class="platform-icon-wrap" style="background:rgba(230,0,35,0.1); color:#e60023;">📌</div>
+          <div class="platform-info">
+            <span class="platform-name">Pinterest</span>
+            <span class="platform-desc">Video &amp; Idea Pins</span>
+          </div>
+          <span class="platform-arrow">→</span>
+        </a>
+      </div>
+    </div>
+  </section>
 
   <!-- ═══════════ MAIN BLOG BODY ═══════════ -->
   <main class="container">
@@ -290,13 +361,13 @@
         </div>
 
         <!-- Section Title + Sort Bar -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-sm);">
-          <h2 style="font-size:22px; font-weight:800; color:var(--text-primary);" id="feed-title">Latest Articles</h2>
-          <span style="font-size:13px; color:var(--text-muted);" id="post-count-badge">Loading...</span>
+        <div class="feed-header-row">
+          <h2 class="feed-title" id="feed-title">Latest Articles</h2>
+          <span class="post-count-badge" id="post-count-badge">Loading...</span>
         </div>
 
         <!-- Sort Controls -->
-        <div class="blog-sort-bar" id="sort-bar">
+        <div class="blog-sort-bar" id="sort-bar" role="toolbar" aria-label="Sort articles">
           <span class="sort-label">Sort:</span>
           <button class="sort-btn active" id="sort-newest" onclick="window.setSortOrder('newest', this)">🕒 Newest</button>
           <button class="sort-btn" id="sort-popular" onclick="window.setSortOrder('popular', this)">🔥 Popular</button>
@@ -320,21 +391,21 @@
         </div>
 
         <!-- Pagination Controls -->
-        <div style="display:flex; justify-content:center; gap:8px; margin-top:var(--space-2xl);" id="pagination-controls">
+        <div class="pagination-controls-wrap" id="pagination-controls" aria-label="Pagination">
           <!-- Populated via JS -->
         </div>
 
       </section>
 
       <!-- Right Column: Sidebar Widgets -->
-      <aside class="blog-sidebar">
+      <aside class="blog-sidebar" aria-label="Blog sidebar tools and recommendations">
 
         <!-- Widget 1: Quick Downloader Conversion Engine -->
         <div class="sidebar-widget quick-dl-widget">
           <h3>⚡ Quick Video Downloader</h3>
           <p>Download Reels, YouTube videos, or TikToks right now without leaving the blog!</p>
           <form class="quick-dl-form" id="quick-dl-form" onsubmit="event.preventDefault(); window.handleQuickDownload();">
-            <input type="url" id="quick-dl-url" placeholder="Paste Instagram, YouTube or TikTok link..." required />
+            <input type="url" id="quick-dl-url" placeholder="Paste Instagram, YouTube or TikTok link..." required aria-label="Video URL" />
             <button type="submit">Download Instantly 🚀</button>
           </form>
           <div id="quick-dl-status" style="font-size:12px; margin-top:8px; display:none;"></div>
@@ -342,7 +413,7 @@
 
         <!-- Widget 2: Trending Posts -->
         <div class="sidebar-widget">
-          <h3>🔥 Trending Now</h3>
+          <h3>🔥 Popular &amp; Trending Guides</h3>
           <div id="trending-list">
             <!-- Populated via JS -->
           </div>
@@ -363,7 +434,7 @@
             Get algorithm updates, downloader tips &amp; new guides straight to your inbox.
           </p>
           <form id="blog-newsletter-form" onsubmit="event.preventDefault(); handleNewsletterSubscribe();">
-            <input type="email" id="newsletter-email-input" placeholder="Enter your email" required
+            <input type="email" id="newsletter-email-input" placeholder="Enter your email" required aria-label="Email address"
               style="width:100%; padding:10px; border-radius:var(--radius-md); border:1px solid var(--border-normal); background:var(--bg-input); font-size:13px; margin-bottom:8px; outline:none; color:var(--text-primary);" />
             <button class="btn btn-primary btn-sm w-full" type="submit" id="newsletter-submit-btn" style="width:100%; font-weight:700;">
               Subscribe Free

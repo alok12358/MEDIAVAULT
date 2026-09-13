@@ -233,6 +233,37 @@ router.post('/blog/import', authenticateAdmin, async (req, res) => {
   }
 });
 
+/**
+ * POST /api/admin/blog/categories
+ * Create a new category
+ */
+router.post('/blog/categories', authenticateAdmin, async (req, res) => {
+  try {
+    const category = await blogService.createCategory(req.body);
+    res.status(201).json({ success: true, category });
+  } catch (err) {
+    console.error('[Admin API] Create category error:', err.message);
+    res.status(400).json({ error: err.message || 'Failed to create category' });
+  }
+});
+
+/**
+ * DELETE /api/admin/blog/categories/:id
+ * Delete a category (if no posts assigned)
+ */
+router.delete('/blog/categories/:id', authenticateAdmin, async (req, res) => {
+  try {
+    const success = await blogService.deleteCategory(req.params.id);
+    if (!success) {
+      return res.status(404).json({ error: 'Category not found' });
+    }
+    res.json({ success: true, message: 'Category deleted successfully' });
+  } catch (err) {
+    console.error('[Admin API] Delete category error:', err.message);
+    res.status(400).json({ error: err.message || 'Failed to delete category' });
+  }
+});
+
 // ─── Newsletter Admin Endpoints ────────────────────────────────────────────────
 const fs = require('fs');
 const path = require('path');
