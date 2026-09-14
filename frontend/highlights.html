@@ -4,62 +4,64 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <meta name="referrer" content="no-referrer" />
-  <title>Instagram Highlights Downloader &amp; Viewer — Free HD</title>
-  <meta name="description" content="View and download Instagram Story Highlights in full HD quality. Explore cover photos and video clips with audio. Free, no login required." />
-  <meta name="keywords" content="instagram highlights downloader, download insta story highlights, save instagram highlights, highlight cover downloader, instagram story archive viewer" />
-  <meta name="author" content="MediaVault" />
-  <meta name="robots" content="index, follow" />
+  <title>Instagram Highlights Downloader (Currently Unavailable) — MediaVault</title>
+  <meta name="description" content="Instagram Highlights Downloader is currently undergoing technical maintenance due to upstream platform restrictions. Please use MediaVault's Reels or Video downloaders." />
+  <meta name="robots" content="noindex, follow" />
   <meta name="theme-color" content="#0057d9" />
   <link rel="canonical" href="https://mediavault.social/instagram-highlights-downloader" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/instagram-highlights-downloader" />
-  <meta property="og:title" content="Instagram Highlights Downloader &amp; Viewer — Free HD" />
-  <meta property="og:description" content="Download Instagram Story Highlights and covers in HD." />
+  <meta property="og:title" content="Instagram Highlights Downloader (Currently Unavailable) — MediaVault" />
+  <meta property="og:description" content="Instagram Highlights access is undergoing technical maintenance due to upstream platform restrictions. Please use MediaVault's Reels or Video downloaders." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Instagram Highlights Downloader &amp; Viewer" />
-  <meta name="twitter:description" content="Download Instagram Story Highlights with audio in HD quality." />
+  <meta name="twitter:title" content="Instagram Highlights Downloader (Currently Unavailable)" />
+  <meta name="twitter:description" content="Instagram Highlights access is undergoing technical maintenance due to upstream platform restrictions. Please use MediaVault's Reels or Video downloaders." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
-  <!-- Schema.org -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "Instagram Highlights Downloader",
-    "url": "https://mediavault.social/instagram-highlights-downloader",
-    "description": "Download Instagram Story Highlights in Full HD.",
-    "applicationCategory": "MultimediaApplication",
-    "operatingSystem": "All"
-  }
-  </script>
-
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>" />
-  <link rel="stylesheet" href="/css/main.css?v=30.0" />
-  <link rel="stylesheet" href="/css/components.css?v=30.0" />
-  <link rel="stylesheet" href="/css/animations.css?v=30.0" />
+  <link rel="stylesheet" href="/css/main.css?v=35.0" />
+  <link rel="stylesheet" href="/css/components.css?v=35.0" />
+  <link rel="stylesheet" href="/css/animations.css?v=35.0" />
 
   <style>
-    .highlights-tray {
-      display: flex;
-      gap: 16px;
-      overflow-x: auto;
-      padding: 10px 4px;
-      -webkit-overflow-scrolling: touch;
-      margin-bottom: var(--space-xl);
+    .hl-card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-2xl);
+      padding: var(--space-2xl) var(--space-xl);
+      box-shadow: var(--shadow-card);
+      position: relative;
+      text-align: center;
     }
-    .highlights-stories-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: 10px;
+    .maintenance-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(245, 158, 11, 0.12);
+      color: #b45309;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 14px;
     }
-    @media (max-width: 480px) {
-      .highlights-stories-grid { grid-template-columns: repeat(2, 1fr); }
+    .alt-box {
+      background: var(--bg-secondary, #f8fafc);
+      border: 1px solid var(--border-subtle, #e2e8f0);
+      border-radius: var(--radius-lg, 12px);
+      padding: 18px 20px;
+      max-width: 540px;
+      margin: 0 auto 24px;
+      text-align: left;
     }
   </style>
 </head>
@@ -76,9 +78,9 @@
     <div class="navbar-nav">
       <a href="/" class="nav-link"><img src="/assets/icons/icons8-download-from-cloud.svg" class="nav-icon" alt="Home"> Home</a>
       <a href="/instagram-reels-downloader" class="nav-link"><img src="/assets/icons/brand-instagram.svg" class="nav-icon" alt="Reels"> Reels</a>
+      <a href="/instagram-video-downloader" class="nav-link"><img src="/assets/icons/icons8-camera.svg" class="nav-icon" alt="Posts"> Posts</a>
       <a href="/instagram-story-downloader" class="nav-link"><img src="/assets/icons/icons8-film-reel.svg" class="nav-icon" alt="Stories"> Stories</a>
       <a href="/instagram-highlights-downloader" class="nav-link active"><img src="/assets/icons/icons8-film-reel.svg" class="nav-icon" alt="Highlights"> Highlights</a>
-      <a href="/profile.html" class="nav-link">📸 Instagram</a>
       <a href="/youtube-video-downloader" class="nav-link"><img src="/assets/icons/brand-youtube.svg" class="nav-icon" alt="YouTube"> YouTube</a>
       <a href="/facebook-video-downloader" class="nav-link"><img src="/assets/icons/brand-facebook.svg" class="nav-icon" alt="Facebook"> Facebook</a>
       <a href="/tiktok-video-downloader" class="nav-link"><img src="/assets/icons/brand-tiktok.svg" class="nav-icon" alt="TikTok"> TikTok</a>
@@ -91,22 +93,17 @@
       <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu" aria-expanded="false" onclick="window.toggleMobileMenu && window.toggleMobileMenu(event)">
         <span></span><span></span><span></span>
       </button>
-      <a href="/login.html" class="btn btn-ghost btn-sm" data-auth="hide">Sign In</a>
-      <a href="/signup.html" class="btn btn-primary btn-sm" data-auth="hide">Sign Up</a>
-      <div data-auth="show" style="display:none; align-items:center; gap:8px;" id="nav-user-info">
-        <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
-        <button class="btn btn-ghost btn-sm" data-action="logout">Logout</button>
-      </div>
+      <a href="/" class="btn btn-primary btn-sm">All Tools</a>
     </div>
   </div>
 
   <!-- Mobile Drawer -->
   <div class="nav-mobile-menu" id="nav-mobile-menu">
     <a href="/" class="nav-link"><img src="/assets/icons/icons8-download-from-cloud.svg" class="nav-icon" alt="Home"> Home</a>
-    <a href="/instagram-highlights-downloader" class="nav-link active">⭐ Highlights Explorer</a>
     <a href="/instagram-reels-downloader" class="nav-link"><img src="/assets/icons/brand-instagram.svg" class="nav-icon" alt="Instagram Reels"> Instagram Reels</a>
+    <a href="/instagram-video-downloader" class="nav-link"><img src="/assets/icons/icons8-camera.svg" class="nav-icon" alt="Posts"> Instagram Posts</a>
     <a href="/instagram-story-downloader" class="nav-link"><img src="/assets/icons/icons8-film-reel.svg" class="nav-icon" alt="Stories"> Instagram Stories</a>
-    <a href="/profile.html" class="nav-link">📸 Instagram Profile</a>
+    <a href="/instagram-highlights-downloader" class="nav-link active">⭐ Highlights Downloader</a>
     <a href="/youtube-video-downloader" class="nav-link"><img src="/assets/icons/brand-youtube.svg" class="nav-icon" alt="YouTube"> YouTube HD &amp; MP3</a>
     <a href="/facebook-video-downloader" class="nav-link"><img src="/assets/icons/brand-facebook.svg" class="nav-icon" alt="Facebook"> Facebook Video</a>
     <a href="/tiktok-video-downloader" class="nav-link"><img src="/assets/icons/brand-tiktok.svg" class="nav-icon" alt="TikTok"> TikTok</a>
@@ -118,58 +115,55 @@
 <!-- ═══════════ MAIN CONTENT ═══════════ -->
 <main class="page">
   <div class="container container-sm">
-    <header class="page-header">
-      <h1>⭐ Instagram Highlights Downloader</h1>
-      <p>Explore all Instagram Highlights from any public profile and download clips or covers in HD.</p>
+    <header class="page-header" style="text-align:center; margin-bottom:var(--space-xl);">
+      <div class="maintenance-badge">
+        <span>⚠️</span> Service Notice: Currently Unavailable
+      </div>
+      <h1 style="font-size:clamp(24px, 4vw, 36px); font-weight:900; letter-spacing:-0.03em;">
+        Instagram Highlights Downloader
+      </h1>
+      <p style="font-size:15px; color:var(--text-secondary); max-width:560px; margin:8px auto 0;">
+        Highlights access is currently undergoing technical maintenance due to upstream platform restrictions.
+      </p>
     </header>
 
-    <div class="search-card">
-      <div class="search-card-title">Enter Instagram Username</div>
-      <div class="search-row">
-        <input
-          type="text"
-          id="hl-username-input"
-          class="input"
-          placeholder="Enter username (e.g. zuck or @username)"
-          autocomplete="off"
-          autocorrect="off"
-          spellcheck="false"
-          aria-label="Instagram Username"
-        />
-        <button class="btn btn-primary" id="get-hl-btn">
-          <span class="btn-text">Get Highlights</span>
-        </button>
+    <div class="hl-card">
+      <div style="font-size:48px; line-height:1; margin-bottom:16px;">⏳</div>
+      <h2 style="font-size:20px; font-weight:800; margin-bottom:12px; color:var(--text-primary);">
+        Instagram Highlights Downloader is currently unavailable
+      </h2>
+      <p style="font-size:14px; line-height:1.7; color:var(--text-secondary); max-width:520px; margin:0 auto 20px;">
+        Instagram Highlights access is undergoing technical maintenance due to upstream platform restrictions.
+        Please use MediaVault's Instagram Reels Downloader or Instagram Video Downloader in the meantime.
+      </p>
+
+      <div class="alt-box">
+        <div style="font-weight:700; font-size:13px; color:var(--text-primary); margin-bottom:6px;">
+          💡 Looking to download Instagram media?
+        </div>
+        <p style="font-size:13px; color:var(--text-secondary); margin:0; line-height:1.5;">
+          Our Instagram Reels and Video/Post downloaders are 100% operational and available for immediate use without login.
+        </p>
       </div>
-      <p class="search-helper">🔍 Access full highlight reels, covers, and archived video stories.</p>
-    </div>
 
-    <!-- Loading -->
-    <div id="hl-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
-      <div class="spinner" style="margin:0 auto var(--space-md)"></div>
-      <p style="font-size:14px; font-weight:700; color:var(--text-primary)">Fetching highlights…</p>
-    </div>
-
-    <!-- Error -->
-    <div id="hl-error" class="hidden error-state">
-      <div class="error-icon">❌</div>
-      <p id="hl-error-msg">No highlights found or account is private.</p>
-    </div>
-
-    <!-- Result -->
-    <div id="hl-result" class="hidden">
-      <div id="hl-tray" class="highlights-tray"></div>
-      <div id="hl-stories-section" style="display:none; margin-top:var(--space-lg);">
-        <h3 id="hl-active-title" class="section-title">Highlight Items</h3>
-        <div id="hl-stories-grid" class="highlights-stories-grid"></div>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <a href="/instagram-reels-downloader" class="btn btn-primary">
+          <img src="/assets/icons/brand-instagram.svg" class="btn-icon" width="18" height="18" alt="Reels" style="filter:brightness(0) invert(1);">
+          <span>Instagram Reels Downloader</span>
+        </a>
+        <a href="/instagram-video-downloader" class="btn btn-secondary">
+          <img src="/assets/icons/icons8-camera.svg" class="btn-icon" width="18" height="18" alt="Posts">
+          <span>Instagram Posts &amp; Videos</span>
+        </a>
       </div>
     </div>
   </div>
 </main>
 
-<script src="/js/api.js?v=30.0"></script>
-<script src="/js/theme.js?v=30.0"></script>
-<script src="/js/auth.js?v=30.0"></script>
-<script src="/js/download.js?v=30.0"></script>
-<script src="/js/highlights.js?v=30.0"></script>
+<script src="/js/api.js?v=35.0"></script>
+<script src="/js/theme.js?v=35.0"></script>
+<script src="/js/auth.js?v=35.0"></script>
+<script src="/js/download.js?v=35.0"></script>
+<script src="/js/highlights.js?v=35.0"></script>
 </body>
 </html>

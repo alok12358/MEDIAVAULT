@@ -16,7 +16,10 @@ jobs:
           username: ubuntu
           key: ${{ secrets.LIGHTSAIL_SSH_KEY }}
           script: |
+            set -e
             cd /home/ubuntu/MEDIAVAULT
-            git pull origin main
+            git fetch origin main
+            git checkout main
+            git pull --ff-only origin main
             npm install --omit=dev
             pm2 restart mediavault
