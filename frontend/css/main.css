@@ -289,6 +289,7 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   white-space: nowrap;
   flex-shrink: 0;
   letter-spacing: -0.03em;
+  margin-right: 12px;
 }
 
 .navbar-logo .logo-icon {
@@ -317,8 +318,8 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
 .navbar-nav {
   display: flex;
   align-items: center;
-  gap: 2px;
-  flex: 1 1 auto;
+  gap: 4px;
+  flex: 0 1 auto;
   justify-content: center;
   min-width: 0;
 }
@@ -423,6 +424,8 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   z-index: var(--z-dropdown);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
 }
 
 .nav-dropdown:hover .nav-dropdown-menu,
@@ -541,6 +544,7 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   z-index: 5;
   background: transparent;
   padding-left: 4px;
+  margin-left: 12px;
 }
 
 /* Mobile Hamburger Button */
@@ -772,7 +776,7 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
 }
 
 /* ─── Responsive Breakpoints ─────────────────────────────────── */
-@media (max-width: 1260px) {
+@media (max-width: 992px) {
   .navbar-nav { display: none !important; }
   .nav-hamburger { display: flex !important; }
   .navbar-inner { justify-content: space-between; }

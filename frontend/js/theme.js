@@ -299,6 +299,44 @@
     });
   }
 
+  // ─── Sync Top Navigation Active State ─────────────────────────
+  function syncTopNav() {
+    const path = window.location.pathname.toLowerCase();
+    document.querySelectorAll('.navbar-nav > .nav-link').forEach(link => {
+      const href = (link.getAttribute('href') || '').toLowerCase();
+      if (!href) return;
+      if (href === '/' && (path === '/' || path === '/index.html' || path === '')) {
+        link.classList.add('active');
+      } else if (href !== '/' && path === href) {
+        link.classList.add('active');
+      } else {
+        link.classList.remove('active');
+      }
+    });
+
+    // Mark Tools dropdown toggle active if current page is in YouTube tools
+    const isYtToolPage = path.startsWith('/youtube-') || path === '/youtube-tools';
+    const toolsToggle = document.querySelector('#dropdown-tools .nav-dropdown-toggle');
+    if (toolsToggle) {
+      if (isYtToolPage) {
+        toolsToggle.classList.add('active');
+      } else {
+        toolsToggle.classList.remove('active');
+      }
+    }
+
+    // Mark Platforms dropdown toggle active if current page is a platform downloader
+    const isPlatformPage = path.includes('-downloader') && !path.startsWith('/youtube-');
+    const platformToggle = document.querySelector('#dropdown-platforms .nav-dropdown-toggle');
+    if (platformToggle) {
+      if (isPlatformPage) {
+        platformToggle.classList.add('active');
+      } else {
+        platformToggle.classList.remove('active');
+      }
+    }
+  }
+
   // ─── Sync Mobile Bottom Navigation ───────────────────────────
   function syncBottomNav() {
     const path = window.location.pathname.toLowerCase();
@@ -326,6 +364,7 @@
     // Initialize universal features
     initMobileNav();
     initNavDropdowns();
+    syncTopNav();
     syncBottomNav();
     initNetworkWatcher();
     initKeyboardShortcuts();
