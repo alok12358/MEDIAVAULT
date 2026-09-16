@@ -20,6 +20,6 @@ jobs:
             cd /home/ubuntu/MEDIAVAULT
             git fetch origin main
             git checkout main
-            git pull --ff-only origin main
+            git reset --hard origin/main
             npm install --omit=dev
             pm2 restart mediavault
