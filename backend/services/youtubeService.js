@@ -820,7 +820,13 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     const isAudio = type === 'audio' || formatId === 'mp3_best';
     const ext = isAudio ? 'mp3' : 'mp4';
 
-    const clientProfiles = ['default', 'mweb'];
+    // On Linux/production, try android client FIRST — it uses different CDN URLs that
+    // don't require PO tokens, bypassing the CDN rejection that blocks format 22 (720p
+    // progressive) and DASH 720p from the default web client through WARP.
+    // Falls back to default then mweb if android also fails.
+    const clientProfiles = process.platform === 'linux'
+      ? ['android', 'default', 'mweb']
+      : ['default', 'mweb'];
     const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
     const tempId = crypto.randomBytes(8).toString('hex');
@@ -1120,7 +1126,13 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  const clientProfiles = ['default', 'mweb'];
+  // On Linux/production, try android client FIRST — it uses different CDN URLs that
+  // don't require PO tokens, bypassing the CDN rejection that blocks format 22 (720p
+  // progressive) and DASH 720p from the default web client through WARP.
+  // Falls back to default then mweb if android also fails.
+  const clientProfiles = process.platform === 'linux'
+    ? ['android', 'default', 'mweb']
+    : ['default', 'mweb'];
   const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
   const formatSelector = buildFormatSelector(formatId, isAudio);
