@@ -841,9 +841,14 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
       ...getJsRuntimeArgs(),
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-      '--socket-timeout', '60',
+      // WARP/Privoxy delivers at ~19 KB/s. A 720p file (~2.5 MB) needs ~130s to transfer.
+      // Old value of 60s was cutting the download mid-transfer and causing HTTP 500.
+      // 300s gives the proxy enough time for files up to ~5 MB at WARP speed.
+      '--socket-timeout', '300',
+      '--retries', '3',
+      '--fragment-retries', '3',
       // On Linux/production the WARP proxy (127.0.0.1:8118) is a single shared tunnel.
-      // Opening 8 parallel fragment connections overwhelms it → yt-dlp failure after 60s.
+      // Opening 8 parallel fragment connections overwhelms it → yt-dlp failure.
       // 2 fragments keeps the proxy load manageable without sacrificing reliability.
       '--concurrent-fragments', process.platform === 'linux' ? '2' : '8',
       '--buffer-size', '1024K',
@@ -1132,9 +1137,14 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
     ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
     ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-    '--socket-timeout', '45',
+    // WARP/Privoxy delivers at ~19 KB/s. A 720p file (~2.5 MB) needs ~130s to transfer.
+    // Old value of 45s was cutting the download mid-transfer and causing HTTP 500.
+    // 300s gives the proxy enough time for files up to ~5 MB at WARP speed.
+    '--socket-timeout', '300',
+    '--retries', '3',
+    '--fragment-retries', '3',
     // On Linux/production the WARP proxy (127.0.0.1:8118) is a single shared tunnel.
-    // Opening 8 parallel fragment connections overwhelms it → yt-dlp failure after 60s.
+    // Opening 8 parallel fragment connections overwhelms it → yt-dlp failure.
     // 2 fragments keeps the proxy load manageable without sacrificing reliability.
     '--concurrent-fragments', process.platform === 'linux' ? '2' : '8',
     '--buffer-size', '64K',
