@@ -842,7 +842,10 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       ...getJsRuntimeArgs(),
       ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
       '--socket-timeout', '60',
-      '--concurrent-fragments', '8',
+      // On Linux/production the WARP proxy (127.0.0.1:8118) is a single shared tunnel.
+      // Opening 8 parallel fragment connections overwhelms it → yt-dlp failure after 60s.
+      // 2 fragments keeps the proxy load manageable without sacrificing reliability.
+      '--concurrent-fragments', process.platform === 'linux' ? '2' : '8',
       '--buffer-size', '1024K',
       '--downloader-args', 'ffmpeg_i:-probesize 32K -analyzeduration 100000',
       '-o', tempTemplate,
@@ -1130,7 +1133,10 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
     ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
     '--socket-timeout', '45',
-    '--concurrent-fragments', '8',
+    // On Linux/production the WARP proxy (127.0.0.1:8118) is a single shared tunnel.
+    // Opening 8 parallel fragment connections overwhelms it → yt-dlp failure after 60s.
+    // 2 fragments keeps the proxy load manageable without sacrificing reliability.
+    '--concurrent-fragments', process.platform === 'linux' ? '2' : '8',
     '--buffer-size', '64K',
   ];
 
