@@ -770,25 +770,43 @@ function extractQualities(formats) {
 }
 
 /**
- * Downloads a video or extracts genuine MP3 audio to a temporary file
+ * Semaphore: limits concurrent disk-buffer downloads on the 1-vCPU server.
+ * The live-stream path (streamMediaToResponse) is NOT throttled — only the
+ * heavy disk-download + ffmpeg mux fallback path is limited.
+ * Max 2 concurrent jobs prevents CPU-credit exhaustion on Lightsail.
+ */
+const MAX_DISK_DOWNLOAD_JOBS = 2;
+let activeDiskDownloads = 0;
+
+/**
+ * Downloads a video or extracts genuine MP3 audio to a temporary file.
+ * Throttled by MAX_DISK_DOWNLOAD_JOBS to prevent CPU starvation on 1-vCPU instances.
  */
 async function downloadToTempFile(rawUrl, formatId = null, type = 'video') {
+  if (activeDiskDownloads >= MAX_DISK_DOWNLOAD_JOBS) {
+    throw new Error('Server is processing other downloads. Please try again in a moment.');
+  }
+  activeDiskDownloads++;
   const url = canonicalizeYouTubeUrl(rawUrl);
   try {
     await ensureYtDlpReady();
   } catch (_) {}
 
   try {
-    return await downloadToTempFileInternal(url, formatId, type);
+    const result = await downloadToTempFileInternal(url, formatId, type);
+    return result;
   } catch (err) {
     const candidates = generateFuzzyCandidates(url);
     for (const altUrl of candidates) {
       try {
         console.log(`[YouTube Download] Retrying with candidate URL: ${altUrl}`);
-        return await downloadToTempFileInternal(altUrl, formatId, type);
+        const result = await downloadToTempFileInternal(altUrl, formatId, type);
+        return result;
       } catch (_) {}
     }
     throw err;
+  } finally {
+    activeDiskDownloads--;
   }
 }
 

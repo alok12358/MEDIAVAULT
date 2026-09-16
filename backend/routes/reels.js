@@ -7,6 +7,7 @@ const cdpScraper = require('../services/cdpScraper');
 const analyticsService = require('../services/analyticsService');
 const { cacheMiddleware } = require('../middleware/cache');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
+const { downloadLogger } = require('../middleware/downloadLogger');
 
 // ─── Helper: Select highest quality video stream that contains audio ──────────
 function extractBestVideoUrl(item) {
@@ -210,6 +211,9 @@ router.get('/audio', downloadLimiter, async (req, res) => {
     const downloaded = await socialService.downloadSocialMedia(targetUrl, null, 'audio');
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+    // Prevent Nginx from buffering the entire audio file before delivering to client
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
 
     analyticsService.recordDownload({ platform: 'instagram', type: 'audio', format: 'mp3', title: cleanTitle, success: true });
 
@@ -242,7 +246,7 @@ router.get('/audio', downloadLimiter, async (req, res) => {
  * Tier 3: 100% Free Scraper GraphQL/Embed extraction + proxyDownload
  * Tier 4: Headless Chrome CDP live extraction + proxyDownload
  */
-router.get('/download', downloadLimiter, async (req, res) => {
+router.get('/download', downloadLimiter, downloadLogger({ platform: 'instagram' }), async (req, res) => {
   const { url, title = 'Instagram_Reel' } = req.query;
 
   if (!url) {
@@ -271,6 +275,9 @@ router.get('/download', downloadLimiter, async (req, res) => {
 
     res.setHeader('Content-Type', 'video/mp4');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+    // Prevent Nginx from buffering the entire media file before delivering to client
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
 
     analyticsService.recordDownload({ platform: 'instagram', type: 'reel', format: 'mp4', title: cleanTitle, success: true });
 

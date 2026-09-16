@@ -77,6 +77,9 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
     res.setHeader('Content-Type', contentType);
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');
+    // Prevent Nginx from buffering the entire media file before delivering to client
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
 
     if (response.headers['content-length']) {
       res.setHeader('Content-Length', response.headers['content-length']);
@@ -125,6 +128,9 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
         res.setHeader('Content-Type', contentType);
         res.setHeader('Accept-Ranges', 'bytes');
         res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');
+        // Prevent Nginx from buffering the entire media file before delivering to client
+        res.setHeader('X-Accel-Buffering', 'no');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
 
         if (streamRes.headers['content-length']) {
           res.setHeader('Content-Length', streamRes.headers['content-length']);

@@ -5,6 +5,7 @@ const ytService = require('../services/youtubeService');
 const analyticsService = require('../services/analyticsService');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 const { sanitizeFilename, sanitizeFormatId, sanitizeMediaType, isSafeUrl } = require('../utils/security');
+const { downloadLogger } = require('../middleware/downloadLogger');
 
 /**
  * GET /api/youtube/diagnostics
@@ -98,7 +99,7 @@ router.get('/info', anonLimiter, async (req, res) => {
 /**
  * GET /api/youtube/download?url=…&formatId=…&type=video|audio&title=…
  */
-router.get('/download', downloadLimiter, async (req, res) => {
+router.get('/download', downloadLimiter, downloadLogger({ platform: 'youtube' }), async (req, res) => {
   let { url, formatId, type, title } = req.query;
   if (!url) return res.status(400).json({ error: 'Valid YouTube URL is required' });
 
@@ -129,11 +130,25 @@ router.get('/download', downloadLimiter, async (req, res) => {
 
   analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: filename, success: true });
 
-  // 1. PRIMARY PIPELINE: High-Speed Parallel Download + Faststart MP4 Muxing
-  // Merges video & audio into genuine MP4 with seekable moov headers (+faststart)
-  // Guarantees 100% playback compatibility on all Android, iPhone, Windows, Mac, and WhatsApp players!
+  // 1. PRIMARY PIPELINE: Live Fragmented Stream (zero TTFB disk write)
+  // yt-dlp outputs -o - into ffmpeg which produces frag_keyframe+empty_moov MP4 piped
+  // directly to the HTTP response. The browser receives the first bytes within seconds
+  // of yt-dlp extracting the stream URL, with no disk I/O on the server side.
   try {
-    console.log(`[YouTube Download] Starting faststart download for ${safeFormatId || 'default'} (${filename})...`);
+    console.log(`[YouTube Download] ⚡ Streaming live (${safeFormatId || 'default'}) → client: ${filename}`);
+    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
+    return;
+  } catch (streamErr) {
+    console.warn('[YouTube Download] Live stream failed:', streamErr.message);
+    if (res.headersSent) return; // already streaming — can't fall back
+  }
+
+  // 2. FALLBACK PIPELINE: High-Speed Parallel Download + Faststart MP4 Muxing
+  // Used only when the live stream path fails (e.g. BotGuard blocks yt-dlp stdout).
+  // Merges video & audio into genuine MP4 with seekable moov headers (+faststart).
+  // Guarantees 100% playback compatibility on all Android, iPhone, Windows, Mac, and WhatsApp players.
+  try {
+    console.log(`[YouTube Download] Fallback: disk download for ${safeFormatId || 'default'} (${filename})...`);
     const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
     const stat = fs.statSync(downloaded.filePath);
     const fileExt = downloaded.ext || (isAudio ? 'mp3' : (downloaded.filePath.endsWith('.mkv') ? 'mkv' : 'mp4'));
@@ -152,6 +167,7 @@ router.get('/download', downloadLimiter, async (req, res) => {
       'Accept-Ranges': 'bytes',
       'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length',
       'X-Accel-Buffering': 'no',
+      'Cache-Control': 'no-cache, no-transform',
     });
     if (typeof res.flushHeaders === 'function') {
       res.flushHeaders();
@@ -172,21 +188,11 @@ router.get('/download', downloadLimiter, async (req, res) => {
     res.on('close', safeCleanup);
     return;
   } catch (dlErr) {
-    console.warn('[YouTube Download] Temp download pipeline failed, attempting streaming fallback:', dlErr.message);
+    console.warn('[YouTube Download] Disk fallback also failed:', dlErr.message);
     if (res.headersSent) return;
   }
 
-  // 2. SECONDARY FALLBACK: Live stream pipeline
-  try {
-    console.log(`[YouTube Download] ⚡ Fallback: live streaming for ${safeFormatId || 'default'} (${filename})...`);
-    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
-    return;
-  } catch (streamErr) {
-    console.warn('[YouTube Download] Direct stream fallback error:', streamErr.message);
-    if (res.headersSent) return;
-  }
-
-  // 3. Tertiary fallback: Pure JS ytdl-core fallback for audio if available
+  // 3. TERTIARY FALLBACK: Pure JS ytdl-core fallback for audio if available
   if (isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, true, res, filename)) {
     return;
   }

@@ -65,7 +65,38 @@ app.use((req, res, next) => {
 });
 
 // ─── Compression ─────────────────────────────────────────────────────────────
-app.use(compression());
+// Binary media responses (video, audio, downloads) must NEVER be gzip-compressed.
+// Compressing an already-compressed MP4/MP3 wastes CPU and inflates TTFB.
+// HTML, JSON, and CSS responses retain normal compression behaviour.
+app.use(compression({
+  filter: (req, res) => {
+    // Skip compression for any download/stream route path
+    const p = req.path || '';
+    if (
+      p.includes('/download') ||
+      p.includes('/stream') ||
+      p.includes('/audio') ||
+      p.includes('/proxy') ||
+      p.includes('/reels/download') ||
+      p.includes('/social/download') ||
+      p.includes('/facebook/download') ||
+      p.includes('/tiktok/download')
+    ) {
+      return false;
+    }
+    // Skip compression when the response Content-Type is media
+    const ct = res.getHeader('Content-Type') || '';
+    if (
+      ct.startsWith('video/') ||
+      ct.startsWith('audio/') ||
+      ct === 'application/octet-stream'
+    ) {
+      return false;
+    }
+    // Use default compression filter for all other responses
+    return compression.filter(req, res);
+  },
+}));
 
 // ─── Global Rate Limiter for all API routes ──────────────────────────────────
 const { globalLimiter } = require('./middleware/rateLimit');
