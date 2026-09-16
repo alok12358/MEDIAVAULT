@@ -656,14 +656,18 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
           id:          data.id,
           title:       data.title || 'YouTube Video',
           description: data.description ? data.description.substring(0, 300) : '',
+          fullDescription: data.description || '',
           duration:    data.duration || 0,
           durationFormatted: formatDuration(data.duration),
           thumbnail:   data.thumbnail || (data.thumbnails && data.thumbnails[0]?.url) || '',
           channel:     data.uploader || data.channel || 'Unknown Creator',
+          channelId:   data.channel_id || data.uploader_id || null,
           channelUrl:  data.uploader_url || data.channel_url || '',
           viewCount:   data.view_count || 0,
           likeCount:   data.like_count || null,
           uploadDate:  data.upload_date || '',
+          categories:  Array.isArray(data.categories) ? data.categories : [],
+          tags:        Array.isArray(data.tags) ? data.tags : [],
           webpageUrl:  data.webpage_url || url,
           qualities,
         };
@@ -1308,8 +1312,210 @@ function fallbackStreamYtdlCore(url, isAudio, res, filename) {
   }
 }
 
+/**
+ * Enhanced full metadata resolver (untruncated description, verified tags, channelId, upload date)
+ */
+async function getFullVideoMetadata(rawUrl) {
+  const url = canonicalizeYouTubeUrl(rawUrl);
+  if (!isSafeUrl(url) || !isYouTubeUrl(url)) {
+    return { success: false, error: 'Invalid or restricted YouTube URL' };
+  }
+
+  const videoId = extractVideoId(url);
+  const cacheKey = (videoId || url) + '_full_meta';
+  if (ytInfoCache) {
+    const cached = ytInfoCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+  }
+
+  // Fast Path 1: Extract from public watch page HTML via fetch (<500ms)
+  try {
+    const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const resp = await fetch(watchUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (resp.ok) {
+      const html = await resp.text();
+      const playerMatch = html.match(/ytInitialPlayerResponse\s*=\s*({.+?});(?:var|\n|<\/script>)/s);
+      if (playerMatch) {
+        const pData = JSON.parse(playerMatch[1]);
+        const vDetails = pData.videoDetails || {};
+        const mFormat = pData.microformat?.playerMicroformatRenderer || {};
+        const tags = Array.isArray(vDetails.keywords) ? vDetails.keywords : [];
+        const metaResult = {
+          success: true,
+          id: videoId,
+          title: vDetails.title || mFormat.title?.simpleText || 'YouTube Video',
+          description: vDetails.shortDescription || mFormat.description?.simpleText || '',
+          fullDescription: vDetails.shortDescription || mFormat.description?.simpleText || '',
+          duration: parseInt(vDetails.lengthSeconds || '0', 10),
+          durationFormatted: formatDuration(parseInt(vDetails.lengthSeconds || '0', 10)),
+          thumbnail: `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
+          channel: vDetails.author || mFormat.ownerChannelName || 'YouTube Creator',
+          channelId: vDetails.channelId || mFormat.externalChannelId || null,
+          channelUrl: vDetails.channelId ? `https://www.youtube.com/channel/${vDetails.channelId}` : (mFormat.ownerProfileUrl || ''),
+          viewCount: parseInt(vDetails.viewCount || '0', 10),
+          likeCount: null,
+          uploadDate: mFormat.publishDate || mFormat.uploadDate || '',
+          categories: mFormat.category ? [mFormat.category] : [],
+          tags,
+          webpageUrl: `https://www.youtube.com/watch?v=${videoId}`,
+        };
+        if (ytInfoCache) ytInfoCache.set(cacheKey, metaResult, 900);
+        return metaResult;
+      }
+    }
+  } catch (e) {
+    // Fall back to yt-dlp
+  }
+
+  // Fast Path 2 / Fallback: Run yt-dlp extraction
+  const dlResult = await fetchVideoInfoInternal(url);
+  if (dlResult && dlResult.success) {
+    if (ytInfoCache) ytInfoCache.set(cacheKey, dlResult, 900);
+    return dlResult;
+  }
+
+  // Fast Path 3 fallback: oEmbed if available
+  const oembed = await fetchFastOEmbedInfo(url);
+  if (oembed) {
+    const oembedResult = {
+      success: true,
+      id: videoId,
+      title: oembed.title,
+      description: '',
+      fullDescription: '',
+      duration: 0,
+      durationFormatted: 'Full Video',
+      thumbnail: oembed.thumbnail,
+      channel: oembed.uploader,
+      channelId: null,
+      channelUrl: oembed.uploaderUrl,
+      viewCount: 0,
+      likeCount: null,
+      uploadDate: '',
+      categories: [],
+      tags: [],
+      webpageUrl: oembed.webpageUrl,
+    };
+    if (ytInfoCache) ytInfoCache.set(cacheKey, oembedResult, 900);
+    return oembedResult;
+  }
+
+  return { success: false, error: dlResult?.error || 'Could not retrieve video details' };
+}
+
+/**
+ * Resolves canonical 24-character YouTube Channel ID (UC...) from handle, URL, or video
+ */
+async function resolveChannelId(input) {
+  if (!input || typeof input !== 'string') {
+    return { success: false, error: 'Valid channel handle, URL, or video link is required' };
+  }
+  const clean = input.trim().replace(/[\u2000-\u200F\u2028-\u202F\u205F-\u206F\uFEFF]/g, '');
+
+  // 1. Direct 24-character channel ID pattern (UC...)
+  const directMatch = clean.match(/\b(UC[\w-]{22})\b/);
+  if (directMatch) {
+    const id = directMatch[1];
+    return {
+      success: true,
+      channelId: id,
+      channelUrl: `https://www.youtube.com/channel/${id}`,
+      handle: null,
+    };
+  }
+
+  // 2. Video URL / ID check
+  if (isYouTubeUrl(clean)) {
+    const videoId = extractVideoId(clean);
+    if (videoId) {
+      const meta = await getFullVideoMetadata(clean);
+      if (meta && meta.success && meta.channelId) {
+        return {
+          success: true,
+          channelId: meta.channelId,
+          channelUrl: meta.channelUrl || `https://www.youtube.com/channel/${meta.channelId}`,
+          handle: null,
+          channelTitle: meta.channel || null,
+        };
+      }
+    }
+  }
+
+  // 3. Channel handle / custom URL / channel URL
+  let targetUrl = clean;
+  if (/^@?[\w.-]{3,30}$/.test(clean)) {
+    const handle = clean.startsWith('@') ? clean : `@${clean}`;
+    targetUrl = `https://www.youtube.com/${handle}`;
+  } else if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+    targetUrl = `https://${clean}`;
+  }
+
+  if (!isSafeUrl(targetUrl)) {
+    return { success: false, error: 'Invalid or restricted URL format' };
+  }
+
+  try {
+    const parsed = new URL(targetUrl);
+    if (!parsed.hostname.includes('youtube.com') && !parsed.hostname.includes('youtu.be')) {
+      return { success: false, error: 'Please enter a valid YouTube channel or video link' };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const resp = await fetch(targetUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (resp.ok) {
+      const html = await resp.text();
+      const canonicalMatch = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/);
+      const metaMatch = html.match(/itemprop="identifier" content="(UC[\w-]{22})"/);
+      const ogMatch = html.match(/property="og:url" content="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/);
+      const channelId = canonicalMatch?.[1] || metaMatch?.[1] || ogMatch?.[1] || null;
+
+      const titleMatch = html.match(/<meta property="og:title" content="([^"]+)"/);
+      const handleMatch = targetUrl.match(/(@[\w.-]+)/);
+
+      if (channelId) {
+        return {
+          success: true,
+          channelId,
+          channelUrl: `https://www.youtube.com/channel/${channelId}`,
+          handle: handleMatch ? handleMatch[1] : null,
+          channelTitle: titleMatch ? titleMatch[1] : null,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[YouTube Channel ID] Fast lookup failed:', err.message);
+  }
+
+  return {
+    success: false,
+    error: 'Could not resolve channel ID. Please ensure the channel exists and is public.',
+  };
+}
+
 module.exports = {
   getVideoInfo,
+  getFullVideoMetadata,
+  resolveChannelId,
   downloadToTempFile,
   streamMediaToResponse,
   fallbackStreamYtdlCore,

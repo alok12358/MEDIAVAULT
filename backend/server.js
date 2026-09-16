@@ -121,6 +121,17 @@ const platformPages = {
   '/facebook-story-downloader': 'facebook-story-downloader.html',
   '/twitter-video-downloader': 'twitter-video-downloader.html',
   '/pinterest-video-downloader': 'pinterest-video-downloader.html',
+  // YouTube Tools Ecosystem
+  '/youtube-tools': 'youtube-tools.html',
+  '/youtube-thumbnail-downloader': 'youtube-thumbnail-downloader.html',
+  '/youtube-tag-extractor': 'youtube-tag-extractor.html',
+  '/youtube-metadata-viewer': 'youtube-metadata-viewer.html',
+  '/youtube-keyword-finder': 'youtube-keyword-finder.html',
+  '/youtube-title-generator': 'youtube-title-generator.html',
+  '/youtube-description-generator': 'youtube-description-generator.html',
+  '/youtube-money-calculator': 'youtube-money-calculator.html',
+  '/youtube-channel-id-finder': 'youtube-channel-id-finder.html',
+  '/youtube-link-viewer': 'youtube-link-viewer.html',
 };
 
 for (const [routePath, fileName] of Object.entries(platformPages)) {
@@ -464,6 +475,7 @@ app.use('/api/download',   require('./routes/download'));
 app.use('/api/auth',       require('./routes/auth'));
 app.use('/api/gather',     require('./routes/gather'));
 app.use('/api/youtube',    require('./routes/youtube'));
+app.use('/api/youtube/tools', require('./routes/youtubeTools'));
 app.use('/api/facebook',   require('./routes/facebook'));
 app.use('/api/social',     require('./routes/social'));
 app.use('/api/blog',       require('./routes/blog'));
@@ -493,6 +505,17 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: 'https://mediavault.social/facebook-story-downloader', changefreq: 'daily', priority: '0.9' },
       { loc: 'https://mediavault.social/twitter-video-downloader', changefreq: 'daily', priority: '0.85' },
       { loc: 'https://mediavault.social/pinterest-video-downloader', changefreq: 'daily', priority: '0.85' },
+      // YouTube Tools Ecosystem
+      { loc: 'https://mediavault.social/youtube-tools', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/youtube-thumbnail-downloader', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-tag-extractor', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-metadata-viewer', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-keyword-finder', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-title-generator', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-description-generator', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-money-calculator', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-channel-id-finder', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-link-viewer', changefreq: 'weekly', priority: '0.85' },
       { loc: 'https://mediavault.social/blog', changefreq: 'daily', priority: '0.95' },
       { loc: 'https://mediavault.social/about.html', changefreq: 'monthly', priority: '0.7' },
       { loc: 'https://mediavault.social/support.html', changefreq: 'monthly', priority: '0.7' },

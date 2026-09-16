@@ -144,6 +144,10 @@ const API = {
 
   // ─── YouTube ───────────────────────────────────────────────────
   getYouTubeInfo: (url) => apiFetch(`/youtube/info?url=${encodeURIComponent(url)}`),
+  getYouTubeTags: (url) => apiFetch(`/youtube/tools/tags?url=${encodeURIComponent(url)}`),
+  getYouTubeFullMetadata: (url) => apiFetch(`/youtube/tools/metadata?url=${encodeURIComponent(url)}`),
+  getYouTubeChannelId: (query) => apiFetch(`/youtube/tools/channel-id?query=${encodeURIComponent(query)}`),
+  getYouTubeKeywordSuggestions: (q) => apiFetch(`/youtube/tools/suggest?q=${encodeURIComponent(q)}`),
 
   // ─── Facebook ──────────────────────────────────────────────────
   getFacebookInfo: (url) => apiFetch(`/facebook/info?url=${encodeURIComponent(url)}`),
