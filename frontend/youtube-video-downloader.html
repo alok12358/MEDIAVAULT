@@ -243,7 +243,99 @@
       <a href="/instagram-video-downloader" class="nav-link "><img src="/assets/icons/icons8-camera.svg" class="nav-icon" alt="Posts"> Posts</a>
       <a href="/instagram-story-downloader" class="nav-link "><img src="/assets/icons/icons8-film-reel.svg" class="nav-icon" alt="Stories"> Stories</a>
       <a href="/youtube-video-downloader" class="nav-link active"><img src="/assets/icons/brand-youtube.svg" class="nav-icon" alt="YouTube"> YouTube</a>
-      <a href="/youtube-tools" class="nav-link">🛠️ Tools</a>
+      <!-- Tools Dropdown -->
+      <div class="nav-dropdown" id="dropdown-tools">
+        <button class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true">
+          <span>Tools</span>
+          <svg class="dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="nav-dropdown-menu">
+          <div class="dropdown-grid-tools">
+            <!-- Col 1: Discovery & Media -->
+            <div class="dropdown-col">
+              <div class="dropdown-col-title">YouTube Tools &amp; SEO</div>
+              <a href="/youtube-tools" class="dropdown-item">
+                <div class="dropdown-item-icon">🛠️</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">YouTube Tools</span>
+                  <span class="dropdown-item-desc">All-in-one creator toolkit</span>
+                </div>
+                <span class="dropdown-pill badge-blue">Hub</span>
+              </a>
+              <a href="/youtube-thumbnail-downloader" class="dropdown-item">
+                <div class="dropdown-item-icon">🖼️</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Thumbnail Downloader</span>
+                  <span class="dropdown-item-desc">HD &amp; 4K cover image grabber</span>
+                </div>
+              </a>
+              <a href="/youtube-tag-extractor" class="dropdown-item">
+                <div class="dropdown-item-icon">🏷️</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Tag Extractor</span>
+                  <span class="dropdown-item-desc">Find hidden SEO video tags</span>
+                </div>
+              </a>
+              <a href="/youtube-metadata-viewer" class="dropdown-item">
+                <div class="dropdown-item-icon">📊</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Metadata Viewer</span>
+                  <span class="dropdown-item-desc">Views, duration &amp; details</span>
+                </div>
+              </a>
+              <a href="/youtube-channel-id-finder" class="dropdown-item">
+                <div class="dropdown-item-icon">🆔</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Channel ID Finder</span>
+                  <span class="dropdown-item-desc">Resolve canonical channel ID</span>
+                </div>
+              </a>
+            </div>
+
+            <!-- Col 2: Generators & Utilities -->
+            <div class="dropdown-col">
+              <div class="dropdown-col-title">Generators &amp; Utilities</div>
+              <a href="/youtube-keyword-finder" class="dropdown-item">
+                <div class="dropdown-item-icon">🔍</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Keyword Finder</span>
+                  <span class="dropdown-item-desc">Live search autocomplete ideas</span>
+                </div>
+              </a>
+              <a href="/youtube-title-generator" class="dropdown-item">
+                <div class="dropdown-item-icon">💡</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Title Generator</span>
+                  <span class="dropdown-item-desc">High-CTR template ideas</span>
+                </div>
+              </a>
+              <a href="/youtube-description-generator" class="dropdown-item">
+                <div class="dropdown-item-icon">📝</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Description Generator</span>
+                  <span class="dropdown-item-desc">SEO timestamps &amp; copy</span>
+                </div>
+              </a>
+              <a href="/youtube-money-calculator" class="dropdown-item">
+                <div class="dropdown-item-icon">💰</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Money Calculator</span>
+                  <span class="dropdown-item-desc">Estimate ad earnings &amp; CPM</span>
+                </div>
+              </a>
+              <a href="/youtube-link-viewer" class="dropdown-item">
+                <div class="dropdown-item-icon">🔗</div>
+                <div class="dropdown-item-content">
+                  <span class="dropdown-item-title">Link Viewer</span>
+                  <span class="dropdown-item-desc">Clean links &amp; strip trackers</span>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
       <a href="/facebook-video-downloader" class="nav-link "><img src="/assets/icons/brand-facebook.svg" class="nav-icon" alt="Facebook"> Facebook</a>
       <a href="/tiktok-video-downloader" class="nav-link "><img src="/assets/icons/brand-tiktok.svg" class="nav-icon" alt="TikTok"> TikTok</a>
       <a href="/twitter-video-downloader" class="nav-link "><img src="/assets/icons/brand-twitter.svg" class="nav-icon" alt="Twitter/X"> Twitter/X</a>
@@ -263,7 +355,19 @@
   <!-- Mobile Drawer Menu -->
   <div class="nav-mobile-menu" id="nav-mobile-menu">
     <a href="/" class="nav-link"><img src="/assets/icons/icons8-download-from-cloud.svg" class="nav-icon" alt="Home"> Home</a>
+    <!-- YouTube Tools in Mobile Drawer -->
+    <div class="nav-mobile-divider"></div>
+    <div class="nav-mobile-section-title">YouTube Creator Tools</div>
     <a href="/youtube-tools" class="nav-link">🛠️ YouTube Tools Hub</a>
+    <a href="/youtube-thumbnail-downloader" class="nav-link">🖼️ Thumbnail Downloader</a>
+    <a href="/youtube-tag-extractor" class="nav-link">🏷️ Tag Extractor</a>
+    <a href="/youtube-metadata-viewer" class="nav-link">📊 Metadata Viewer</a>
+    <a href="/youtube-keyword-finder" class="nav-link">🔍 Keyword Finder</a>
+    <a href="/youtube-title-generator" class="nav-link">💡 Title Generator</a>
+    <a href="/youtube-description-generator" class="nav-link">📝 Description Generator</a>
+    <a href="/youtube-money-calculator" class="nav-link">💰 Money Calculator</a>
+    <a href="/youtube-channel-id-finder" class="nav-link">🆔 Channel ID Finder</a>
+    <a href="/youtube-link-viewer" class="nav-link">🔗 Link Viewer</a>
     <a href="/youtube-video-downloader" class="nav-link active"><img src="/assets/icons/brand-youtube.svg" class="nav-icon" alt="YouTube"> YouTube HD &amp; MP3</a>
     <a href="/youtube-shorts-downloader" class="nav-link"><img src="/assets/icons/brand-youtube.svg" class="nav-icon" alt="YouTube Shorts"> YouTube Shorts</a>
     <a href="/instagram-reels-downloader" class="nav-link"><img src="/assets/icons/brand-instagram.svg" class="nav-icon" alt="Instagram Reels"> Instagram Reels</a>

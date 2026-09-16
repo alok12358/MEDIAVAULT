@@ -525,11 +525,11 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   white-space: nowrap;
 }
 
-/* Tools Dropdown Single Column */
+/* Tools Dropdown Two Columns */
 .dropdown-grid-tools {
   display: grid;
-  grid-template-columns: 260px;
-  gap: 4px;
+  grid-template-columns: 240px 240px;
+  gap: 16px;
 }
 
 /* Actions right */
@@ -653,6 +653,15 @@ p  { color: var(--text-secondary); line-height: 1.7; font-size: var(--font-size-
   height: 1px;
   background: var(--border-subtle);
   margin: 10px 0;
+}
+
+.nav-mobile-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 6px 12px 2px;
 }
 
 .nav-mobile-auth {
