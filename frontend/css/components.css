@@ -44,12 +44,20 @@
 
 /* Secondary */
 .btn-secondary {
-  background: #ffffff;
+  background: var(--bg-card);
   color: var(--primary);
   border: 1.5px solid var(--primary);
 }
 .btn-secondary:hover {
   background: var(--primary-light);
+}
+[data-theme="dark"] .btn-secondary {
+  background: var(--bg-card);
+  color: #60a5fa;
+  border-color: #60a5fa;
+}
+[data-theme="dark"] .btn-secondary:hover {
+  background: rgba(96, 165, 250, 0.12);
 }
 
 /* Ghost */
@@ -2248,9 +2256,23 @@
 /* Hub Grid & Tool Cards */
 .tools-hub-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
   margin: 32px 0;
+}
+
+@media (max-width: 992px) {
+  .tools-hub-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .tools-hub-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
 }
 
 .tool-hub-card {
