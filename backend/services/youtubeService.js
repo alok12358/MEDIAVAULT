@@ -21,6 +21,8 @@ try {
   NodeCache = require('node-cache');
 } catch (_) {}
 const ytInfoCache = NodeCache ? new NodeCache({ stdTTL: 900, checkperiod: 120 }) : null;
+const ytStreamCache = require('./youtubeStreamCache');
+const rangeStreamer = require('../utils/rangeStreamer');
 
 function resolveCookiesFile() {
   const cookieDir = path.join(process.platform === 'win32' ? TEMP_DIR : '/tmp', 'yt_cookies');
@@ -649,6 +651,9 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
 
       try {
         const data = JSON.parse(stdout.trim());
+        if (data && data.id && Array.isArray(data.formats)) {
+          warmStreamCacheFromFormats(data.id, data.formats);
+        }
         const qualities = extractQualities(data.formats || []);
 
         const result = {
@@ -1092,14 +1097,189 @@ function buildFormatSelector(formatId, isAudio) {
 }
 
 /**
+ * Warm stream cache from formats array extracted by yt-dlp --dump-json
+ */
+function warmStreamCacheFromFormats(videoId, formats) {
+  if (!ytStreamCache || !videoId || !Array.isArray(formats)) return;
+
+  const audioFormats = formats
+    .filter(f => f && f.url && f.acodec !== 'none' && f.vcodec === 'none')
+    .sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
+  const bestAudio = audioFormats[0] || null;
+
+  // 720p
+  const v720 = formats
+    .filter(f => f && f.url && f.vcodec !== 'none' && (f.height === 720 || (f.format_note && f.format_note.includes('720p'))))
+    .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
+
+  if (v720 && bestAudio) {
+    ytStreamCache.setStreamInfo(videoId, '720p', 'video', {
+      videoUrl: v720.url,
+      audioUrl: bestAudio.url,
+      videoItag: v720.format_id,
+      audioItag: bestAudio.format_id,
+    });
+    ytStreamCache.setStreamInfo(videoId, '720p_instant', 'video', {
+      videoUrl: v720.url,
+      audioUrl: bestAudio.url,
+      videoItag: v720.format_id,
+      audioItag: bestAudio.format_id,
+    });
+  }
+
+  // 1080p
+  const v1080 = formats
+    .filter(f => f && f.url && f.vcodec !== 'none' && (f.height === 1080 || (f.format_note && f.format_note.includes('1080p'))))
+    .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
+
+  if (v1080 && bestAudio) {
+    ytStreamCache.setStreamInfo(videoId, '1080p', 'video', {
+      videoUrl: v1080.url,
+      audioUrl: bestAudio.url,
+      videoItag: v1080.format_id,
+      audioItag: bestAudio.format_id,
+    });
+  }
+
+  // 360p progressive
+  const p360 = formats
+    .filter(f => f && f.url && f.vcodec !== 'none' && f.acodec !== 'none' && f.height === 360)[0];
+  if (p360) {
+    ytStreamCache.setStreamInfo(videoId, '360p_instant', 'video', {
+      videoUrl: p360.url,
+      audioUrl: null,
+      videoItag: p360.format_id,
+    });
+  }
+}
+
+/**
+ * Resolve direct video & audio stream URLs for a video format
+ * First checks ytStreamCache; if miss, uses fast yt-dlp -g
+ */
+async function resolveStreamUrls(url, formatId, type = 'video') {
+  const videoId = extractVideoId(url);
+  if (!videoId) return null;
+
+  // 1. Check cache first
+  const cached = ytStreamCache ? ytStreamCache.getStreamInfo(videoId, formatId, type) : null;
+  if (cached && cached.videoUrl) {
+    console.log(`[YouTube StreamCache] ⚡ Cache HIT for ${videoId}:${formatId}`);
+    return cached;
+  }
+
+  // 2. Resolve via fast yt-dlp -g
+  const ytdlpBin = getYtDlpPathSync();
+  const isAudio = type === 'audio' || formatId === 'mp3_best';
+  const formatSelector = buildFormatSelector(formatId, isAudio);
+
+  return new Promise((resolve) => {
+    const args = [
+      '--cache-dir', YT_CACHE_DIR,
+      ...getProxyArgs(),
+      '--no-playlist',
+      '--no-warnings',
+      '-f', formatSelector,
+      '-g',
+      '--',
+      url,
+    ];
+
+    console.log(`[YouTube Stream] Resolving direct stream URLs via yt-dlp -g: ${formatSelector}`);
+    const proc = spawn(ytdlpBin, args);
+    let stdout = '';
+    let stderr = '';
+
+    proc.stdout.on('data', d => { stdout += d.toString(); });
+    proc.stderr.on('data', d => { stderr += d.toString(); });
+
+    const timeout = setTimeout(() => {
+      try { proc.kill('SIGKILL'); } catch (_) {}
+      resolve(null);
+    }, 20000);
+
+    proc.on('close', (code) => {
+      clearTimeout(timeout);
+      if (code !== 0 || !stdout.trim()) {
+        console.warn(`[YouTube Stream] yt-dlp -g failed (code ${code}):`, stderr.slice(-200));
+        return resolve(null);
+      }
+
+      const lines = stdout.trim().split('\n').map(l => l.trim()).filter(Boolean);
+      let videoUrl = null;
+      let audioUrl = null;
+
+      if (isAudio) {
+        audioUrl = lines[0] || null;
+      } else if (lines.length >= 2) {
+        videoUrl = lines[0];
+        audioUrl = lines[1];
+      } else if (lines.length === 1) {
+        videoUrl = lines[0];
+      }
+
+      if (!videoUrl && !audioUrl) return resolve(null);
+
+      const entry = {
+        videoId,
+        formatId,
+        type,
+        videoUrl,
+        audioUrl,
+        isDASH: !!(videoUrl && audioUrl),
+      };
+
+      if (ytStreamCache) {
+        ytStreamCache.setStreamInfo(videoId, formatId, type, entry);
+      }
+      resolve(entry);
+    });
+
+    proc.on('error', () => {
+      clearTimeout(timeout);
+      resolve(null);
+    });
+  });
+}
+
+/**
  * Tyrrrz/YoutubeDownloader inspired Zero-Wait streaming pipeline:
  * Streams merged MP4 or transcoded MP3 directly from stdout to the HTTP response.
  * Browser download begins immediately without waiting for server disk downloads.
  */
-async function streamMediaToResponse(url, formatId = null, type = 'video', res, filename) {
+async function streamMediaToResponse(url, formatId = null, type = 'video', res, filename, options = {}) {
   try {
     await ensureYtDlpReady();
   } catch (_) {}
+
+  const isAudio = type === 'audio' || formatId === 'mp3_best';
+  const isRangeFetchEnabled = (process.env.YOUTUBE_RANGE_FETCH_ENABLED === 'true') || (options && options.rangeFetch);
+  const isEligibleFormat = !isAudio && (
+    String(formatId).includes('720') ||
+    String(formatId).includes('1080') ||
+    String(formatId) === '22'
+  );
+
+  // High-performance Range Fetcher for 720p / 1080p DASH
+  if (isRangeFetchEnabled && isEligibleFormat && rangeStreamer) {
+    try {
+      console.log(`[YouTube Range Engine] ⚡ Launching Range-Streamer for ${formatId || 'default'} (${filename})...`);
+      const streamInfo = await resolveStreamUrls(url, formatId, type);
+      if (streamInfo && streamInfo.videoUrl && streamInfo.audioUrl) {
+        const result = await rangeStreamer.streamWithRangeMux({
+          videoUrl: streamInfo.videoUrl,
+          audioUrl: streamInfo.audioUrl,
+          res,
+          filename,
+          contentType: 'video/mp4',
+        });
+        return result;
+      }
+    } catch (rangeErr) {
+      console.warn(`[YouTube Range Engine] Range-streamer failed, falling back to standard pipeline:`, rangeErr.message);
+      if (res.headersSent) throw rangeErr;
+    }
+  }
 
   try {
     return await streamMediaToResponseInternal(url, formatId, type, res, filename);
@@ -1572,6 +1752,9 @@ module.exports = {
   canonicalizeYouTubeUrl,
   cleanInputString,
   sanitizeFilename,
+  resolveStreamUrls,
+  ytStreamCache,
+  rangeStreamer,
   resolveCookiesFile,
   getProxyArgs,
 };

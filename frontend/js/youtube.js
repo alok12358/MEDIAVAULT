@@ -619,7 +619,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }, 6000);
       }
-    }, 7500);
+    }, 1500);
 
     // Save to history
     saveToHistory({

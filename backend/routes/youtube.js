@@ -130,13 +130,14 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'youtube' })
 
   analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: filename, success: true });
 
+  // Support controlled canary test via &rangeFetch=1 or &engine=range
+  const rangeFetch = req.query.rangeFetch === 'true' || req.query.rangeFetch === '1' || req.query.engine === 'range';
+
   // 1. PRIMARY PIPELINE: Live Fragmented Stream (zero TTFB disk write)
-  // yt-dlp outputs -o - into ffmpeg which produces frag_keyframe+empty_moov MP4 piped
-  // directly to the HTTP response. The browser receives the first bytes within seconds
-  // of yt-dlp extracting the stream URL, with no disk I/O on the server side.
+  // Range-fetch engine (for 720p/1080p) or standard live ffmpeg stream
   try {
-    console.log(`[YouTube Download] ⚡ Streaming live (${safeFormatId || 'default'}) → client: ${filename}`);
-    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename);
+    console.log(`[YouTube Download] ⚡ Streaming live (${safeFormatId || 'default'}) → client: ${filename} (rangeFetch: ${rangeFetch})`);
+    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename, { rangeFetch });
     return;
   } catch (streamErr) {
     console.warn('[YouTube Download] Live stream failed:', streamErr.message);
