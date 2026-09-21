@@ -189,9 +189,17 @@ document.addEventListener('DOMContentLoaded', () => {
     currentIndex = index;
     currentUsername = username;
 
+    if (!fullscreen || !svImg || !svVideo || !svDownload) {
+      const fallbackStory = stories[currentIndex];
+      if (fallbackStory?.url) {
+        window.open(fallbackStory.url, '_blank', 'noopener');
+      }
+      return;
+    }
+
     // Try to get profile pic
-    svAvatar.src = '';
-    svUsername.textContent = `@${username}`;
+    if (svAvatar) svAvatar.src = '';
+    if (svUsername) svUsername.textContent = `@${username}`;
 
     fullscreen.classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -203,7 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const story = stories[currentIndex];
     if (!story) return closeStoryViewer();
 
-    svTime.textContent = story.timestamp ? `🕐 ${formatDate(story.timestamp)}` : '';
+    if (svTime) svTime.textContent = story.timestamp ? `🕐 ${formatDate(story.timestamp)}` : '';
 
     // Media
     svImg.classList.add('hidden');
@@ -227,6 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderProgressBars() {
+    if (!progressBar) return;
     progressBar.innerHTML = '';
     stories.forEach((_, i) => {
       const seg = document.createElement('div');
@@ -240,6 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function startProgress(duration) {
+    if (!progressBar) return;
     const fills = progressBar.querySelectorAll('.story-progress-fill');
     const fill  = fills[currentIndex];
     if (!fill) return;
@@ -263,8 +273,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function clearProgress() {
     if (progressTimer) { clearTimeout(progressTimer); progressTimer = null; }
-    svVideo.pause();
-    svVideo.src = '';
+    if (svVideo) {
+      svVideo.pause();
+      svVideo.src = '';
+    }
   }
 
   function closeStoryViewer() {

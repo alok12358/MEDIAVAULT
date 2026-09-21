@@ -12,12 +12,41 @@ const { anonLimiter } = require('../middleware/rateLimit');
 router.get('/:username', anonLimiter, async (req, res) => {
   const { username } = req.params;
   const cleanUsername = username.replace(/^@/, '').trim();
+  let freeRes = null;
 
   // Method 1: Free Scraper
   try {
-    const freeRes = await freeScraper.scrapeStories(cleanUsername);
+    freeRes = await freeScraper.scrapeStories(cleanUsername);
     if (freeRes.success) {
+      const hasStories = Array.isArray(freeRes.stories) && freeRes.stories.length > 0;
+      const shouldTryApiFallback =
+        !hasStories &&
+        freeRes.requiresLogin &&
+        !freeRes.isPrivate &&
+        !freeRes.isRestricted;
+
+      if (!shouldTryApiFallback) {
       // Pass through ALL fields including requiresLogin, message, isPrivate, isRestricted
+        return res.json({
+          success: true,
+          stories: freeRes.stories || [],
+          count: (freeRes.stories || []).length,
+          requiresLogin: freeRes.requiresLogin || false,
+          isPrivate: freeRes.isPrivate || false,
+          isRestricted: freeRes.isRestricted || false,
+          message: freeRes.message || ''
+        });
+      }
+    }
+  } catch (err) {
+    console.warn('[Stories] Free scraper failed:', err.message);
+  }
+
+  // Method 2: Fallback to instagramAPI
+  const result = await instagramAPI.getStories(cleanUsername);
+
+  if (!result.success) {
+    if (freeRes && freeRes.success) {
       return res.json({
         success: true,
         stories: freeRes.stories || [],
@@ -28,14 +57,6 @@ router.get('/:username', anonLimiter, async (req, res) => {
         message: freeRes.message || ''
       });
     }
-  } catch (err) {
-    console.warn('[Stories] Free scraper failed:', err.message);
-  }
-
-  // Method 2: Fallback to instagramAPI
-  const result = await instagramAPI.getStories(cleanUsername);
-
-  if (!result.success) {
     return res.status(result.code || 500).json({ error: result.error });
   }
 
