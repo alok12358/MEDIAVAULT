@@ -148,18 +148,33 @@ function downloadLinuxYtDlp() {
   return _downloadingYtDlpPromise;
 }
 
+let cachedResolvedYtDlp = null;
+
 function getYtDlpPathSync() {
+  if (cachedResolvedYtDlp && fs.existsSync(cachedResolvedYtDlp)) {
+    return cachedResolvedYtDlp;
+  }
+
   // Windows
   if (isWindows) {
     const winBin = path.join(BIN_DIR, 'yt-dlp.exe');
-    if (fs.existsSync(winBin)) return winBin;
+    if (fs.existsSync(winBin)) {
+      cachedResolvedYtDlp = winBin;
+      return winBin;
+    }
     return 'yt-dlp.exe';
   }
 
   // Linux / Cloud / Lightsail
   // Step 0: Check standard system install paths
-  if (fs.existsSync('/usr/local/bin/yt-dlp')) return '/usr/local/bin/yt-dlp';
-  if (fs.existsSync('/usr/bin/yt-dlp')) return '/usr/bin/yt-dlp';
+  if (fs.existsSync('/usr/local/bin/yt-dlp')) {
+    cachedResolvedYtDlp = '/usr/local/bin/yt-dlp';
+    return cachedResolvedYtDlp;
+  }
+  if (fs.existsSync('/usr/bin/yt-dlp')) {
+    cachedResolvedYtDlp = '/usr/bin/yt-dlp';
+    return cachedResolvedYtDlp;
+  }
 
   // Step 1: If /tmp/yt-dlp exists and is valid (> 10MB standalone binary), use it
   if (fs.existsSync(TMP_YT_DLP)) {
@@ -167,6 +182,7 @@ function getYtDlpPathSync() {
       const stat = fs.statSync(TMP_YT_DLP);
       if (stat.size > 10000000) {
         try { fs.chmodSync(TMP_YT_DLP, 0o755); } catch (_) {}
+        cachedResolvedYtDlp = TMP_YT_DLP;
         return TMP_YT_DLP;
       }
     } catch (_) {}
@@ -180,6 +196,7 @@ function getYtDlpPathSync() {
       if (stat.size > 10000000) {
         fs.copyFileSync(repoBin, TMP_YT_DLP);
         fs.chmodSync(TMP_YT_DLP, 0o755);
+        cachedResolvedYtDlp = TMP_YT_DLP;
         return TMP_YT_DLP;
       }
     } catch (_) {}
@@ -189,7 +206,8 @@ function getYtDlpPathSync() {
   try {
     const test = spawnSync('which', ['yt-dlp']);
     if (test.status === 0 && test.stdout.toString().trim()) {
-      return test.stdout.toString().trim();
+      cachedResolvedYtDlp = test.stdout.toString().trim();
+      return cachedResolvedYtDlp;
     }
   } catch (_) {}
 

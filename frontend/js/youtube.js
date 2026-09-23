@@ -455,12 +455,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const rawTitle = currentVideo?.title || 'YouTube_Video';
     const filename = buildMediaVaultFilename(rawTitle, q.label || q.formatId, isAudio, ext);
 
-    const url = currentVideo?.resolvedUrl || currentVideo?.webpageUrl || urlInput.value.trim();
+    const isRangeEligibleVideo = isFormatRangeEligible(q);
+
+    const targetUrl = currentVideo?.webpageUrl || urlInput?.value.trim() || '';
     const qs = new URLSearchParams({
-      url,
+      url: targetUrl,
       type: isAudio ? 'audio' : 'video',
       title: rawTitle,
       ...(q.formatId ? { formatId: q.formatId } : {}),
+      ...(isRangeEligibleVideo ? { rangeFetch: '1' } : {}),
     });
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
 
@@ -481,6 +484,33 @@ document.addEventListener('DOMContentLoaded', () => {
     const labelEl = document.getElementById('selected-label');
     if (infoEl) infoEl.style.display = 'block';
     if (labelEl) labelEl.textContent = `${cleanLabel} — ⚡ Instant Direct Browser Stream (${filename})`;
+  }
+
+  /* ════════════════════════════════════════════════════════════
+     RANGE ENGINE CLIENT ELIGIBILITY HELPER
+  ════════════════════════════════════════════════════════════ */
+  const SUPPORTED_RANGE_CLIENT_ITAGS = new Set(['22', '136', '137', '298', '299', '302', '303']);
+  const SUPPORTED_RANGE_CLIENT_LABELS = new Set(['720p', '1080p', '720p_instant', '1080p_instant', '720', '1080']);
+
+  function isFormatRangeEligible(q) {
+    if (!q || typeof q !== 'object') return false;
+    const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
+    if (isAudio) return false;
+
+    // 1. Direct backend confirmation if available
+    if (q.rangeEligible === true) return true;
+    if (q.rangeEligible === false) return false;
+
+    // 2. Safe client-side format parsing fallback
+    const fmt = String(q.formatId || '').trim().toLowerCase();
+    if (!fmt || fmt === 'mp3_best' || fmt === 'audio' || fmt === 'default') return false;
+    if (SUPPORTED_RANGE_CLIENT_LABELS.has(fmt)) return true;
+
+    const primarySelector = fmt.split('/')[0].trim();
+    const parts = primarySelector.split('+');
+    const videoPart = parts[0].trim();
+
+    return SUPPORTED_RANGE_CLIENT_ITAGS.has(videoPart) || SUPPORTED_RANGE_CLIENT_LABELS.has(videoPart);
   }
 
   /* ════════════════════════════════════════════════════════════
@@ -529,12 +559,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const rawTitle = currentVideo.title || 'YouTube_Video';
     const filename = buildMediaVaultFilename(rawTitle, q.label || q.formatId, isAudio, ext);
 
-    const url = currentVideo.resolvedUrl || currentVideo.webpageUrl || urlInput.value.trim();
+    const isRangeEligibleVideo = isFormatRangeEligible(q);
+
     const qs = new URLSearchParams({
       url,
       type: isAudio ? 'audio' : 'video',
       title: rawTitle,
       ...(q.formatId ? { formatId: q.formatId } : {}),
+      ...(isRangeEligibleVideo ? { rangeFetch: '1' } : {}),
     });
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
     const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();

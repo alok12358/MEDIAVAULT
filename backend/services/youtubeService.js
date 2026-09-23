@@ -98,17 +98,19 @@ function getProxyArgs() {
  */
 function rotateWarpIp() {
   if (process.platform === 'linux') {
-    try {
-      const { execSync } = require('child_process');
-      execSync('warp-cli --accept-tos disconnect >/dev/null 2>&1 || true; warp-cli --accept-tos connect >/dev/null 2>&1 || true', { timeout: 3000 });
-      console.log('[YouTube Service] 🔄 Rotated Cloudflare WARP IP to bypass bot detection');
-      return true;
-    } catch (e) {
-      console.warn('[YouTube Service] ⚠️ WARP IP rotation warning:', e.message);
-      return false;
-    }
+    return new Promise((resolve) => {
+      const { exec } = require('child_process');
+      exec('warp-cli --accept-tos disconnect >/dev/null 2>&1 || true; warp-cli --accept-tos connect >/dev/null 2>&1 || true', { timeout: 3000 }, (err) => {
+        if (err) {
+          console.warn('[YouTube Service] ⚠️ WARP IP rotation warning:', err.message);
+          return resolve(false);
+        }
+        console.log('[YouTube Service] 🔄 Rotated Cloudflare WARP IP to bypass bot detection');
+        resolve(true);
+      });
+    });
   }
-  return false;
+  return Promise.resolve(false);
 }
 
 /**
@@ -336,6 +338,9 @@ function extractVideoId(url) {
     const raw = clean.startsWith('//') ? 'https:' + clean : (clean.startsWith('http') ? clean : 'https://' + clean);
     const parsed = new URL(raw);
     const host = parsed.hostname.toLowerCase();
+    const isYtHost = host === 'youtu.be' || host.endsWith('.youtu.be') ||
+                     host === 'youtube.com' || host.endsWith('.youtube.com') ||
+                     host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com');
 
     if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
       const id = parsed.pathname.replace(/^\/+/, '').split('/')[0].split(/[?#]/)[0];
@@ -373,16 +378,21 @@ function extractVideoId(url) {
         if (m) return m[1];
       }
     }
+
+    // If it is a valid URL with a hostname that is NOT a YouTube domain, do not extract
+    if (!isYtHost && parsed.hostname) {
+      return null;
+    }
   } catch (_) {}
 
   // 2. Regex fallback (handles share text, dirty inputs, missing protocols)
-  const shortMatch = clean.match(/youtu\.be\/([\w-]{11})/i);
+  const shortMatch = clean.match(/(?:^|[^a-zA-Z0-9.-])youtu\.be\/([\w-]{11})/i);
   if (shortMatch) return shortMatch[1];
 
-  const standardMatch = clean.match(/(?:youtube\.com|youtube-nocookie\.com)\/(?:(?:watch\?[^#\s"']*?[?&]v=|watch\?v=|shorts\/|live\/|embed\/|v\/))([\w-]{11})/i);
+  const standardMatch = clean.match(/(?:^|[^a-zA-Z0-9.-])(?:(?:[a-zA-Z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com))\/(?:(?:watch\?[^#\s"']*?[?&]v=|watch\?v=|shorts\/|live\/|embed\/|v\/))([\w-]{11})/i);
   if (standardMatch) return standardMatch[1];
 
-  if (/(?:youtube\.com|youtu\.be)/i.test(clean)) {
+  if (/(?:^|[^a-zA-Z0-9.-])(?:(?:[a-zA-Z0-9-]+\.)*(?:youtube\.com|youtu\.be))/i.test(clean)) {
     const anyV = clean.match(/[?&]v=([\w-]{11})/i);
     if (anyV) return anyV[1];
     const anyPath = clean.match(/(?:shorts|live|embed|v)\/([\w-]{11})/i);
@@ -601,7 +611,7 @@ function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
         // If bot detection or sign-in challenge encountered, rotate WARP IP and retry!
         if (!isUnavailable && (errLower.includes('bot') || errLower.includes('sign in'))) {
           console.log('[YouTube] Bot challenge encountered. Rotating WARP IP and retrying...');
-          rotateWarpIp();
+          await rotateWarpIp();
           const retryAfterRotate = await fetchVideoInfoInternal(url, clientAttempt, false);
           if (retryAfterRotate && retryAfterRotate.success) {
             return safeResolve(retryAfterRotate);
@@ -701,12 +711,17 @@ function extractQualities(formats) {
       .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
 
     const progressive = (formats || [])
-      .filter(f => f.vcodec !== 'none' && f.acodec !== 'none' && f.height === targetH)[0];
+      .filter(f => f.vcodec !== 'none' && f.acodec !== 'none' && f.height === targetH &&
+        (f.ext === 'mp4' || (f.container && f.container.includes('mp4'))) &&
+        (!f.vcodec || f.vcodec.startsWith('avc1') || f.vcodec.startsWith('h264'))
+      )[0];
 
     if (dashMatch || progressive) {
       seenLabels.add(label);
-      const best = dashMatch || progressive;
-      const formatId = dashMatch ? `${best.format_id}+bestaudio` : `${best.format_id}`;
+      // Prefer compatible progressive format (e.g. format 22 for 720p) if present and valid; otherwise use DASH
+      const best = (progressive && (targetH === 720 || targetH === 360)) ? progressive : (dashMatch || progressive);
+      const isProgressiveChoice = best === progressive;
+      const formatId = isProgressiveChoice ? `${best.format_id}` : (dashMatch ? `${best.format_id}+bestaudio` : `${best.format_id}`);
       const sizeBytes = best.filesize || best.filesize_approx;
 
       qualities.push({
@@ -717,6 +732,7 @@ function extractQualities(formats) {
         type: 'video',
         size: formatBytes(sizeBytes),
         ext: 'mp4',
+        rangeEligible: isRangeEngineEligible(formatId, 'video'),
       });
     }
   }
@@ -743,6 +759,7 @@ function extractQualities(formats) {
         isInstant: true,
         size: null,
         ext: 'mp4',
+        rangeEligible: isRangeEngineEligible(tier.label, 'video'),
       });
     }
   }
@@ -1035,8 +1052,20 @@ function formatDuration(seconds) {
 function isYouTubeUrl(url) {
   if (!url || typeof url !== 'string') return false;
   const clean = cleanInputString(url);
+  try {
+    const raw = clean.startsWith('//') ? 'https:' + clean : (clean.startsWith('http') ? clean : 'https://' + clean);
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    const isYtHost = host === 'youtube.com' || host.endsWith('.youtube.com') ||
+                     host === 'youtu.be' || host.endsWith('.youtu.be') ||
+                     host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com');
+    if (!isYtHost) return false;
+  } catch (_) {
+    const ytDomainPattern = /(?:^|[^a-zA-Z0-9.-])(?:[a-zA-Z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)(?:[:/]|$)/i;
+    if (!ytDomainPattern.test(clean)) return false;
+  }
   if (extractVideoId(clean)) return true;
-  if (/(?:youtube\.com|youtu\.be)\/clip\/[\w-]+/i.test(clean)) return true;
+  if (/(?:^|[^a-zA-Z0-9.-])(?:(?:[a-zA-Z0-9-]+\.)*(?:youtube\.com|youtu\.be))\/clip\/[\w-]+/i.test(clean)) return true;
   return false;
 }
 
@@ -1096,6 +1125,71 @@ function buildFormatSelector(formatId, isAudio) {
   return `${formatId}+${aacAudio}/${formatId}`;
 }
 
+const SUPPORTED_RANGE_VIDEO_ITAGS = new Set([
+  '22',   // 720p progressive MP4
+  '136',  // 720p DASH video
+  '137',  // 1080p DASH video
+  '298',  // 720p60 DASH video
+  '299',  // 1080p60 DASH video
+  '302',  // 720p60 HFR
+  '303',  // 1080p60 HFR
+]);
+
+const SUPPORTED_RANGE_LABELS = new Set([
+  '720p',
+  '720p_instant',
+  '1080p',
+  '1080p_instant',
+  '720',
+  '1080',
+]);
+
+function isRangeEngineEligible(formatId, type = 'video') {
+  if (type === 'audio') return false;
+  if (!formatId || typeof formatId !== 'string') return false;
+
+  const clean = formatId.trim().toLowerCase();
+  if (!clean || clean === 'mp3_best' || clean === 'audio' || clean === 'default') return false;
+
+  // If clean is a known label
+  if (SUPPORTED_RANGE_LABELS.has(clean)) return true;
+
+  // Parse composite selectors like "136+bestaudio", "137+140", "136"
+  const primarySelector = clean.split('/')[0].trim();
+  const parts = primarySelector.split('+');
+  const videoPart = parts[0].trim();
+
+  if (SUPPORTED_RANGE_VIDEO_ITAGS.has(videoPart)) {
+    return true;
+  }
+
+  if (SUPPORTED_RANGE_LABELS.has(videoPart)) {
+    return true;
+  }
+
+  return false;
+}
+
+function isValidGoogleVideoUrl(urlStr) {
+  if (!urlStr || typeof urlStr !== 'string') return false;
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const hostname = parsed.hostname.toLowerCase();
+    return hostname === 'googlevideo.com' || hostname.endsWith('.googlevideo.com');
+  } catch (_) {
+    return false;
+  }
+}
+
+function isValidStreamEntry(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  if (!isValidGoogleVideoUrl(entry.videoUrl)) return false;
+  if (entry.audioUrl && !isValidGoogleVideoUrl(entry.audioUrl)) return false;
+  if (ytStreamCache && ytStreamCache.isExpired(entry)) return false;
+  return true;
+}
+
 /**
  * Warm stream cache from formats array extracted by yt-dlp --dump-json
  */
@@ -1107,49 +1201,93 @@ function warmStreamCacheFromFormats(videoId, formats) {
     .sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
   const bestAudio = audioFormats[0] || null;
 
-  // 720p
+  // 720p Progressive (format 22)
+  const p720 = formats
+    .filter(f => f && f.url && f.vcodec !== 'none' && f.acodec !== 'none' && (f.height === 720 || String(f.format_id) === '22'))[0];
+
+  // 720p DASH video
   const v720 = formats
-    .filter(f => f && f.url && f.vcodec !== 'none' && (f.height === 720 || (f.format_note && f.format_note.includes('720p'))))
+    .filter(f => f && f.url && f.vcodec !== 'none' && f.acodec === 'none' && (f.height === 720 || (f.format_note && f.format_note.includes('720p'))))
     .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
 
-  if (v720 && bestAudio) {
-    ytStreamCache.setStreamInfo(videoId, '720p', 'video', {
-      videoUrl: v720.url,
-      audioUrl: bestAudio.url,
-      videoItag: v720.format_id,
-      audioItag: bestAudio.format_id,
-    });
-    ytStreamCache.setStreamInfo(videoId, '720p_instant', 'video', {
-      videoUrl: v720.url,
-      audioUrl: bestAudio.url,
-      videoItag: v720.format_id,
-      audioItag: bestAudio.format_id,
-    });
+  // Cache all DASH formats that pair with bestAudio
+  if (bestAudio) {
+    for (const f of formats) {
+      if (!f || !f.url || f.vcodec === 'none' || f.acodec !== 'none') continue;
+      const itagStr = String(f.format_id);
+      if (SUPPORTED_RANGE_VIDEO_ITAGS.has(itagStr)) {
+        const entry = {
+          videoUrl: f.url,
+          audioUrl: bestAudio.url,
+          videoItag: itagStr,
+          audioItag: String(bestAudio.format_id),
+        };
+        ytStreamCache.setStreamInfo(videoId, `${itagStr}+bestaudio`, 'video', entry);
+        ytStreamCache.setStreamInfo(videoId, `${itagStr}+${bestAudio.format_id}`, 'video', entry);
+        ytStreamCache.setStreamInfo(videoId, itagStr, 'video', entry);
+      }
+    }
   }
 
-  // 1080p
+  if (v720 && bestAudio) {
+    const entry720 = {
+      videoUrl: v720.url,
+      audioUrl: bestAudio.url,
+      videoItag: String(v720.format_id),
+      audioItag: String(bestAudio.format_id),
+    };
+    ytStreamCache.setStreamInfo(videoId, '720p', 'video', entry720);
+    ytStreamCache.setStreamInfo(videoId, '720p_instant', 'video', entry720);
+    ytStreamCache.setStreamInfo(videoId, `${v720.format_id}+bestaudio`, 'video', entry720);
+    ytStreamCache.setStreamInfo(videoId, `${v720.format_id}+140`, 'video', entry720);
+    ytStreamCache.setStreamInfo(videoId, String(v720.format_id), 'video', entry720);
+  }
+
+  // If progressive format 22 exists, prefer it as 720p stream per Fix 6
+  if (p720) {
+    const entryProg720 = {
+      videoUrl: p720.url,
+      audioUrl: null,
+      videoItag: String(p720.format_id),
+      audioItag: null,
+    };
+    ytStreamCache.setStreamInfo(videoId, '22', 'video', entryProg720);
+    ytStreamCache.setStreamInfo(videoId, '720p_prog', 'video', entryProg720);
+    ytStreamCache.setStreamInfo(videoId, '720p', 'video', entryProg720);
+    ytStreamCache.setStreamInfo(videoId, '720p_instant', 'video', entryProg720);
+  }
+
+  // 1080p DASH video
   const v1080 = formats
     .filter(f => f && f.url && f.vcodec !== 'none' && (f.height === 1080 || (f.format_note && f.format_note.includes('1080p'))))
     .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
 
   if (v1080 && bestAudio) {
-    ytStreamCache.setStreamInfo(videoId, '1080p', 'video', {
+    const entry1080 = {
       videoUrl: v1080.url,
       audioUrl: bestAudio.url,
-      videoItag: v1080.format_id,
-      audioItag: bestAudio.format_id,
-    });
+      videoItag: String(v1080.format_id),
+      audioItag: String(bestAudio.format_id),
+    };
+    ytStreamCache.setStreamInfo(videoId, '1080p', 'video', entry1080);
+    ytStreamCache.setStreamInfo(videoId, '1080p_instant', 'video', entry1080);
+    ytStreamCache.setStreamInfo(videoId, `${v1080.format_id}+bestaudio`, 'video', entry1080);
+    ytStreamCache.setStreamInfo(videoId, `${v1080.format_id}+140`, 'video', entry1080);
+    ytStreamCache.setStreamInfo(videoId, String(v1080.format_id), 'video', entry1080);
   }
 
-  // 360p progressive
+  // 360p progressive (format 18)
   const p360 = formats
     .filter(f => f && f.url && f.vcodec !== 'none' && f.acodec !== 'none' && f.height === 360)[0];
   if (p360) {
-    ytStreamCache.setStreamInfo(videoId, '360p_instant', 'video', {
+    const entry360 = {
       videoUrl: p360.url,
       audioUrl: null,
-      videoItag: p360.format_id,
-    });
+      videoItag: String(p360.format_id),
+    };
+    ytStreamCache.setStreamInfo(videoId, '360p_instant', 'video', entry360);
+    ytStreamCache.setStreamInfo(videoId, '360p', 'video', entry360);
+    ytStreamCache.setStreamInfo(videoId, '18', 'video', entry360);
   }
 }
 
@@ -1161,11 +1299,37 @@ async function resolveStreamUrls(url, formatId, type = 'video') {
   const videoId = extractVideoId(url);
   if (!videoId) return null;
 
-  // 1. Check cache first
-  const cached = ytStreamCache ? ytStreamCache.getStreamInfo(videoId, formatId, type) : null;
-  if (cached && cached.videoUrl) {
-    console.log(`[YouTube StreamCache] ⚡ Cache HIT for ${videoId}:${formatId}`);
-    return cached;
+  // 1. Check cache first with candidate keys
+  if (ytStreamCache) {
+    const candidateKeys = [formatId];
+    if (formatId) {
+      const cleanFmt = String(formatId).trim().toLowerCase();
+      const primary = cleanFmt.split('/')[0].trim();
+      const videoPart = primary.split('+')[0].trim();
+
+      if (videoPart) {
+        candidateKeys.push(`${videoPart}+bestaudio`);
+        candidateKeys.push(videoPart);
+        candidateKeys.push(`${videoPart}+140`);
+      }
+
+      if (['22', '136', '298', '302'].includes(videoPart) || cleanFmt.includes('720')) {
+        candidateKeys.push('720p', '720p_instant', '22', '720p_prog', '136+bestaudio', '298+bestaudio', '136', '298');
+      } else if (['137', '299', '303'].includes(videoPart) || cleanFmt.includes('1080')) {
+        candidateKeys.push('1080p', '1080p_instant', '137+bestaudio', '299+bestaudio', '137', '299');
+      } else if (['18'].includes(videoPart) || cleanFmt.includes('360')) {
+        candidateKeys.push('360p_instant', '360p', '18');
+      }
+    }
+
+    for (const key of candidateKeys) {
+      if (!key) continue;
+      const cached = ytStreamCache.getStreamInfo(videoId, key, type);
+      if (cached && isValidStreamEntry(cached)) {
+        console.log(`[YouTube StreamCache] ⚡ Cache HIT for ${videoId}:${key} (requested: ${formatId})`);
+        return cached;
+      }
+    }
   }
 
   // 2. Resolve via fast yt-dlp -g
@@ -1190,13 +1354,13 @@ async function resolveStreamUrls(url, formatId, type = 'video') {
     let stdout = '';
     let stderr = '';
 
-    proc.stdout.on('data', d => { stdout += d.toString(); });
-    proc.stderr.on('data', d => { stderr += d.toString(); });
-
     const timeout = setTimeout(() => {
       try { proc.kill('SIGKILL'); } catch (_) {}
       resolve(null);
     }, 20000);
+
+    proc.stdout.on('data', d => { stdout += d.toString(); });
+    proc.stderr.on('data', d => { stderr += d.toString(); });
 
     proc.on('close', (code) => {
       clearTimeout(timeout);
@@ -1253,22 +1417,20 @@ async function streamMediaToResponse(url, formatId = null, type = 'video', res, 
   } catch (_) {}
 
   const isAudio = type === 'audio' || formatId === 'mp3_best';
-  const isRangeFetchEnabled = (process.env.YOUTUBE_RANGE_FETCH_ENABLED === 'true') || (options && options.rangeFetch);
-  const isEligibleFormat = !isAudio && (
-    String(formatId).includes('720') ||
-    String(formatId).includes('1080') ||
-    String(formatId) === '22'
-  );
+  const isRangeFetchDisabled = process.env.YOUTUBE_RANGE_FETCH_ENABLED === 'false';
+  const isEligibleFormat = isRangeEngineEligible(formatId, type);
+  const isRangeFetchEnabled = !isRangeFetchDisabled && isEligibleFormat;
+  const shouldRunRangeEngine = isRangeFetchEnabled || (!isRangeFetchDisabled && options && options.rangeFetch && isEligibleFormat);
 
-  // High-performance Range Fetcher for 720p / 1080p DASH
-  if (isRangeFetchEnabled && isEligibleFormat && rangeStreamer) {
+  // High-performance Range Fetcher for 720p / 1080p DASH & progressive formats
+  if (shouldRunRangeEngine && rangeStreamer) {
     try {
       console.log(`[YouTube Range Engine] ⚡ Launching Range-Streamer for ${formatId || 'default'} (${filename})...`);
       const streamInfo = await resolveStreamUrls(url, formatId, type);
-      if (streamInfo && streamInfo.videoUrl && streamInfo.audioUrl) {
+      if (streamInfo && streamInfo.videoUrl) {
         const result = await rangeStreamer.streamWithRangeMux({
           videoUrl: streamInfo.videoUrl,
-          audioUrl: streamInfo.audioUrl,
+          audioUrl: streamInfo.audioUrl || null,
           res,
           filename,
           contentType: 'video/mp4',
@@ -1471,7 +1633,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
         const errLower = (stderr || '').toLowerCase();
         if (errLower.includes('bot') || errLower.includes('sign in')) {
           console.log('[YouTube Stream] Bot challenge encountered during stream. Rotating WARP IP and retrying...');
-          rotateWarpIp();
+          await rotateWarpIp();
           try {
             const retryRotated = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
             return resolve(retryRotated);
@@ -1757,4 +1919,10 @@ module.exports = {
   rangeStreamer,
   resolveCookiesFile,
   getProxyArgs,
+  isRangeEngineEligible,
+  isValidGoogleVideoUrl,
+  isValidStreamEntry,
+  extractQualities,
+  warmStreamCacheFromFormats,
+  rotateWarpIp,
 };

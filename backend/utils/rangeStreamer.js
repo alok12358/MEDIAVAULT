@@ -191,7 +191,7 @@ function streamWithRangeMux(opts) {
   } = opts;
 
   return new Promise(async (resolve, reject) => {
-    if (!videoUrl || !audioUrl || !res) {
+    if (!videoUrl || !res) {
       return reject(new Error('Missing required parameters for streamWithRangeMux'));
     }
 
@@ -205,9 +205,9 @@ function streamWithRangeMux(opts) {
 
     // 1. Resolve content lengths
     const vClen = parseInt(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const aClen = parseInt(audioUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
+    const aClen = audioUrl ? parseInt(audioUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10) : null;
 
-    if (!vClen || !aClen) {
+    if (!vClen || (audioUrl && !aClen)) {
       return reject(new Error('Could not parse clen for video or audio stream'));
     }
 
@@ -269,7 +269,7 @@ function streamWithRangeMux(opts) {
               'Accept-Ranges': 'bytes',
             });
             await streamRangeToSocket(videoUrl, vClen, clientRes, chunkSize, proxy, abortController.signal, 'VIDEO');
-          } else if (req.url === '/audio') {
+          } else if (req.url === '/audio' && audioUrl && aClen) {
             clientRes.writeHead(200, {
               'Content-Type': 'audio/mp4',
               'Content-Length': aClen,
@@ -294,7 +294,7 @@ function streamWithRangeMux(opts) {
         '-hide_banner',
         '-y',
         '-i', `http://127.0.0.1:${port}/video`,
-        '-i', `http://127.0.0.1:${port}/audio`,
+        ...(audioUrl ? ['-i', `http://127.0.0.1:${port}/audio`] : []),
         '-c', 'copy',
         '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
         '-f', 'mp4',
@@ -303,10 +303,20 @@ function streamWithRangeMux(opts) {
 
       ffmpegProc = spawn(ffmpegBin, ffmpegArgs);
 
+      // Fix 5: Send HTTP response headers immediately once session is established
+      sendClientHeadersOnce();
+
       ffmpegProc.stdout.on('data', (chunk) => {
-        sendClientHeadersOnce();
         bytesSentToClient += chunk.length;
-        res.write(chunk);
+        const canContinue = res.write(chunk);
+        if (!canContinue && ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.pause === 'function') {
+          ffmpegProc.stdout.pause();
+          res.once('drain', () => {
+            if (ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.resume === 'function') {
+              ffmpegProc.stdout.resume();
+            }
+          });
+        }
       });
 
       let ffmpegStderr = '';
