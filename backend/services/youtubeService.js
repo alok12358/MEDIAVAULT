@@ -924,7 +924,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     // progressive) and DASH 720p from the default web client through WARP.
     // Falls back to default then mweb if android also fails.
     const clientProfiles = process.platform === 'linux'
-      ? ['android', 'default', 'mweb']
+      ? (isAudio ? ['default', 'mweb'] : ['android', 'default', 'mweb'])
       : ['default', 'mweb'];
     const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
@@ -1148,7 +1148,7 @@ function isYouTubeUrl(url) {
 
 function buildFormatSelector(formatId, isAudio) {
   if (isAudio) {
-    return 'bestaudio[ext=m4a]/bestaudio/140/251/best';
+    return 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/140/251/ba';
   }
   const aacAudio = '(140/bestaudio[ext=m4a]/bestaudio)';
   if (!formatId) {
@@ -1585,12 +1585,13 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
   const cookiesFile = useCookies ? resolveCookiesFile() : null;
 
-  // On Linux/production, try android client FIRST — it uses different CDN URLs that
+  // On Linux/production, try android client FIRST for video — it uses different CDN URLs that
   // don't require PO tokens, bypassing the CDN rejection that blocks format 22 (720p
   // progressive) and DASH 720p from the default web client through WARP.
+  // For audio, use default web client first because Android client excludes DASH audio (SABR).
   // Falls back to default then mweb if android also fails.
   const clientProfiles = process.platform === 'linux'
-    ? ['android', 'default', 'mweb']
+    ? (isAudio ? ['default', 'mweb'] : ['android', 'default', 'mweb'])
     : ['default', 'mweb'];
   const selectedProfile = clientProfiles[clientAttempt] || 'default';
 
@@ -1622,7 +1623,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   ];
 
   if (isAudio) {
-    args.push('-f', formatSelector, '-x', '--audio-format', 'mp3', '--audio-quality', '0', '-o', '-');
+    args.push('-f', formatSelector, '-o', '-');
   } else if (is4K) {
     args.push('-f', formatSelector, '--merge-output-format', 'mkv', '-o', '-');
   } else {
@@ -1640,6 +1641,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
 
   return new Promise((resolve, reject) => {
     let proc;
+    let ffmpegProc = null;
     const activeProxy = getProxyUrl();
     const spawnEnv = {
       ...process.env,
@@ -1663,21 +1665,26 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     }
 
     const killProc = () => {
-      if (!proc || proc.exitCode !== null) return;
-      try {
-        if (!isWindows && proc.pid) {
-          process.kill(-proc.pid, 'SIGKILL');
-        } else {
-          proc.kill('SIGKILL');
+      if (proc && proc.exitCode === null) {
+        try {
+          if (!isWindows && proc.pid) {
+            process.kill(-proc.pid, 'SIGKILL');
+          } else {
+            proc.kill('SIGKILL');
+          }
+        } catch (_) {
+          try { proc.kill('SIGKILL'); } catch (_) {}
         }
-      } catch (_) {
-        try { proc.kill('SIGKILL'); } catch (_) {}
+      }
+      if (ffmpegProc && ffmpegProc.exitCode === null) {
+        try { ffmpegProc.kill('SIGKILL'); } catch (_) {}
       }
     };
 
     let headersSent = false;
     let bytesSent = 0;
     let stderr = '';
+    let finished = false;
 
     function sendHeadersOnce() {
       if (headersSent || res.headersSent) return;
@@ -1706,12 +1713,80 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       }
     }
 
-    // High performance live streaming: pipe chunks directly into res as soon as yt-dlp produces them
-    proc.stdout.on('data', (chunk) => {
-      sendHeadersOnce();
-      bytesSent += chunk.length;
-      res.write(chunk);
-    });
+    const finishStream = (err = null) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      res.removeListener('close', onCloseHandler);
+      if (err) {
+        killProc();
+        return reject(err);
+      }
+      if (headersSent && bytesSent > 0) {
+        res.end();
+        return resolve({ streamed: true, bytesSent });
+      }
+      killProc();
+      reject(new Error(stderr.trim().split('\n').slice(-2).join(' ') || 'Process ended without outputting media bytes'));
+    };
+
+    if (isAudio) {
+      // Pipe raw audio stream from yt-dlp into FFmpeg transcoder to produce genuine MPEG Layer III MP3
+      const ffmpegArgs = [
+        '-loglevel', 'error',
+        '-i', 'pipe:0',
+        '-vn',
+        '-c:a', 'libmp3lame',
+        '-b:a', '320k',
+        '-id3v2_version', '3',
+        '-f', 'mp3',
+        'pipe:1',
+      ];
+      try {
+        ffmpegProc = spawn(ffmpegBin, ffmpegArgs);
+      } catch (fErr) {
+        killProc();
+        return reject(fErr);
+      }
+
+      ffmpegProc.stdin.on('error', () => {});
+      proc.stdout.on('error', () => {});
+      proc.stdout.pipe(ffmpegProc.stdin);
+      proc.stdout.on('end', () => {
+        try { ffmpegProc.stdin.end(); } catch (_) {}
+      });
+
+      ffmpegProc.stderr.on('data', (d) => {
+        stderr += d.toString();
+      });
+
+      ffmpegProc.stdout.on('data', (chunk) => {
+        sendHeadersOnce();
+        bytesSent += chunk.length;
+        res.write(chunk);
+      });
+
+      ffmpegProc.on('error', (err) => {
+        console.warn('[YouTube Stream] FFmpeg spawn error:', err.message);
+        if (!headersSent) finishStream(err);
+      });
+
+      ffmpegProc.on('close', (fCode) => {
+        console.log(`[YouTube Stream] FFmpeg MP3 process completed (code: ${fCode}, bytesSent: ${bytesSent})`);
+        if (headersSent && bytesSent > 0) {
+          finishStream();
+        } else if (!headersSent) {
+          finishStream(new Error(stderr.trim().split('\n').slice(-2).join(' ') || 'FFmpeg MP3 transcode failed'));
+        }
+      });
+    } else {
+      // High performance live video streaming: pipe chunks directly into res as soon as yt-dlp produces them
+      proc.stdout.on('data', (chunk) => {
+        sendHeadersOnce();
+        bytesSent += chunk.length;
+        res.write(chunk);
+      });
+    }
 
     proc.stderr.on('data', (d) => {
       stderr += d.toString();
@@ -1719,7 +1794,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
 
     // Cleanup process immediately if user aborts or browser closes download
     const onCloseHandler = () => {
-      if (proc && proc.exitCode === null) {
+      if ((proc && proc.exitCode === null) || (ffmpegProc && ffmpegProc.exitCode === null)) {
         console.log('[YouTube Stream] Connection closed by client, terminating process group.');
         killProc();
       }
@@ -1730,7 +1805,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       if (bytesSent === 0 && proc.exitCode === null) {
         console.warn('[YouTube Stream] Timeout waiting for first data chunk.');
         killProc();
-        reject(new Error('Streaming timed out before data could be transferred.'));
+        finishStream(new Error('Streaming timed out before data could be transferred.'));
       }
     }, 120000);
 
@@ -1738,15 +1813,16 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       clearTimeout(timeout);
       res.removeListener('close', onCloseHandler);
       console.warn('[YouTube Stream] Spawn error:', err.message);
-      if (!headersSent) reject(err);
+      if (!headersSent) finishStream(err);
     });
 
     proc.on('close', async (code) => {
-      clearTimeout(timeout);
-      res.removeListener('close', onCloseHandler);
       console.log(`[YouTube Stream] Process completed (code: ${code}, bytesSent: ${bytesSent})`);
 
       if (code !== 0 && !headersSent) {
+        killProc();
+        clearTimeout(timeout);
+        res.removeListener('close', onCloseHandler);
         const errLower = (stderr || '').toLowerCase();
         if (errLower.includes('bot') || errLower.includes('sign in')) {
           console.log('[YouTube Stream] Bot challenge encountered during stream. Rotating WARP IP and retrying...');
@@ -1779,11 +1855,8 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
         return reject(new Error(errSnippet));
       }
 
-      if (headersSent && bytesSent > 0) {
-        res.end();
-        resolve({ streamed: true, bytesSent });
-      } else {
-        reject(new Error(stderr.trim().split('\n').slice(-2).join(' ') || 'Process ended without outputting media bytes'));
+      if (!isAudio) {
+        finishStream();
       }
     });
   });
