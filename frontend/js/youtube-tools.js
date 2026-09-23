@@ -816,7 +816,7 @@
 
     // Optional URL fetcher
     if (urlFetchBtn && urlInput) {
-      urlFetchBtn.addEventListener('click', async () => {
+      const handleLoadViews = async () => {
         const val = urlInput.value.trim();
         const vid = extractVideoId(val);
         if (!vid) {
@@ -828,23 +828,41 @@
         urlFetchBtn.textContent = 'Fetching...';
 
         try {
-          const res = await fetch(`/api/youtube/info?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + vid)}`);
+          const canonical = `https://www.youtube.com/watch?v=${vid}`;
+          const res = await fetch(`/api/youtube/tools/metadata?url=${encodeURIComponent(canonical)}`);
           const data = await res.json();
-          urlFetchBtn.disabled = false;
-          urlFetchBtn.textContent = 'Load Views';
 
-          if (res.ok && data.viewCount) {
-            const v = parseInt(data.viewCount, 10);
+          if (res.ok && data.success && data.metadata) {
+            const rawViews = data.metadata.viewCount;
+            const v = typeof rawViews === 'number' ? rawViews : parseInt(rawViews, 10);
+
             if (!isNaN(v) && v > 0) {
+              if (viewsInput.max && v > parseInt(viewsInput.max, 10)) {
+                viewsInput.max = v;
+              }
               viewsInput.value = v;
               viewsSlider.value = Math.min(v, parseInt(viewsSlider.max, 10));
               calculateRevenue();
               if (window.showToast) window.showToast(`Loaded ${formatNumber(v)} views from video!`, 'success');
+            } else {
+              if (window.showToast) window.showToast('No public view count available for this video', 'warning');
             }
+          } else {
+            if (window.showToast) window.showToast(data.error || 'Could not retrieve video views', 'error');
           }
         } catch (_) {
+          if (window.showToast) window.showToast('Failed to fetch video views. Please check connection.', 'error');
+        } finally {
           urlFetchBtn.disabled = false;
           urlFetchBtn.textContent = 'Load Views';
+        }
+      };
+
+      urlFetchBtn.addEventListener('click', handleLoadViews);
+      urlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleLoadViews();
         }
       });
     }
