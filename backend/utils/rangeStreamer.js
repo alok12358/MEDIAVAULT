@@ -204,8 +204,8 @@ function streamWithRangeMux(opts) {
     let bytesSentToClient = 0;
 
     // 1. Resolve content lengths
-    const vClen = parseInt(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const aClen = audioUrl ? parseInt(audioUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10) : null;
+    const vClen = opts.videoClen || parseInt(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
+    const aClen = audioUrl ? (opts.audioClen || parseInt(audioUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10)) : null;
 
     if (!vClen || (audioUrl && !aClen)) {
       return reject(new Error('Could not parse clen for video or audio stream'));

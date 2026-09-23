@@ -547,7 +547,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return `MediaVault_${clean}_${qTag}.${ext}`;
   }
 
-  function triggerInstantDownload(q) {
+  function triggerInstantDownload(q, options = {}) {
     if (!currentVideo || !q) {
       showToast('Please select a quality format first', 'warning');
       return;
@@ -561,8 +561,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const isRangeEligibleVideo = isFormatRangeEligible(q);
 
+    const targetUrl = currentVideo.webpageUrl || (urlInput ? urlInput.value.trim() : '') || '';
     const qs = new URLSearchParams({
-      url,
+      url: targetUrl,
       type: isAudio ? 'audio' : 'video',
       title: rawTitle,
       ...(q.formatId ? { formatId: q.formatId } : {}),
@@ -573,9 +574,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 1. High-Impact Button Loading State
     if (dlBtn) {
-      dlBtn.style.pointerEvents = 'none';
       dlBtn.style.opacity = '0.95';
-      dlBtn.innerHTML = `<span class="yt-spin-circle"></span><span>⚡ Preparing ${cleanLabel} Stream...</span>`;
+      dlBtn.innerHTML = `<span class="yt-spin-circle"></span><span>⚡ Starting ${cleanLabel} Download...</span>`;
     }
 
     // 2. High-Tech Status Card below the button
@@ -593,7 +593,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="yt-status-row">
         <div class="yt-status-title">
           <span class="yt-pulse-indicator"></span>
-          <span>⚡ High-Speed ${cleanLabel} Stream Preparing...</span>
+          <span>⚡ High-Speed ${cleanLabel} Stream Initiating...</span>
         </div>
         <span class="yt-status-pct">Connecting...</span>
       </div>
@@ -605,16 +605,18 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
 
-    // 3. Native Top-Level Download Navigation (Reliable across 100% of Android, iOS, Chrome, Safari, Edge)
-    try {
-      window.location.assign(downloadUrl);
-    } catch (_) {
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.setAttribute('download', filename);
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+    // 3. Programmatic Navigation fallback if not triggered via native anchor click
+    if (options && options.programmatic) {
+      try {
+        window.location.assign(downloadUrl);
+      } catch (_) {
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.setAttribute('download', filename);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
     }
 
     showToast(`⚡ Starting ${cleanLabel} download! Check your browser download tray ⬇️`, 'download', 6000);
@@ -658,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
       title: currentVideo.title,
       quality: q.label,
       thumbnailUrl: currentVideo.thumbnail,
-      mediaUrl: url,
+      mediaUrl: targetUrl,
       filename,
       ext,
       downloadedAt: new Date().toISOString(),
@@ -668,12 +670,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (dlBtn) {
     dlBtn.addEventListener('click', (e) => {
-      e.preventDefault();
       if (!currentVideo || !selectedQuality) {
+        e.preventDefault();
         showToast('Please select a quality format first', 'warning');
         return;
       }
-      triggerInstantDownload(selectedQuality);
+      // Allow native browser anchor download navigation directly (no preventDefault!)
+      // Trigger UI updates, toast, and history tracking asynchronously
+      triggerInstantDownload(selectedQuality, { programmatic: false });
     });
   }
 
