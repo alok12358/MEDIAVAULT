@@ -667,9 +667,18 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Please select a quality format first', 'warning');
         return;
       }
-      // Allow native browser anchor download navigation directly (no preventDefault!)
-      // Trigger UI updates, toast, and history tracking asynchronously
-      triggerInstantDownload(selectedQuality, { programmatic: false });
+
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (typeof window !== 'undefined' && window.innerWidth < 768);
+
+      if (!isMobile) {
+        // Desktop Chromium requires top-level window navigation for streaming attachment endpoints
+        // to reliably invoke the Chrome Download Manager. Prevent anchor default action to eliminate race.
+        e.preventDefault();
+        triggerInstantDownload(selectedQuality, { programmatic: true });
+      } else {
+        // Mobile browsers (Android/iOS) already handle native anchor clicks via OS download intent
+        triggerInstantDownload(selectedQuality, { programmatic: false });
+      }
     });
   }
 
