@@ -589,10 +589,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // 2. Defer visual button and status card DOM mutations so the browser's native anchor
     // default navigation dispatch completes uninterrupted on desktop Chromium
     setTimeout(() => {
-      // High-Impact Button Loading State
+      // High-Impact Button Loading State (truthful preparing state without premature 'Started' claim)
       if (dlBtn) {
         dlBtn.style.opacity = '0.95';
-        dlBtn.innerHTML = `<span class="yt-spin-circle"></span><span>⚡ Starting ${cleanLabel} Download...</span>`;
+        dlBtn.innerHTML = `<span class="yt-spin-circle"></span><span>⏳ Preparing ${cleanLabel} Download...</span>`;
       }
 
       // High-Tech Status Card below the button
@@ -606,57 +606,45 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       statusBox.style.display = 'block';
+      statusBox.style.opacity = '1';
       statusBox.innerHTML = `
         <div class="yt-status-row">
           <div class="yt-status-title">
             <span class="yt-pulse-indicator"></span>
-            <span>⚡ High-Speed ${cleanLabel} Stream Initiating...</span>
+            <span>⏳ Preparing ${cleanLabel} Stream...</span>
           </div>
-          <span class="yt-status-pct">Connecting...</span>
+          <span class="yt-status-pct">Preparing...</span>
         </div>
         <div class="yt-status-track">
           <div class="yt-status-bar"></div>
         </div>
         <div class="yt-status-desc">
-          Merging video &amp; audio with <b>+faststart</b> (100% playable MP4). Your browser download will start automatically!
+          Processing stream with <b>+faststart</b> (100% playable). Higher qualities (1080p/MP3) may take a few seconds to prepare. Your browser download will start automatically!
         </div>
       `;
 
-      showToast(`⚡ Starting ${cleanLabel} download! Check your browser download tray ⬇️`, 'download', 6000);
+      showToast(`⏳ Preparing ${cleanLabel} download... Higher quality files may take a little longer. Check browser download tray when ready ⬇️`, 'download', 7000);
 
-      // Update UI when download triggers
+      // Gracefully restore button ready state after processing window (no premature success fabricated)
       setTimeout(() => {
         if (dlBtn) {
           dlBtn.style.pointerEvents = 'auto';
           dlBtn.style.opacity = '1';
-          dlBtn.innerHTML = `✅ Download Started! Click to Download Again`;
+          dlBtn.innerHTML = isAudio
+            ? `🎵 Download MP3 Audio (Click to Re-download)`
+            : `⚡ Download ${cleanLabel} (Click to Re-download)`;
         }
         if (statusBox) {
-          statusBox.innerHTML = `
-            <div class="yt-status-row">
-              <div class="yt-status-title" style="color:#10b981;">
-                <span>✅ <b>Download Initiated in Browser!</b></span>
-              </div>
-              <span class="yt-status-pct" style="color:#10b981;">Ready 100%</span>
-            </div>
-            <div class="yt-status-desc" style="color:#e2e8f0;">
-              Check your browser's top-right download icon (or notification bar on mobile).
-            </div>
-          `;
+          statusBox.style.transition = 'opacity 0.4s ease';
+          statusBox.style.opacity = '0';
           setTimeout(() => {
             if (statusBox) {
-              statusBox.style.transition = 'opacity 0.4s ease';
-              statusBox.style.opacity = '0';
-              setTimeout(() => {
-                if (statusBox) {
-                  statusBox.style.display = 'none';
-                  statusBox.style.opacity = '1';
-                }
-              }, 400);
+              statusBox.style.display = 'none';
+              statusBox.style.opacity = '1';
             }
-          }, 6000);
+          }, 400);
         }
-      }, 1500);
+      }, 12000);
     }, 50);
 
     // Save to history
