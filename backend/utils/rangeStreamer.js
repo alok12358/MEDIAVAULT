@@ -21,6 +21,7 @@ const { getFfmpegPath } = require('./binManager');
 
 const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks
 const CHUNK_TIMEOUT_MS = 25000; // 25s timeout per range chunk
+const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 3000; // 3s first-byte gate timeout to abort cleanly before headers
 
 function getActiveProxy() {
   return process.env.YOUTUBE_PROXY ||
@@ -187,6 +188,7 @@ function streamWithRangeMux(opts) {
     filename,
     contentType = 'video/mp4',
     chunkSize = DEFAULT_CHUNK_SIZE,
+    firstByteTimeoutMs = DEFAULT_FIRST_BYTE_TIMEOUT_MS,
     onHeadersReady,
   } = opts;
 
@@ -202,6 +204,7 @@ function streamWithRangeMux(opts) {
     let ephemeralServer = null;
     let headersSentToClient = false;
     let bytesSentToClient = 0;
+    let firstByteTimer = null;
 
     // 1. Resolve content lengths
     const vClen = opts.videoClen || parseInt(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
@@ -214,6 +217,11 @@ function streamWithRangeMux(opts) {
     const cleanup = () => {
       if (isCleanedUp) return;
       isCleanedUp = true;
+
+      if (firstByteTimer) {
+        clearTimeout(firstByteTimer);
+        firstByteTimer = null;
+      }
 
       abortController.abort();
 
@@ -303,10 +311,31 @@ function streamWithRangeMux(opts) {
 
       ffmpegProc = spawn(ffmpegBin, ffmpegArgs);
 
-      // Fix 5: Send HTTP response headers immediately once session is established
-      sendClientHeadersOnce();
+      // Requirement 2: Guarded first-byte timeout (default ~3000ms).
+      // If FFmpeg produces ZERO stdout bytes within this window, abort Range Engine
+      // cleanly without sending headers (res.headersSent remains false) so fallback can execute.
+      firstByteTimer = setTimeout(() => {
+        if (bytesSentToClient === 0 && !headersSentToClient && !res.headersSent) {
+          cleanup();
+          res.removeListener('close', onClientClose);
+          reject(new Error(`Range engine first-byte timeout (${firstByteTimeoutMs}ms)`));
+        }
+      }, firstByteTimeoutMs);
+      if (firstByteTimer.unref) firstByteTimer.unref();
 
+      // Requirement 1: First-Byte Gate
+      // Wait for FFmpeg stdout to produce the first actual media chunk.
+      // Send HTTP headers ONLY upon receiving this first chunk, write the chunk, and continue normal streaming.
       ffmpegProc.stdout.on('data', (chunk) => {
+        if (firstByteTimer) {
+          clearTimeout(firstByteTimer);
+          firstByteTimer = null;
+        }
+
+        if (!headersSentToClient && !res.headersSent) {
+          sendClientHeadersOnce();
+        }
+
         bytesSentToClient += chunk.length;
         const canContinue = res.write(chunk);
         if (!canContinue && ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.pause === 'function') {
@@ -327,7 +356,9 @@ function streamWithRangeMux(opts) {
       ffmpegProc.on('error', (err) => {
         cleanup();
         res.removeListener('close', onClientClose);
-        if (!headersSentToClient) reject(err);
+        if (!headersSentToClient && !res.headersSent) {
+          reject(err);
+        }
       });
 
       ffmpegProc.on('close', (code) => {
@@ -338,7 +369,7 @@ function streamWithRangeMux(opts) {
           try { res.end(); } catch (_) {}
           resolve({ bytesSent: bytesSentToClient, code });
         } else {
-          if (!headersSentToClient) {
+          if (!headersSentToClient && !res.headersSent) {
             reject(new Error(`FFmpeg exited with code ${code}: ${ffmpegStderr.slice(-300)}`));
           } else {
             try { res.end(); } catch (_) {}
@@ -349,7 +380,7 @@ function streamWithRangeMux(opts) {
     } catch (setupErr) {
       cleanup();
       res.removeListener('close', onClientClose);
-      if (!headersSentToClient) reject(setupErr);
+      if (!headersSentToClient && !res.headersSent) reject(setupErr);
     }
   });
 }
@@ -358,4 +389,5 @@ module.exports = {
   streamWithRangeMux,
   fetchRangeChunkCurl,
   probeContentLength,
+  DEFAULT_FIRST_BYTE_TIMEOUT_MS,
 };
