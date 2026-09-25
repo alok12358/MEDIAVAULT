@@ -21,7 +21,7 @@ const { getFfmpegPath } = require('./binManager');
 
 const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks
 const CHUNK_TIMEOUT_MS = 25000; // 25s timeout per range chunk
-const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 12000; // 12s first-byte gate timeout to abort cleanly before headers
+const DEFAULT_FIRST_BYTE_TIMEOUT_MS = process.platform === 'linux' ? 30000 : 12000; // 30s on Linux (WARP proxy is slow), 12s on Windows
 
 function getActiveProxy() {
   return process.env.YOUTUBE_PROXY ||
@@ -215,20 +215,20 @@ async function probeContentLength(url, proxy = null) {
 }
 
 /**
- * Streams range chunks to an HTTP client socket with adaptive sizing and lookahead prefetching.
- * Uses 512 KB chunk 0 for ultra-fast first-byte demuxing, followed by 4 MB payload chunks.
+ * Streams range chunks to an HTTP client socket with consistent chunk sizing and lookahead prefetching.
+ * Uses consistent chunk size (default 2 MB) to prevent overwhelming slow proxies like WARP.
  * A 1-chunk sliding window lookahead keeps network saturation continuous with strictly bounded memory (~4 MB).
  */
 async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abortSignal, label = 'STREAM') {
   let offset = 0;
   let chunkIndex = 0;
 
-  const probeSize = chunkSize && chunkSize < 512 * 1024 ? chunkSize : (512 * 1024);
-  const payloadSize = chunkSize && chunkSize < 512 * 1024 ? chunkSize : (4 * 1024 * 1024);
+  // Use consistent chunk size (default 2 MB). On production with WARP proxy,
+  // large adaptive chunks (4 MB) can overwhelm the slow proxy.
+  const effectiveChunkSize = chunkSize || DEFAULT_CHUNK_SIZE;
 
   function getChunkRange(currentOffset) {
-    const curSize = currentOffset === 0 ? probeSize : payloadSize;
-    const end = Math.min(currentOffset + curSize - 1, totalSize - 1);
+    const end = Math.min(currentOffset + effectiveChunkSize - 1, totalSize - 1);
     return { end, size: end - currentOffset + 1 };
   }
 
