@@ -1292,6 +1292,18 @@ function warmStreamCacheFromFormats(videoId, formats) {
   // Cache all DASH formats that pair with bestAudio
   if (bestAudio) {
     const audioClen = bestAudio.filesize || bestAudio.filesize_approx || parseInt(bestAudio.url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
+    const audioEntry = {
+      videoUrl: null,
+      audioUrl: bestAudio.url,
+      videoItag: null,
+      audioItag: String(bestAudio.format_id),
+      videoClen: null,
+      audioClen: audioClen || null,
+    };
+    ytStreamCache.setStreamInfo(videoId, 'mp3_best', 'audio', audioEntry);
+    ytStreamCache.setStreamInfo(videoId, 'audio', 'audio', audioEntry);
+    ytStreamCache.setStreamInfo(videoId, String(bestAudio.format_id), 'audio', audioEntry);
+
     for (const f of formats) {
       if (!f || !f.url || f.vcodec === 'none' || f.acodec !== 'none') continue;
       const itagStr = String(f.format_id);
@@ -1394,6 +1406,7 @@ function warmStreamCacheFromFormats(videoId, formats) {
 async function resolveStreamUrls(url, formatId, type = 'video') {
   const videoId = extractVideoId(url);
   if (!videoId) return null;
+  const isAudio = type === 'audio' || formatId === 'mp3_best';
 
   // 1. Check cache first with candidate keys
   if (ytStreamCache) {
@@ -1416,6 +1429,10 @@ async function resolveStreamUrls(url, formatId, type = 'video') {
       } else if (['18'].includes(videoPart) || cleanFmt.includes('360')) {
         candidateKeys.push('360p_instant', '360p', '18');
       }
+    }
+
+    if (isAudio || type === 'audio') {
+      candidateKeys.push('mp3_best', 'audio', '140', '251');
     }
 
     for (const key of candidateKeys) {
@@ -1449,7 +1466,6 @@ async function resolveStreamUrls(url, formatId, type = 'video') {
 
   // 2. Resolve via fast yt-dlp -g
   const ytdlpBin = getYtDlpPathSync();
-  const isAudio = type === 'audio' || formatId === 'mp3_best';
   const formatSelector = buildFormatSelector(formatId, isAudio);
 
   return new Promise((resolve) => {
@@ -1640,7 +1656,7 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
   console.log(`[YouTube Stream] ⚡ Launching live stream (${selectedProfile}, cookies: ${!!cookiesFile}): ${url} -> [stdout] (${formatSelector})`);
 
   return new Promise((resolve, reject) => {
-    let proc;
+    let proc = null;
     let ffmpegProc = null;
     const activeProxy = getProxyUrl();
     const spawnEnv = {
@@ -1655,13 +1671,26 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       } : {}),
     };
     const isWindows = process.platform === 'win32';
-    try {
-      proc = spawn(ytdlpBin, args, {
-        env: spawnEnv,
-        detached: !isWindows,
-      });
-    } catch (err) {
-      return reject(err);
+
+    // Check if pre-warmed Google Video audio URL exists for instantaneous FFmpeg streaming (<500ms TTFB)
+    let directAudioUrl = null;
+    if (isAudio && ytStreamCache) {
+      const videoId = extractVideoId(url);
+      const cached = videoId ? (ytStreamCache.getStreamInfo(videoId, formatId, 'audio') || ytStreamCache.getStreamInfo(videoId, 'mp3_best', 'audio') || ytStreamCache.getStreamInfo(videoId, 'audio', 'audio')) : null;
+      if (cached && cached.audioUrl && isValidGoogleVideoUrl(cached.audioUrl) && !ytStreamCache.isExpired(cached)) {
+        directAudioUrl = cached.audioUrl;
+      }
+    }
+
+    if (!directAudioUrl) {
+      try {
+        proc = spawn(ytdlpBin, args, {
+          env: spawnEnv,
+          detached: !isWindows,
+        });
+      } catch (err) {
+        return reject(err);
+      }
     }
 
     const killProc = () => {
@@ -1731,10 +1760,15 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     };
 
     if (isAudio) {
-      // Pipe raw audio stream from yt-dlp into FFmpeg transcoder to produce genuine MPEG Layer III MP3
+      // Pipe raw audio into FFmpeg transcoder to produce genuine MPEG Layer III MP3 at 320kbps
+      // -probesize 32K and -analyzeduration 100K eliminate the default 5MB probing delay,
+      // starting MP3 encoding and client header dispatch in <500ms.
       const ffmpegArgs = [
         '-loglevel', 'error',
-        '-i', 'pipe:0',
+        ...(directAudioUrl && activeProxy ? ['-http_proxy', activeProxy] : []),
+        '-probesize', '32768',
+        '-analyzeduration', '100000',
+        '-i', directAudioUrl ? directAudioUrl : 'pipe:0',
         '-vn',
         '-c:a', 'libmp3lame',
         '-b:a', '320k',
@@ -1749,12 +1783,14 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
         return reject(fErr);
       }
 
-      ffmpegProc.stdin.on('error', () => {});
-      proc.stdout.on('error', () => {});
-      proc.stdout.pipe(ffmpegProc.stdin);
-      proc.stdout.on('end', () => {
-        try { ffmpegProc.stdin.end(); } catch (_) {}
-      });
+      if (!directAudioUrl && proc) {
+        ffmpegProc.stdin.on('error', () => {});
+        proc.stdout.on('error', () => {});
+        proc.stdout.pipe(ffmpegProc.stdin);
+        proc.stdout.on('end', () => {
+          try { ffmpegProc.stdin.end(); } catch (_) {}
+        });
+      }
 
       ffmpegProc.stderr.on('data', (d) => {
         stderr += d.toString();
@@ -1763,7 +1799,15 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       ffmpegProc.stdout.on('data', (chunk) => {
         sendHeadersOnce();
         bytesSent += chunk.length;
-        res.write(chunk);
+        const canContinue = res.write(chunk);
+        if (!canContinue && ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.pause === 'function') {
+          ffmpegProc.stdout.pause();
+          res.once('drain', () => {
+            if (ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.resume === 'function') {
+              ffmpegProc.stdout.resume();
+            }
+          });
+        }
       });
 
       ffmpegProc.on('error', (err) => {
@@ -1784,13 +1828,23 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
       proc.stdout.on('data', (chunk) => {
         sendHeadersOnce();
         bytesSent += chunk.length;
-        res.write(chunk);
+        const canContinue = res.write(chunk);
+        if (!canContinue && proc && proc.stdout && typeof proc.stdout.pause === 'function') {
+          proc.stdout.pause();
+          res.once('drain', () => {
+            if (proc && proc.stdout && typeof proc.stdout.resume === 'function') {
+              proc.stdout.resume();
+            }
+          });
+        }
       });
     }
 
-    proc.stderr.on('data', (d) => {
-      stderr += d.toString();
-    });
+    if (proc) {
+      proc.stderr.on('data', (d) => {
+        stderr += d.toString();
+      });
+    }
 
     // Cleanup process immediately if user aborts or browser closes download
     const onCloseHandler = () => {
@@ -1802,63 +1856,65 @@ function streamMediaToResponseInternal(url, formatId = null, type = 'video', res
     res.on('close', onCloseHandler);
 
     const timeout = setTimeout(() => {
-      if (bytesSent === 0 && proc.exitCode === null) {
+      if (bytesSent === 0 && ((proc && proc.exitCode === null) || (ffmpegProc && ffmpegProc.exitCode === null))) {
         console.warn('[YouTube Stream] Timeout waiting for first data chunk.');
         killProc();
         finishStream(new Error('Streaming timed out before data could be transferred.'));
       }
     }, 120000);
 
-    proc.on('error', (err) => {
-      clearTimeout(timeout);
-      res.removeListener('close', onCloseHandler);
-      console.warn('[YouTube Stream] Spawn error:', err.message);
-      if (!headersSent) finishStream(err);
-    });
-
-    proc.on('close', async (code) => {
-      console.log(`[YouTube Stream] Process completed (code: ${code}, bytesSent: ${bytesSent})`);
-
-      if (code !== 0 && !headersSent) {
-        killProc();
+    if (proc) {
+      proc.on('error', (err) => {
         clearTimeout(timeout);
         res.removeListener('close', onCloseHandler);
-        const errLower = (stderr || '').toLowerCase();
-        if (errLower.includes('bot') || errLower.includes('sign in')) {
-          console.log('[YouTube Stream] Bot challenge encountered during stream. Rotating WARP IP and retrying...');
-          await rotateWarpIp();
-          try {
-            const retryRotated = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
-            return resolve(retryRotated);
-          } catch (_) {}
+        console.warn('[YouTube Stream] Spawn error:', err.message);
+        if (!headersSent) finishStream(err);
+      });
+
+      proc.on('close', async (code) => {
+        console.log(`[YouTube Stream] Process completed (code: ${code}, bytesSent: ${bytesSent})`);
+
+        if (code !== 0 && !headersSent) {
+          killProc();
+          clearTimeout(timeout);
+          res.removeListener('close', onCloseHandler);
+          const errLower = (stderr || '').toLowerCase();
+          if (errLower.includes('bot') || errLower.includes('sign in')) {
+            console.log('[YouTube Stream] Bot challenge encountered during stream. Rotating WARP IP and retrying...');
+            await rotateWarpIp();
+            try {
+              const retryRotated = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
+              return resolve(retryRotated);
+            } catch (_) {}
+          }
+
+          // If cookies caused an issue, retry once without cookies
+          if (useCookies && cookiesFile) {
+            console.log('[YouTube Stream] Stream failed with cookies, retrying without cookies...');
+            try {
+              const noCookieRes = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
+              return resolve(noCookieRes);
+            } catch (_) {}
+          }
+
+          // Retry with next client profile if not sent yet
+          if (clientAttempt < clientProfiles.length - 1) {
+            console.log(`[YouTube Stream] Retrying stream with client profile: ${clientProfiles[clientAttempt + 1]}`);
+            try {
+              const retryRes = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt + 1, useCookies);
+              return resolve(retryRes);
+            } catch (_) {}
+          }
+
+          const errSnippet = stderr.trim().split('\n').slice(-2).join(' ') || 'Download stream process failed';
+          return reject(new Error(errSnippet));
         }
 
-        // If cookies caused an issue, retry once without cookies
-        if (useCookies && cookiesFile) {
-          console.log('[YouTube Stream] Stream failed with cookies, retrying without cookies...');
-          try {
-            const noCookieRes = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
-            return resolve(noCookieRes);
-          } catch (_) {}
+        if (!isAudio) {
+          finishStream();
         }
-
-        // Retry with next client profile if not sent yet
-        if (clientAttempt < clientProfiles.length - 1) {
-          console.log(`[YouTube Stream] Retrying stream with client profile: ${clientProfiles[clientAttempt + 1]}`);
-          try {
-            const retryRes = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt + 1, useCookies);
-            return resolve(retryRes);
-          } catch (_) {}
-        }
-
-        const errSnippet = stderr.trim().split('\n').slice(-2).join(' ') || 'Download stream process failed';
-        return reject(new Error(errSnippet));
-      }
-
-      if (!isAudio) {
-        finishStream();
-      }
-    });
+      });
+    }
   });
 }
 

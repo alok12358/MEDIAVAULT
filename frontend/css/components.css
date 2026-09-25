@@ -845,6 +845,24 @@
   background: #ecfdf5;
 }
 
+/* ─── YouTube Main Download Button ────────────────────────────── */
+#yt-download-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 50px !important;
+  max-height: 56px !important;
+  padding: 12px 24px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  border-radius: var(--radius-lg) !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
 /* ─── Theme Toggle Button ──────────────────────────────────────── */
 .theme-toggle {
   width: 38px; height: 38px;

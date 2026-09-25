@@ -21,7 +21,7 @@ const { getFfmpegPath } = require('./binManager');
 
 const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks
 const CHUNK_TIMEOUT_MS = 25000; // 25s timeout per range chunk
-const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 3000; // 3s first-byte gate timeout to abort cleanly before headers
+const DEFAULT_FIRST_BYTE_TIMEOUT_MS = 12000; // 12s first-byte gate timeout to abort cleanly before headers
 
 function getActiveProxy() {
   return process.env.YOUTUBE_PROXY ||
@@ -90,6 +90,107 @@ function fetchRangeChunkCurl(url, start, end, proxy = null, abortSignal = null) 
   });
 }
 
+const httpsKeepAliveAgent = new https.Agent({
+  keepAlive: true,
+  maxSockets: 16,
+  maxFreeSockets: 8,
+  keepAliveMsecs: 60000,
+  timeout: CHUNK_TIMEOUT_MS,
+});
+
+/**
+ * Fetch a single range chunk using Node https with persistent keep-alive.
+ * Reuses the existing TLS socket to bypass process spawn and TLS handshake delays.
+ */
+function fetchRangeChunkNode(url, start, end, abortSignal = null) {
+  return new Promise((resolve, reject) => {
+    if (abortSignal && abortSignal.aborted) {
+      return reject(new Error('Aborted'));
+    }
+
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch (e) {
+      return reject(e);
+    }
+
+    const options = {
+      protocol: parsed.protocol,
+      hostname: parsed.hostname,
+      port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+      path: parsed.pathname + parsed.search,
+      method: 'GET',
+      headers: {
+        'Range': `bytes=${start}-${end}`,
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': '*/*',
+        'Connection': 'keep-alive',
+      },
+      agent: parsed.protocol === 'https:' ? httpsKeepAliveAgent : undefined,
+      timeout: CHUNK_TIMEOUT_MS,
+    };
+
+    let settled = false;
+    let req;
+
+    const onAbort = () => {
+      if (!settled) {
+        settled = true;
+        if (req) {
+          try { req.destroy(new Error('Aborted')); } catch (_) {}
+        }
+        reject(new Error('Range chunk fetch aborted'));
+      }
+    };
+
+    if (abortSignal) {
+      abortSignal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    const httpModule = parsed.protocol === 'https:' ? https : http;
+    req = httpModule.request(options, (res) => {
+      if (res.statusCode !== 200 && res.statusCode !== 206) {
+        settled = true;
+        if (abortSignal) abortSignal.removeEventListener('abort', onAbort);
+        res.resume();
+        return reject(new Error(`Node range fetch returned status ${res.statusCode}`));
+      }
+
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        if (!settled) {
+          settled = true;
+          if (abortSignal) abortSignal.removeEventListener('abort', onAbort);
+          resolve(Buffer.concat(chunks));
+        }
+      });
+      res.on('error', (err) => {
+        if (!settled) {
+          settled = true;
+          if (abortSignal) abortSignal.removeEventListener('abort', onAbort);
+          reject(err);
+        }
+      });
+    });
+
+    req.on('timeout', () => {
+      req.destroy(new Error(`Node range fetch timed out (${CHUNK_TIMEOUT_MS}ms)`));
+    });
+
+    req.on('error', (err) => {
+      if (!settled) {
+        settled = true;
+        if (abortSignal) abortSignal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    });
+
+    req.end();
+  });
+}
+
 /**
  * Probe Content-Length of a signed Google Video URL
  */
@@ -114,51 +215,84 @@ async function probeContentLength(url, proxy = null) {
 }
 
 /**
- * Streams range chunks to an HTTP client socket with backpressure
+ * Streams range chunks to an HTTP client socket with adaptive sizing and lookahead prefetching.
+ * Uses 512 KB chunk 0 for ultra-fast first-byte demuxing, followed by 4 MB payload chunks.
+ * A 1-chunk sliding window lookahead keeps network saturation continuous with strictly bounded memory (~4 MB).
  */
 async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abortSignal, label = 'STREAM') {
   let offset = 0;
   let chunkIndex = 0;
 
-  while (offset < totalSize && !socket.destroyed) {
-    if (abortSignal && abortSignal.aborted) break;
+  const probeSize = chunkSize && chunkSize < 512 * 1024 ? chunkSize : (512 * 1024);
+  const payloadSize = chunkSize && chunkSize < 512 * 1024 ? chunkSize : (4 * 1024 * 1024);
 
-    const end = Math.min(offset + chunkSize - 1, totalSize - 1);
-    const expectedBytes = end - offset + 1;
-    chunkIndex++;
+  function getChunkRange(currentOffset) {
+    const curSize = currentOffset === 0 ? probeSize : payloadSize;
+    const end = Math.min(currentOffset + curSize - 1, totalSize - 1);
+    return { end, size: end - currentOffset + 1 };
+  }
 
-    let chunkData = null;
+  async function fetchChunkWithRetry(start, end, idx) {
     let attempts = 0;
     const maxAttempts = 3;
-
     while (attempts < maxAttempts) {
       attempts++;
       try {
-        chunkData = await fetchRangeChunkCurl(url, offset, end, proxy, abortSignal);
-        if (chunkData && chunkData.length > 0) {
-          break;
+        let data;
+        if (!proxy) {
+          try {
+            data = await fetchRangeChunkNode(url, start, end, abortSignal);
+          } catch (nodeErr) {
+            if (abortSignal && abortSignal.aborted) throw nodeErr;
+            data = await fetchRangeChunkCurl(url, start, end, proxy, abortSignal);
+          }
+        } else {
+          data = await fetchRangeChunkCurl(url, start, end, proxy, abortSignal);
         }
+        if (data && data.length > 0) return data;
       } catch (err) {
         if (abortSignal && abortSignal.aborted) throw err;
         if (attempts >= maxAttempts) {
-          throw new Error(`[${label}] Failed chunk ${chunkIndex} (${offset}-${end}) after ${maxAttempts} attempts: ${err.message}`);
+          throw new Error(`[${label}] Failed chunk ${idx} (${start}-${end}) after ${maxAttempts} attempts: ${err.message}`);
         }
-        await new Promise(r => setTimeout(r, 400));
+        await new Promise(r => setTimeout(r, 200));
       }
     }
+    throw new Error(`[${label}] Received empty chunk ${idx} for range ${start}-${end}`);
+  }
 
+  if (totalSize <= 0) {
+    if (!socket.destroyed) socket.end();
+    return;
+  }
+
+  let { end: currentEnd } = getChunkRange(offset);
+  let currentChunkPromise = fetchChunkWithRetry(offset, currentEnd, ++chunkIndex);
+
+  while (offset < totalSize && !socket.destroyed) {
+    if (abortSignal && abortSignal.aborted) break;
+
+    const chunkData = await currentChunkPromise;
     if (socket.destroyed) break;
 
-    if (!chunkData || chunkData.length === 0) {
-      throw new Error(`[${label}] Received empty chunk ${chunkIndex} for range ${offset}-${end}`);
+    const nextOffset = currentEnd + 1;
+    let nextChunkPromise = null;
+
+    // Prefetch chunk N+1 in background while chunk N is written to socket
+    if (nextOffset < totalSize && !socket.destroyed && !(abortSignal && abortSignal.aborted)) {
+      const nextRange = getChunkRange(nextOffset);
+      nextChunkPromise = fetchChunkWithRetry(nextOffset, nextRange.end, ++chunkIndex);
+      currentEnd = nextRange.end;
     }
 
     const canContinue = socket.write(chunkData);
-    offset = end + 1;
+    offset = nextOffset;
 
     if (!canContinue && !socket.destroyed) {
       await new Promise(resolve => socket.once('drain', resolve));
     }
+
+    currentChunkPromise = nextChunkPromise;
   }
 
   if (!socket.destroyed) {

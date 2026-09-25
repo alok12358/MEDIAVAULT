@@ -572,26 +572,30 @@ document.addEventListener('DOMContentLoaded', () => {
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
     const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();
 
-    // 1. Programmatic Navigation fallback if requested
+    // 1. Programmatic download fallback if explicitly requested (avoids top-level page navigation)
     if (options && options.programmatic) {
       try {
-        window.location.assign(downloadUrl);
-      } catch (_) {
         const a = document.createElement('a');
+        a.style.display = 'none';
         a.href = downloadUrl;
         a.setAttribute('download', filename);
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
+        setTimeout(() => {
+          try { document.body.removeChild(a); } catch (_) {}
+        }, 1000);
+      } catch (_) {
+        window.location.assign(downloadUrl);
       }
     }
 
     // 2. Defer visual button and status card DOM mutations so the browser's native anchor
     // default navigation dispatch completes uninterrupted on desktop Chromium
     setTimeout(() => {
-      // High-Impact Button Loading State (truthful preparing state without premature 'Started' claim)
+      // High-Impact Button Loading State (locks pointer-events during preparation to prevent abortive spam clicks)
       if (dlBtn) {
-        dlBtn.style.opacity = '0.95';
+        dlBtn.style.pointerEvents = 'none';
+        dlBtn.style.opacity = '0.9';
         dlBtn.innerHTML = `<span class="yt-spin-circle"></span><span>⏳ Preparing ${cleanLabel} Download...</span>`;
       }
 
@@ -613,19 +617,19 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="yt-pulse-indicator"></span>
             <span>⏳ Preparing ${cleanLabel} Stream...</span>
           </div>
-          <span class="yt-status-pct">Preparing...</span>
+          <span class="yt-status-pct">Connecting...</span>
         </div>
         <div class="yt-status-track">
           <div class="yt-status-bar"></div>
         </div>
         <div class="yt-status-desc">
-          Processing stream with <b>+faststart</b> (100% playable). Higher qualities (1080p/MP3) may take a few seconds to prepare. Your browser download will start automatically!
+          Processing stream with <b>+faststart</b> (100% playable). Higher qualities (1080p/MP3) take 10–25 seconds to mux and prepare. Your download will appear in your browser's download shelf ⬇️
         </div>
       `;
 
-      showToast(`⏳ Preparing ${cleanLabel} download... Higher quality files may take a little longer. Check browser download tray when ready ⬇️`, 'download', 7000);
+      showToast(`⏳ Preparing ${cleanLabel} download... Higher quality files may take 10–25s. Check browser download tray when ready ⬇️`, 'download', 7000);
 
-      // Gracefully restore button ready state after processing window (no premature success fabricated)
+      // Gracefully restore button ready state after 30s processing window (provides ample time for 1080p/MP3 without premature reset)
       setTimeout(() => {
         if (dlBtn) {
           dlBtn.style.pointerEvents = 'auto';
@@ -635,16 +639,16 @@ document.addEventListener('DOMContentLoaded', () => {
             : `⚡ Download ${cleanLabel} (Click to Re-download)`;
         }
         if (statusBox) {
-          statusBox.style.transition = 'opacity 0.4s ease';
+          statusBox.style.transition = 'opacity 0.6s ease';
           statusBox.style.opacity = '0';
           setTimeout(() => {
             if (statusBox) {
               statusBox.style.display = 'none';
               statusBox.style.opacity = '1';
             }
-          }, 400);
+          }, 600);
         }
-      }, 12000);
+      }, 30000);
     }, 50);
 
     // Save to history
@@ -668,17 +672,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (typeof window !== 'undefined' && window.innerWidth < 768);
-
-      if (!isMobile) {
-        // Desktop Chromium requires top-level window navigation for streaming attachment endpoints
-        // to reliably invoke the Chrome Download Manager. Prevent anchor default action to eliminate race.
-        e.preventDefault();
-        triggerInstantDownload(selectedQuality, { programmatic: true });
-      } else {
-        // Mobile browsers (Android/iOS) already handle native anchor clicks via OS download intent
-        triggerInstantDownload(selectedQuality, { programmatic: false });
-      }
+      // Both desktop and mobile: allow native anchor navigation directly (do NOT preventDefault!).
+      // The <a> tag already has href and download attribute set by selectQuality().
+      // This reliably invokes the native browser download manager without navigating away from the page
+      // or aborting in-flight transfers.
+      triggerInstantDownload(selectedQuality, { programmatic: false });
     });
   }
 
