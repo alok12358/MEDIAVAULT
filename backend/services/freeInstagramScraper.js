@@ -1,12 +1,17 @@
 /**
  * ═══════════════════════════════════════════════════════════════
  * freeInstagramScraper.js — Instagram Media Extractor
- * 
+ *
  * Strategy:
- * 1. Single Reel/Post: yt-dlp with cookies (working for individual URLs)
- * 2. Profile: Parse meta tags from public profile page HTML
- * 3. Posts/Reels grid: CDP if Chrome is running, else empty+message
- * 4. Stories/Highlights: Require session cookie (sessionid) to work
+ * 1. Single Reel/Post: yt-dlp with sessionManager cookies
+ * 2. Stories/Highlights: yt-dlp with authenticated session (primary)
+ *    → CDP as fallback if Chrome is running
+ * 3. Profile: Parse meta tags from public profile page HTML
+ * 4. Posts/Reels grid: CDP if Chrome is running, else empty+message
+ *
+ * Session source (never hardcoded here):
+ *   - INSTAGRAM_SESSION_ID env var  (production)
+ *   - sessionid line in cookies.txt (development)
  * ═══════════════════════════════════════════════════════════════
  */
 
@@ -15,8 +20,9 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const { getYtDlpPathSync, getFfmpegPath } = require('../utils/binManager');
+const sessionManager = require('../utils/sessionManager');
 
-// Cookies file path for authentication bypass
+// Base cookies file (may or may not contain sessionid)
 const COOKIES_FILE = path.join(__dirname, '..', 'cookies.txt');
 
 /**
@@ -379,6 +385,7 @@ async function scrapeUserPosts(username) {
 function streamReelAudio(videoUrlOrPageUrl, res, filename = 'reel_audio.mp3') {
   const ffmpegBin = getFfmpegPath();
   const ytdlpBin = getYtDlpPathSync();
+  const cookiesFile = sessionManager.getSessionCookiesFile();
 
   res.setHeader('Content-Type', 'audio/mpeg');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -406,7 +413,7 @@ function streamReelAudio(videoUrlOrPageUrl, res, filename = 'reel_audio.mp3') {
 
   const args = [
     '--no-playlist',
-    ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
+    ...(cookiesFile ? ['--cookies', cookiesFile] : []),
     '-x',
     '--audio-format', 'mp3',
     '--audio-quality', '0',
@@ -496,11 +503,15 @@ function normalizeGraphqlMedia(media, shortcode) {
 
 async function scrapeViaYtDlp(url) {
   const ytdlpBin = getYtDlpPathSync();
+  const cookiesFile = sessionManager.getSessionCookiesFile();
+  const sessionStatus = sessionManager.getSessionStatus();
+  console.log(`[FreeScraper] yt-dlp reel — authenticated: ${sessionStatus.authenticated}, source: ${sessionStatus.source}`);
+
   const args = [
     '--dump-json',
     '--no-playlist',
     '--no-warnings',
-    ...(fs.existsSync(COOKIES_FILE) ? ['--cookies', COOKIES_FILE] : []),
+    ...(cookiesFile ? ['--cookies', cookiesFile] : []),
     '--add-header', 'User-Agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     '--',
     url
@@ -581,203 +592,282 @@ function generateFallbackMedia(url, shortcode, type = 'reel') {
 }
 
 /**
- * Scrape active 24-hour stories for an Instagram username
- * Primary: Chrome CDP session (if Chrome is logged in)
- * Secondary: yt-dlp with cookies.txt sessionid
+ * Fetch stories for a username using yt-dlp with an authenticated session.
+ * Returns null if yt-dlp exits non-zero or produces no output.
+ */
+async function _fetchStoriesViaYtDlp(cleanUsername, cookiesFile) {
+  const ytdlpBin = getYtDlpPathSync();
+  const storyUrl = `https://www.instagram.com/stories/${cleanUsername}/`;
+  const args = [
+    '--dump-json',
+    '--no-playlist',
+    '--no-warnings',
+    '--cookies', cookiesFile,
+    '--',
+    storyUrl
+  ];
+
+  return new Promise((resolve) => {
+    let out = '';
+    let err = '';
+    const proc = spawn(ytdlpBin, args);
+    proc.stdout.on('data', d => out += d);
+    proc.stderr.on('data', d => err += d);
+    proc.on('close', (code) => {
+      if (code === 0 && out.trim()) {
+        try {
+          const lines = out.trim().split('\n').filter(Boolean);
+          const items = lines.map((l, i) => {
+            const j = JSON.parse(l);
+            const isVid = !!(j.vcodec && j.vcodec !== 'none');
+            return {
+              id:          j.id || `story_${i}`,
+              type:        isVid ? 'video' : 'image',
+              url:         j.url,
+              thumbnailUrl: j.thumbnail || j.url,
+              timestamp:   j.timestamp || Math.floor(Date.now() / 1000),
+              expiresAt:   Math.floor(Date.now() / 1000) + 86400,
+              duration:    j.duration || null,
+              isVideo:     isVid
+            };
+          });
+          resolve({ items, stderr: err });
+        } catch (_) {
+          resolve(null);
+        }
+      } else {
+        resolve({ items: null, stderr: err });
+      }
+    });
+    proc.on('error', () => resolve(null));
+  });
+}
+
+/**
+ * Scrape active 24-hour stories for an Instagram username.
+ *
+ * Priority:
+ *   1. yt-dlp with authenticated session (env var or cookies.txt)
+ *   2. Chrome CDP (fallback, only if running on port 9222)
+ *   3. Clear LOGIN_REQUIRED response (never a silent empty array)
  */
 async function scrapeStories(username) {
   const cleanUsername = (username || '').replace(/^@/, '').trim();
-  console.log(`[FreeScraper] Fetching stories for @${cleanUsername}`);
+  const sessionStatus = sessionManager.getSessionStatus();
+  console.log(`[Instagram] endpoint: stories, username: @${cleanUsername}, authenticated: ${sessionStatus.authenticated}, session source: ${sessionStatus.source}`);
 
-  // 1. Try Chrome CDP directly
+  // 1. yt-dlp with authenticated session (preferred — works without Chrome)
+  if (sessionManager.hasSession()) {
+    const cookiesFile = sessionManager.getSessionCookiesFile();
+    if (cookiesFile) {
+      try {
+        const result = await _fetchStoriesViaYtDlp(cleanUsername, cookiesFile);
+        if (result && result.items && result.items.length > 0) {
+          console.log(`[Instagram] stories success — source: yt-dlp, media count: ${result.items.length}, username: @${cleanUsername}`);
+          return { success: true, stories: result.items, count: result.items.length };
+        }
+        // yt-dlp succeeded but returned 0 items — account may be private
+        if (result && result.stderr) {
+          if (result.stderr.includes('Private') || result.stderr.includes('login')) {
+            console.log(`[Instagram] stories failure reason: private or login required, username: @${cleanUsername}`);
+            return {
+              success: false,
+              stories: [],
+              count: 0,
+              isPrivate: true,
+              requiresLogin: false,
+              code: 'LOGIN_REQUIRED',
+              message: `This account is private. Stories cannot be viewed without following @${cleanUsername}.`
+            };
+          }
+        }
+        console.log(`[Instagram] yt-dlp stories returned 0 items for @${cleanUsername}`);
+      } catch (err) {
+        console.warn(`[Instagram] yt-dlp stories error, username: @${cleanUsername}, reason: ${err.message}`);
+      }
+    }
+  }
+
+  // 2. CDP fallback (only if Chrome is already running — not auto-launched for stories)
   try {
     const cdpAvailable = await cdpScraper.isCdpAvailable();
     if (cdpAvailable) {
       const cdpRes = await cdpScraper.scrapeStoriesCDP(cleanUsername);
       if (cdpRes && cdpRes.success && cdpRes.stories && cdpRes.stories.length > 0) {
-        console.log(`[FreeScraper] Found ${cdpRes.stories.length} stories via CDP for @${cleanUsername}!`);
+        console.log(`[Instagram] stories success — source: CDP, media count: ${cdpRes.stories.length}, username: @${cleanUsername}`);
         return cdpRes;
       }
       if (cdpRes && (cdpRes.isPrivate || cdpRes.isRestricted)) {
+        console.log(`[Instagram] stories failure reason: private/restricted via CDP, username: @${cleanUsername}`);
         return cdpRes;
       }
     }
   } catch (err) {
-    console.warn(`[FreeScraper] CDP stories error:`, err.message);
+    console.warn(`[Instagram] CDP stories error, username: @${cleanUsername}, reason: ${err.message}`);
   }
 
-  // 2. Check if sessionid is present in cookies.txt
-  const hasSession = fs.existsSync(COOKIES_FILE) &&
-    fs.readFileSync(COOKIES_FILE, 'utf-8').includes('sessionid');
+  // 3. No session and no CDP — return clear LOGIN_REQUIRED (never silent empty array)
+  const reason = sessionManager.hasSession()
+    ? 'Account may have no active stories, or stories are private/expired.'
+    : 'Instagram stories require an authenticated session. Set INSTAGRAM_SESSION_ID env var.';
 
-  if (hasSession) {
-    try {
-      const ytdlpBin = getYtDlpPathSync();
-      const storyUrl = `https://www.instagram.com/stories/${cleanUsername}/`;
-      const args = ['--dump-json', '--cookies', COOKIES_FILE, '--', storyUrl];
-
-      const stories = await new Promise((resolve) => {
-        const proc = spawn(ytdlpBin, args);
-        let out = '';
-        proc.stdout.on('data', d => out += d);
-        proc.on('close', (code) => {
-          if (code === 0 && out.trim()) {
-            try {
-              const lines = out.trim().split('\n');
-              const items = lines.map((l, i) => {
-                const j = JSON.parse(l);
-                const isVid = !!(j.vcodec && j.vcodec !== 'none');
-                return {
-                  id: j.id || `story_${i}`,
-                  type: isVid ? 'video' : 'image',
-                  url: j.url,
-                  thumbnailUrl: j.thumbnail || j.url,
-                  timestamp: j.timestamp || Math.floor(Date.now() / 1000),
-                  expiresAt: Math.floor(Date.now() / 1000) + 86400,
-                  duration: j.duration || null,
-                  isVideo: isVid
-                };
-              });
-              resolve(items);
-            } catch (_) { resolve(null); }
-          } else { resolve(null); }
-        });
-      });
-
-      if (stories && stories.length > 0) {
-        return { success: true, stories, count: stories.length };
-      }
-    } catch (err) {
-      console.warn(`[FreeScraper] Cookies stories fetch failed:`, err.message);
-    }
-  }
-
-  // 3. If account is private or age restricted, report accurately
-  try {
-    const cdpAvailable = await cdpScraper.isCdpAvailable();
-    if (cdpAvailable) {
-      const p = await cdpScraper.scrapeProfileCDP(cleanUsername);
-      if (p && p.isPrivate) {
-        return {
-          success: true,
-          stories: [],
-          count: 0,
-          isPrivate: true,
-          isRestricted: false,
-          requiresLogin: true,
-          message: `This account is private. Stories cannot be viewed without following @${cleanUsername}.`
-        };
-      }
-      if (p && p.isRestricted) {
-        return {
-          success: true,
-          stories: [],
-          count: 0,
-          isPrivate: false,
-          isRestricted: true,
-          requiresLogin: true,
-          message: `This is a public profile with 13+ age restriction. Log in to Instagram in Chrome to view stories.`
-        };
-      }
-    }
-  } catch (_) {}
+  console.log(`[Instagram] stories failure reason: ${reason}, username: @${cleanUsername}`);
 
   return {
-    success: true,
+    success: false,
     stories: [],
     count: 0,
-    requiresLogin: true,
-    message: `Instagram strictly protects 24-hour stories behind login. Log into your Instagram in Chrome or add cookies to view stories.`
+    requiresLogin: !sessionManager.hasSession(),
+    code: sessionManager.hasSession() ? 'NO_STORIES' : 'LOGIN_REQUIRED',
+    message: reason
   };
 }
 
 /**
- * Scrape Highlights covers tray for an Instagram username
+ * Scrape Highlights covers tray for an Instagram username.
+ *
+ * The highlights tray (list of collections) is best served by the
+ * RapidAPI pool (instagramAPI.getHighlights) which does not require
+ * our own session. CDP is a fallback when Chrome is running.
+ * This function is the free-scraper path — the route handler also
+ * calls instagramAPI.getHighlights as a secondary.
  */
 async function scrapeHighlights(username) {
   const cleanUsername = (username || '').replace(/^@/, '').trim();
-  console.log(`[FreeScraper] Fetching highlights tray for @${cleanUsername}`);
+  const sessionStatus = sessionManager.getSessionStatus();
+  console.log(`[Instagram] endpoint: highlights-tray, username: @${cleanUsername}, authenticated: ${sessionStatus.authenticated}, session source: ${sessionStatus.source}`);
 
-  // 1. Try Chrome CDP directly
+  // 1. Try Chrome CDP directly (if Chrome is already running — no auto-launch)
   try {
     const cdpAvailable = await cdpScraper.isCdpAvailable();
     if (cdpAvailable) {
       const cdpRes = await cdpScraper.scrapeHighlightsCDP(cleanUsername);
       if (cdpRes && cdpRes.success && cdpRes.highlights && cdpRes.highlights.length > 0) {
-        console.log(`[FreeScraper] Found ${cdpRes.highlights.length} highlights via CDP for @${cleanUsername}!`);
+        console.log(`[Instagram] highlights-tray success — source: CDP, media count: ${cdpRes.highlights.length}, username: @${cleanUsername}`);
         return cdpRes;
       }
       if (cdpRes && (cdpRes.isPrivate || cdpRes.isRestricted)) {
+        console.log(`[Instagram] highlights-tray failure reason: private/restricted via CDP, username: @${cleanUsername}`);
         return cdpRes;
       }
     }
   } catch (err) {
-    console.warn(`[FreeScraper] CDP highlights error:`, err.message);
+    console.warn(`[Instagram] CDP highlights error, username: @${cleanUsername}, reason: ${err.message}`);
   }
 
-  // 2. Profile check for private status
-  try {
-    const cdpAvailable = await cdpScraper.isCdpAvailable();
-    if (cdpAvailable) {
-      const p = await cdpScraper.scrapeProfileCDP(cleanUsername);
-      if (p && p.isPrivate) {
-        return {
-          success: true,
-          highlights: [],
-          count: 0,
-          isPrivate: true,
-          isRestricted: false,
-          requiresLogin: true,
-          message: `This account is private. Highlights can't be viewed without following @${cleanUsername}.`
-        };
-      }
-      if (p && p.isRestricted) {
-        return {
-          success: true,
-          highlights: [],
-          count: 0,
-          isPrivate: false,
-          isRestricted: true,
-          requiresLogin: true,
-          message: `This is a public profile with 13+ age restriction. Log in to Instagram in Chrome to view highlights.`
-        };
-      }
-    }
-  } catch (_) {}
-
+  // 2. Signal the route handler to fall through to instagramAPI.getHighlights
   return {
-    success: true,
+    success: false,
     highlights: [],
     count: 0,
-    requiresLogin: true,
-    message: `Instagram highlights require an active login session. Log into Instagram in Chrome to view highlights.`
+    requiresLogin: !sessionStatus.authenticated,
+    code: 'FALLTHROUGH',
+    message: 'CDP unavailable. Route handler will try RapidAPI.'
   };
 }
 
 /**
- * Scrape stories inside a specific Highlight collection
+ * Fetch stories inside a specific highlight collection via yt-dlp.
+ * Highlight story URL format: https://www.instagram.com/stories/highlights/<id>/
+ * Returns null if unavailable.
+ */
+async function _fetchHighlightItemsViaYtDlp(highlightId, cookiesFile) {
+  const ytdlpBin = getYtDlpPathSync();
+  const hlUrl = `https://www.instagram.com/stories/highlights/${highlightId}/`;
+  const args = [
+    '--dump-json',
+    '--no-playlist',
+    '--no-warnings',
+    '--cookies', cookiesFile,
+    '--',
+    hlUrl
+  ];
+
+  return new Promise((resolve) => {
+    let out = '';
+    const proc = spawn(ytdlpBin, args);
+    proc.stdout.on('data', d => out += d);
+    proc.on('close', (code) => {
+      if (code === 0 && out.trim()) {
+        try {
+          const lines = out.trim().split('\n').filter(Boolean);
+          const items = lines.map((l, i) => {
+            const j = JSON.parse(l);
+            const isVid = !!(j.vcodec && j.vcodec !== 'none');
+            return {
+              id:           j.id || `hl_item_${i}`,
+              type:         isVid ? 'video' : 'image',
+              url:          j.url,
+              thumbnailUrl: j.thumbnail || j.url,
+              timestamp:    j.timestamp || Math.floor(Date.now() / 1000),
+              duration:     j.duration || null,
+              isVideo:      isVid
+            };
+          });
+          resolve(items.length > 0 ? items : null);
+        } catch (_) { resolve(null); }
+      } else { resolve(null); }
+    });
+    proc.on('error', () => resolve(null));
+  });
+}
+
+/**
+ * Scrape stories inside a specific Highlight collection.
+ *
+ * Priority:
+ *   1. yt-dlp with authenticated session
+ *   2. CDP (if Chrome is running)
+ *   3. Clear LOGIN_REQUIRED response
  */
 async function scrapeHighlightItems(highlightId) {
-  console.log(`[FreeScraper] Fetching stories inside highlight ${highlightId}`);
+  const sessionStatus = sessionManager.getSessionStatus();
+  console.log(`[Instagram] endpoint: highlight-items, highlight_id: ${highlightId}, authenticated: ${sessionStatus.authenticated}, session source: ${sessionStatus.source}`);
 
+  // 1. yt-dlp with authenticated session
+  if (sessionManager.hasSession()) {
+    const cookiesFile = sessionManager.getSessionCookiesFile();
+    if (cookiesFile) {
+      try {
+        const items = await _fetchHighlightItemsViaYtDlp(highlightId, cookiesFile);
+        if (items && items.length > 0) {
+          console.log(`[Instagram] highlight-items success — source: yt-dlp, media count: ${items.length}, highlight_id: ${highlightId}`);
+          return { success: true, stories: items, count: items.length };
+        }
+      } catch (err) {
+        console.warn(`[Instagram] yt-dlp highlight items error, highlight_id: ${highlightId}, reason: ${err.message}`);
+      }
+    }
+  }
+
+  // 2. CDP fallback
   try {
     const cdpAvailable = await cdpScraper.isCdpAvailable();
     if (cdpAvailable) {
       const cdpRes = await cdpScraper.scrapeHighlightItemsCDP(highlightId);
       if (cdpRes && cdpRes.success && cdpRes.stories && cdpRes.stories.length > 0) {
+        console.log(`[Instagram] highlight-items success — source: CDP, media count: ${cdpRes.stories.length}, highlight_id: ${highlightId}`);
         return cdpRes;
       }
     }
   } catch (err) {
-    console.warn(`[FreeScraper] CDP highlight items error:`, err.message);
+    console.warn(`[Instagram] CDP highlight items error, highlight_id: ${highlightId}, reason: ${err.message}`);
   }
 
+  // 3. No path available — clear response
+  const reason = sessionManager.hasSession()
+    ? 'No media found for this highlight. It may be expired or empty.'
+    : 'Instagram highlights require an authenticated session. Set INSTAGRAM_SESSION_ID env var.';
+
+  console.log(`[Instagram] highlight-items failure reason: ${reason}, highlight_id: ${highlightId}`);
+
   return {
-    success: true,
+    success: false,
     stories: [],
     count: 0,
-    requiresLogin: true,
-    message: `Highlight stories require an active Instagram session.`
+    requiresLogin: !sessionManager.hasSession(),
+    code: sessionManager.hasSession() ? 'NO_ITEMS' : 'LOGIN_REQUIRED',
+    message: reason
   };
 }
 
