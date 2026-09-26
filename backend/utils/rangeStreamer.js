@@ -237,6 +237,9 @@ async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abo
     const maxAttempts = 3;
     while (attempts < maxAttempts) {
       attempts++;
+      if (idx <= 3 || idx % 10 === 0) {
+        console.log(`[RangeEngine Trace] [${label}] Range chunk #${idx} (bytes ${start}-${end}, attempt ${attempts})`);
+      }
       try {
         let data;
         if (!proxy) {
@@ -343,12 +346,20 @@ function streamWithRangeMux(opts) {
     // 1. Resolve content lengths.
     // Modern YouTube DASH URLs may omit clen= so we fall back to a bounded HEAD probe
     // via curl (which honours the WARP/Privoxy proxy) before giving up.
-    async function resolveClen(url, hint) {
-      if (hint > 0) return hint;
+    async function resolveClen(url, hint, streamLabel = 'video') {
+      if (hint > 0) {
+        console.log(`[RangeEngine Trace] [${streamLabel}] clen found in hint/entry: ${hint} bytes`);
+        return hint;
+      }
       // Try clen= query param
       const fromParam = parseInt(url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-      if (fromParam > 0) return fromParam;
+      if (fromParam > 0) {
+        console.log(`[RangeEngine Trace] [${streamLabel}] clen found in URL param: ${fromParam} bytes`);
+        return fromParam;
+      }
       // HEAD probe: 10s hard timeout, route through proxy
+      console.log(`[RangeEngine Trace] [${streamLabel}] clen missing -> HEAD probe started via proxy...`);
+      const headStart = Date.now();
       const activeProxy = getActiveProxy();
       return new Promise((res) => {
         const args = [
@@ -361,21 +372,31 @@ function streamWithRangeMux(opts) {
         let out = '';
         proc.stdout.on('data', (d) => { out += d.toString(); });
         proc.on('close', () => {
+          const duration = Date.now() - headStart;
           const m = out.match(/content-length:\s*(\d+)/i);
-          res(m ? parseInt(m[1], 10) : 0);
+          const clen = m ? parseInt(m[1], 10) : 0;
+          console.log(`[RangeEngine Trace] [${streamLabel}] HEAD probe completed in ${duration}ms -> Result: ${clen > 0 ? clen + ' bytes' : 'FAILED (0 bytes)'}`);
+          res(clen);
         });
-        proc.on('error', () => res(0));
+        proc.on('error', (err) => {
+          const duration = Date.now() - headStart;
+          console.warn(`[RangeEngine Trace] [${streamLabel}] HEAD probe error in ${duration}ms:`, err.message);
+          res(0);
+        });
       });
     }
 
+    console.log(`[RangeEngine Trace] Range engine started for "${filename}". Resolving stream lengths...`);
     let vClen, aClen;
     try {
-      vClen = await resolveClen(videoUrl, opts.videoClen || 0);
-      aClen = audioUrl ? await resolveClen(audioUrl, opts.audioClen || 0) : null;
+      vClen = await resolveClen(videoUrl, opts.videoClen || 0, 'video');
+      aClen = audioUrl ? await resolveClen(audioUrl, opts.audioClen || 0, 'audio') : null;
     } catch (_) {
       vClen = 0;
       aClen = null;
     }
+
+    console.log(`[RangeEngine Trace] Length resolution result: videoClen=${vClen}, audioClen=${aClen}`);
 
     if (!vClen || (audioUrl && !aClen)) {
       return reject(new Error(
@@ -405,6 +426,7 @@ function streamWithRangeMux(opts) {
 
     // Client abort handler
     const onClientClose = () => {
+      console.log(`[RangeEngine Trace] Client disconnected before stream completed (bytes sent: ${bytesSentToClient})`);
       cleanup();
     };
     res.on('close', onClientClose);
@@ -417,6 +439,7 @@ function streamWithRangeMux(opts) {
       const asciiFilename = filename.replace(/[^a-zA-Z0-9_.-]/g, '_').replace(/_+/g, '_');
 
       try {
+        console.log(`[RangeEngine Trace] Response headers sent: HTTP 200 OK | File: ${asciiFilename}`);
         res.writeHead(200, {
           'Content-Type': contentType,
           'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
@@ -483,12 +506,14 @@ function streamWithRangeMux(opts) {
       ];
 
       ffmpegProc = spawn(ffmpegBin, ffmpegArgs);
+      console.log(`[RangeEngine Trace] FFmpeg spawned (PID ${ffmpegProc.pid || 'unknown'})`);
 
       // Requirement 2: Guarded first-byte timeout (default ~3000ms).
       // If FFmpeg produces ZERO stdout bytes within this window, abort Range Engine
       // cleanly without sending headers (res.headersSent remains false) so fallback can execute.
       firstByteTimer = setTimeout(() => {
         if (bytesSentToClient === 0 && !headersSentToClient && !res.headersSent) {
+          console.warn(`[RangeEngine Trace] FFmpeg first-byte timeout (${firstByteTimeoutMs}ms) fired. Triggering fallback.`);
           cleanup();
           res.removeListener('close', onClientClose);
           reject(new Error(`Range engine first-byte timeout (${firstByteTimeoutMs}ms)`));
@@ -506,6 +531,7 @@ function streamWithRangeMux(opts) {
         }
 
         if (!headersSentToClient && !res.headersSent) {
+          console.log(`[RangeEngine Trace] FFmpeg produced first stdout byte (${chunk.length} bytes)`);
           sendClientHeadersOnce();
         }
 

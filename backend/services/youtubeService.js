@@ -1554,6 +1554,7 @@ async function streamMediaToResponse(url, formatId = null, type = 'video', res, 
   const isAudio = type === 'audio' || formatId === 'mp3_best';
   const isRangeFetchDisabled = process.env.YOUTUBE_RANGE_FETCH_ENABLED === 'false';
   const isEligibleFormat = isRangeEngineEligible(formatId, type);
+  console.log(`[RangeEngine Trace] formatId: ${formatId || 'default'}, type: ${type} -> range engine eligible? ${isEligibleFormat}`);
   const isRangeFetchEnabled = !isRangeFetchDisabled && isEligibleFormat;
   const shouldRunRangeEngine = isRangeFetchEnabled || (!isRangeFetchDisabled && options && options.rangeFetch && isEligibleFormat);
 
@@ -1563,6 +1564,7 @@ async function streamMediaToResponse(url, formatId = null, type = 'video', res, 
       console.log(`[YouTube Range Engine] ⚡ Launching Range-Streamer for ${formatId || 'default'} (${filename})...`);
       const streamInfo = await resolveStreamUrls(url, formatId, type);
       if (streamInfo && streamInfo.videoUrl) {
+        console.log(`[RangeEngine Trace] Stream URLs resolved: videoClen=${streamInfo.videoClen}, audioClen=${streamInfo.audioClen}, isDASH=${streamInfo.isDASH}`);
         const result = await rangeStreamer.streamWithRangeMux({
           videoUrl: streamInfo.videoUrl,
           audioUrl: streamInfo.audioUrl || null,
@@ -1573,9 +1575,11 @@ async function streamMediaToResponse(url, formatId = null, type = 'video', res, 
           contentType: 'video/mp4',
         });
         return result;
+      } else {
+        console.log(`[RangeEngine Trace] resolveStreamUrls returned null. Fallback triggered? YES. Reason: stream URLs could not be resolved.`);
       }
     } catch (rangeErr) {
-      console.warn(`[YouTube Range Engine] Range-streamer failed, falling back to standard pipeline:`, rangeErr.message);
+      console.warn(`[RangeEngine Trace] Range-streamer failed. Fallback triggered? YES. Reason: ${rangeErr.message}`);
       if (res.headersSent) throw rangeErr;
     }
   }
