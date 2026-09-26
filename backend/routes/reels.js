@@ -127,7 +127,7 @@ router.get('/single/info', anonLimiter, async (req, res) => {
         reel: {
           id:             r.id,
           code:           r.code,
-          videoUrl:       r.videoUrl || `/api/reels/download?url=${encodeURIComponent(url)}&title=${encodeURIComponent(safeTitle)}`,
+          videoUrl:       r.videoUrl,
           audioUrl:       `/api/reels/audio?url=${encodeURIComponent(r.videoUrl || url)}&title=${encodeURIComponent(safeTitle)}_audio`,
           thumbnailUrl:   r.thumbnailUrl || r.imageUrl,
           caption:        r.caption || '',
@@ -137,14 +137,16 @@ router.get('/single/info', anonLimiter, async (req, res) => {
           viewCount:      r.viewCount || 0,
           duration:       r.duration || 0,
           timestamp:      r.timestamp,
-          username:       r.username || 'instagram_creator',
-          userFullName:   r.userFullName || 'Instagram Creator',
+          username:       r.username || '',
+          userFullName:   r.userFullName || '',
           userProfilePic: r.userProfilePic || null,
           isVideo:        true,
           carouselItems:  r.carouselItems || null,
         }
       });
     }
+    // If scraper returned SCRAPER_FAILED but has a fallback download URL, fall through to Method 2
+    // (we do NOT return the fake placeholder data)
   } catch (err) {
     console.warn('[Reels] Free scraper encountered error:', err.message);
   }
@@ -169,8 +171,8 @@ router.get('/single/info', anonLimiter, async (req, res) => {
           commentCount:   v.commentCount || 0,
           viewCount:      0,
           duration:       v.duration || 0,
-          username:       v.uploader || 'instagram_creator',
-          userFullName:   v.uploader || 'Instagram User',
+          username:       v.uploader || '',
+          userFullName:   v.uploader || '',
           userProfilePic: v.uploaderAvatar || null,
           isVideo:        true,
           carouselItems:  null,
@@ -179,7 +181,12 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     }
   } catch (_) {}
 
-  res.status(500).json({ error: 'Failed to extract Instagram Reel. Please make sure the post is public.' });
+  res.status(422).json({
+    success: false,
+    code: 'SCRAPER_FAILED',
+    error: 'Could not extract this Instagram post. It may be private, deleted, or temporarily restricted. Try downloading directly.',
+    downloadUrl: `/api/reels/download?url=${encodeURIComponent(url)}`,
+  });
 });
 
 /**

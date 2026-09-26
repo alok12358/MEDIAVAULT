@@ -26,7 +26,8 @@ async function apiFetch(endpoint, options = {}) {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new APIError(data.error || 'Something went wrong', response.status);
+      // Attach full JSON body as .data so callers can read code/requiresLogin/etc.
+      throw new APIError(data.error || data.message || 'Something went wrong', response.status, data);
     }
 
     return data;
@@ -37,10 +38,11 @@ async function apiFetch(endpoint, options = {}) {
 }
 
 class APIError extends Error {
-  constructor(message, status) {
+  constructor(message, status, data = {}) {
     super(message);
     this.status = status;
     this.name = 'APIError';
+    this.data = data; // full JSON body (code, requiresLogin, etc.)
   }
 }
 

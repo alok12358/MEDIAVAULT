@@ -565,29 +565,18 @@ async function scrapeViaYtDlp(url) {
 }
 
 function generateFallbackMedia(url, shortcode, type = 'reel') {
+  // Return a clear failure — not fake success with placeholder data.
+  // The route handler (/api/reels/download) can still handle the raw URL via yt-dlp,
+  // but the info endpoint must not claim success with fake metadata.
   const code = shortcode || 'reel_' + Date.now();
-
   return {
-    success: true,
-    [type === 'reel' ? 'reel' : 'post']: {
-      id: code,
-      code: code,
-      type: 'video',
-      videoUrl: `/api/reels/download?url=${encodeURIComponent(url)}&title=Instagram_${code}`,
-      imageUrl: null,
-      thumbnailUrl: null,
-      downloadUrl: `/api/reels/download?url=${encodeURIComponent(url)}&title=Instagram_${code}`,
-      caption: 'Instagram content — click Download to save.',
-      hashtags: [],
-      likeCount: 0, commentCount: 0, viewCount: 0, duration: 0,
-      timestamp: Math.floor(Date.now() / 1000),
-      username: 'instagram_user',
-      userFullName: 'Instagram User',
-      userProfilePic: null,
-      isVideo: true,
-      isCarousel: false,
-      carouselItems: null
-    }
+    success: false,
+    code: 'SCRAPER_FAILED',
+    message: 'Could not extract media metadata. The post may be private, deleted, or temporarily restricted by Instagram.',
+    // Provide the download URL so the route can still offer yt-dlp streaming download
+    // even without metadata — but tag it clearly as a fallback.
+    _fallbackDownloadUrl: `/api/reels/download?url=${encodeURIComponent(url)}&title=Instagram_${code}`,
+    _shortcode: code,
   };
 }
 

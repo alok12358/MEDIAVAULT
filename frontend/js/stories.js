@@ -135,8 +135,36 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
     } catch (err) {
+      // Read structured error body from APIError.data (set by apiFetch on non-2xx responses)
+      const errData = err.data || {};
+      const code = errData.code || '';
+      const requiresLogin = errData.requiresLogin || (err.status === 401);
+
       setState('error');
-      if (errorMsg) errorMsg.textContent = err.message || 'Failed to load stories.';
+      if (requiresLogin || code === 'LOGIN_REQUIRED') {
+        // Re-render the same login-required UI as the success path
+        if (errorMsg) errorMsg.innerHTML = `
+          <div style="text-align:center;padding:12px 0">
+            <div style="font-size:42px;margin-bottom:12px">🔐</div>
+            <div style="font-weight:700;font-size:17px;margin-bottom:8px;color:var(--text-primary)">
+              Instagram Session Required
+            </div>
+            <div style="color:var(--text-muted);font-size:13px;line-height:1.6;max-width:440px;margin:0 auto">
+              ${errData.message || 'Instagram stories require an authenticated session. Stories may be private or unavailable.'}
+            </div>
+            <div style="margin-top:16px;">
+              <a href="https://www.instagram.com/stories/${currentUsername}/" target="_blank" rel="noopener"
+                 class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
+            </div>
+          </div>
+        `;
+      } else if (code === 'ACCOUNT_RESTRICTED' || errData.isPrivate) {
+        if (errorMsg) errorMsg.textContent = `@${currentUsername} is a private account. Stories cannot be viewed.`;
+      } else if (code === 'NOT_FOUND') {
+        if (errorMsg) errorMsg.textContent = `Account @${currentUsername} was not found on Instagram.`;
+      } else {
+        if (errorMsg) errorMsg.textContent = err.message || 'Failed to load stories. Please try again.';
+      }
     }
   }
 
