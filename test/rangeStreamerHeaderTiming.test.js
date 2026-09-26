@@ -72,9 +72,10 @@ describe('RangeStreamer First-Byte Gate, Timeout & Abort Handling', () => {
         res,
         filename: 'test.mp4',
       });
-    }, /Could not parse clen/);
+    }, /could not determine content length|Could not parse clen/i);
     assert.equal(res.headersSent, false, 'Headers must NOT be sent on missing clen');
   });
+
 
   test('Requirement B: FFmpeg stalls -> First-byte timeout fires, headers NOT sent, fallback possible', async () => {
     const res = new MockResponse();

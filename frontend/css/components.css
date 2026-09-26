@@ -861,7 +861,10 @@
   overflow: hidden;
   box-sizing: border-box;
   text-decoration: none;
+  line-height: 1.2;
+  word-break: keep-all;
 }
+
 
 /* ─── Theme Toggle Button ──────────────────────────────────────── */
 .theme-toggle {

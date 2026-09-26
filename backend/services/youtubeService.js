@@ -1522,7 +1522,11 @@ async function resolveStreamUrls(url, formatId, type = 'video') {
         videoUrl,
         audioUrl,
         isDASH: !!(videoUrl && audioUrl),
+        // Parse clen= from CDN URL so rangeStreamer can skip its HEAD probe when available.
+        videoClen: videoUrl ? (parseInt(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10) || null) : null,
+        audioClen: audioUrl ? (parseInt(audioUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10) || null) : null,
       };
+
 
       if (ytStreamCache) {
         ytStreamCache.setStreamInfo(videoId, formatId, type, entry);

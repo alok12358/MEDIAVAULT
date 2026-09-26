@@ -340,12 +340,47 @@ function streamWithRangeMux(opts) {
     let bytesSentToClient = 0;
     let firstByteTimer = null;
 
-    // 1. Resolve content lengths
-    const vClen = opts.videoClen || parseInt(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const aClen = audioUrl ? (opts.audioClen || parseInt(audioUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10)) : null;
+    // 1. Resolve content lengths.
+    // Modern YouTube DASH URLs may omit clen= so we fall back to a bounded HEAD probe
+    // via curl (which honours the WARP/Privoxy proxy) before giving up.
+    async function resolveClen(url, hint) {
+      if (hint > 0) return hint;
+      // Try clen= query param
+      const fromParam = parseInt(url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
+      if (fromParam > 0) return fromParam;
+      // HEAD probe: 10s hard timeout, route through proxy
+      const activeProxy = getActiveProxy();
+      return new Promise((res) => {
+        const args = [
+          ...(activeProxy ? ['-x', activeProxy] : []),
+          '-sI',
+          '--max-time', '10',
+          url,
+        ];
+        const proc = spawn('curl', args);
+        let out = '';
+        proc.stdout.on('data', (d) => { out += d.toString(); });
+        proc.on('close', () => {
+          const m = out.match(/content-length:\s*(\d+)/i);
+          res(m ? parseInt(m[1], 10) : 0);
+        });
+        proc.on('error', () => res(0));
+      });
+    }
+
+    let vClen, aClen;
+    try {
+      vClen = await resolveClen(videoUrl, opts.videoClen || 0);
+      aClen = audioUrl ? await resolveClen(audioUrl, opts.audioClen || 0) : null;
+    } catch (_) {
+      vClen = 0;
+      aClen = null;
+    }
 
     if (!vClen || (audioUrl && !aClen)) {
-      return reject(new Error('Could not parse clen for video or audio stream'));
+      return reject(new Error(
+        `Range engine: could not determine content length (vClen=${vClen}, aClen=${aClen}). Falling back.`
+      ));
     }
 
     const cleanup = () => {
@@ -430,11 +465,15 @@ function streamWithRangeMux(opts) {
       await new Promise(r => ephemeralServer.listen(0, '127.0.0.1', r));
       const port = ephemeralServer.address().port;
 
-      // 3. Spawn FFmpeg to mux video + audio from ephemeral server
+      // 3. Spawn FFmpeg to mux video + audio from ephemeral server.
+      // -probesize 32768 / -analyzeduration 100000 match the audio path and prevent
+      // the default 5 MB probe stall that would fire the firstByteTimer over WARP.
       const ffmpegBin = getFfmpegPath();
       const ffmpegArgs = [
         '-hide_banner',
         '-y',
+        '-probesize', '32768',
+        '-analyzeduration', '100000',
         '-i', `http://127.0.0.1:${port}/video`,
         ...(audioUrl ? ['-i', `http://127.0.0.1:${port}/audio`] : []),
         '-c', 'copy',
