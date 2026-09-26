@@ -1158,27 +1158,27 @@ function buildFormatSelector(formatId, isAudio) {
 
   // 4K Ultra HD (2160p)
   if (f.includes('2160') || f.includes('4k')) {
-    return `bestvideo[height=2160]+${aacAudio}/bestvideo[height=2160]+bestaudio/bestvideo[height>1440]+${aacAudio}/bestvideo[height>1440]+bestaudio/best[height=2160]`;
+    return `bestvideo[height=2160]+${aacAudio}/bestvideo[height=2160]+bestaudio/bestvideo[height>1440]+${aacAudio}/bestvideo[height>1440]+bestaudio/bestvideo[height<=2160]+${aacAudio}/best[height<=2160]/best`;
   }
 
   // 2K QHD (1440p)
   if (f.includes('1440') || f.includes('2k')) {
-    return `bestvideo[height=1440]+${aacAudio}/bestvideo[height=1440]+bestaudio/bestvideo[height<=1440][height>1080]+${aacAudio}/best[height=1440]`;
+    return `bestvideo[height=1440]+${aacAudio}/bestvideo[height=1440]+bestaudio/bestvideo[height<=1440][height>1080]+${aacAudio}/bestvideo[height<=1440]+${aacAudio}/best[height<=1440]/best`;
   }
 
   // 1080p Full HD
   if (f.includes('1080')) {
-    return `bestvideo[height=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height=1080]+${aacAudio}/bestvideo[height<=1080][height>720]+${aacAudio}/best[height=1080]`;
+    return `bestvideo[height=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height=1080]+${aacAudio}/bestvideo[height<=1080][height>720]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/best[height<=1080]/best`;
   }
 
   // 720p HD (Instant & Standard)
   if (f.includes('720')) {
-    return `22/bestvideo[height=720][vcodec^=avc1]+${aacAudio}/bestvideo[height=720]+${aacAudio}/bestvideo[height<=720][height>480]+${aacAudio}/best[height=720]`;
+    return `22/bestvideo[height=720][vcodec^=avc1]+${aacAudio}/bestvideo[height=720]+${aacAudio}/bestvideo[height<=720][height>480]+${aacAudio}/bestvideo[height<=720]+${aacAudio}/best[height<=720]/best`;
   }
 
   // 480p SD
   if (f.includes('480')) {
-    return `bestvideo[height=480]+${aacAudio}/bestvideo[height<=480][height>360]+${aacAudio}/best[height=480]`;
+    return `bestvideo[height=480]+${aacAudio}/bestvideo[height<=480][height>360]+${aacAudio}/bestvideo[height<=480]+${aacAudio}/best[height<=480]/best`;
   }
 
   // 360p Fast / SD
