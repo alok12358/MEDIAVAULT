@@ -101,9 +101,15 @@ function normaliseMedia(item) {
 
 const freeScraper = require('../services/freeInstagramScraper');
 
+const brightData = require('../services/brightDataInstagram');
+
 /**
  * GET /api/reels/single/info?url=…
- * Returns single reel data with 100% Free Scraper (no paid API key required)
+ * Returns single reel data with multi-tier provider chain:
+ * Tier 1: Bright Data Scraper API
+ * Tier 2: High-Performance 100% Free Scraper
+ * Tier 3: Local yt-dlp engine fallback
+ * Tier 4: Clean structured error response
  */
 router.get('/single/info', anonLimiter, async (req, res) => {
   const { url } = req.query;
@@ -116,7 +122,43 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Please provide a valid Instagram URL' });
   }
 
-  // Method 1: High-Performance 100% Free Scraper
+  // Tier 1: Bright Data Scraper API (Primary production provider)
+  try {
+    const bdResult = await brightData.fetchInstagramPost(url);
+    if (bdResult.success && bdResult.post) {
+      const p = bdResult.post;
+      const safeTitle = `${p.username || 'reel'}_${p.code || Date.now()}`;
+      console.log(`[Reels] ✅ Resolved via Bright Data: ${p.code || url}`);
+      return res.json({
+        success: true,
+        provider: 'brightdata',
+        fromCache: !!bdResult.fromCache,
+        reel: {
+          id:             p.id,
+          code:           p.code,
+          videoUrl:       p.videoUrl || p.downloadUrl,
+          audioUrl:       `/api/reels/audio?url=${encodeURIComponent(p.videoUrl || p.downloadUrl || url)}&title=${encodeURIComponent(safeTitle)}_audio`,
+          thumbnailUrl:   p.imageUrl,
+          caption:        p.caption || '',
+          hashtags:       freeScraper.extractHashtags(p.caption || ''),
+          likeCount:      p.likeCount || 0,
+          commentCount:   p.commentCount || 0,
+          viewCount:      0,
+          duration:       0,
+          timestamp:      p.timestamp,
+          username:       p.username || '',
+          userFullName:   p.userFullName || '',
+          userProfilePic: p.userProfilePic || null,
+          isVideo:        p.type === 'video' || !!p.videoUrl,
+          carouselItems:  p.carouselItems || null,
+        }
+      });
+    }
+  } catch (err) {
+    console.warn('[Reels] Bright Data attempt failed:', err.message);
+  }
+
+  // Tier 2: High-Performance 100% Free Scraper
   try {
     const freeResult = await freeScraper.scrapeReel(url);
     if (freeResult.success && freeResult.reel) {
@@ -124,6 +166,7 @@ router.get('/single/info', anonLimiter, async (req, res) => {
       const safeTitle = `${r.username || 'reel'}_${r.id || Date.now()}`;
       return res.json({
         success: true,
+        provider: 'free_scraper',
         reel: {
           id:             r.id,
           code:           r.code,
@@ -145,13 +188,11 @@ router.get('/single/info', anonLimiter, async (req, res) => {
         }
       });
     }
-    // If scraper returned SCRAPER_FAILED but has a fallback download URL, fall through to Method 2
-    // (we do NOT return the fake placeholder data)
   } catch (err) {
     console.warn('[Reels] Free scraper encountered error:', err.message);
   }
 
-  // Method 2: Local yt-dlp engine fallback
+  // Tier 3: Local yt-dlp engine fallback
   try {
     const fallbackResult = await socialService.getSocialVideoInfo(url);
     if (fallbackResult.success && fallbackResult.video) {
@@ -159,6 +200,7 @@ router.get('/single/info', anonLimiter, async (req, res) => {
       const safeTitle = `${v.uploader || 'reel'}_${v.id || Date.now()}`;
       return res.json({
         success: true,
+        provider: 'ytdlp',
         reel: {
           id:             v.id || 'reel_' + Date.now(),
           code:           v.id || '',
@@ -184,8 +226,7 @@ router.get('/single/info', anonLimiter, async (req, res) => {
   res.status(422).json({
     success: false,
     code: 'SCRAPER_FAILED',
-    error: 'Could not extract this Instagram post. It may be private, deleted, or temporarily restricted. Try downloading directly.',
-    downloadUrl: `/api/reels/download?url=${encodeURIComponent(url)}`,
+    error: 'Could not extract this Instagram reel. It may be private, deleted, or temporarily restricted.',
   });
 });
 
