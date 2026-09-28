@@ -226,7 +226,8 @@ async function pollSnapshotResults(snapshotId, headers, maxTimeoutMs) {
  */
 function handleBrightDataError(err, datasetId) {
   const status = err.response?.status;
-  const rawMsg = err.response?.data?.message || err.response?.data?.error || err.message;
+  const rawData = err.response?.data;
+  const rawMsg = (typeof rawData === 'string' ? rawData : (rawData?.message || rawData?.error)) || err.message;
   console.error(`[BrightData] Request failed for dataset ${datasetId} (status ${status}):`, rawMsg);
 
   if (status === 401) {
@@ -234,6 +235,13 @@ function handleBrightDataError(err, datasetId) {
   }
   if (status === 403) {
     return { success: false, code: 'ACCESS_DENIED', error: 'Access to this Bright Data dataset was denied.' };
+  }
+  if (status === 400 && String(rawMsg).toLowerCase().includes('customer is not active')) {
+    return {
+      success: false,
+      code: 'ACCOUNT_SUSPENDED',
+      error: 'Bright Data account is suspended or zone is not active. Please check account status and billing in Bright Data dashboard.',
+    };
   }
   if (status === 404) {
     return { success: false, code: 'NOT_FOUND', error: 'Target content was not found on Instagram.' };
@@ -742,6 +750,32 @@ async function validateMediaUrl(mediaUrl) {
   }
 }
 
+/**
+ * Diagnostic check for Bright Data account status & request capability
+ */
+async function checkAccountStatus() {
+  const { isConfigured, token } = getServiceConfig();
+  if (!isConfigured) return { configured: false, status: 'NOT_CONFIGURED' };
+
+  try {
+    const res = await axios.get(`${BRIGHTDATA_BASE_URL}/status`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+      timeout: 10000,
+      httpAgent,
+      httpsAgent,
+      validateStatus: () => true,
+    });
+    return {
+      configured: true,
+      httpStatus: res.status,
+      data: res.data,
+      isActive: res.data?.status === 'active' && res.data?.can_make_requests === true,
+    };
+  } catch (err) {
+    return { configured: true, error: err.message };
+  }
+}
+
 module.exports = {
   getServiceConfig,
   fetchInstagramPost,
@@ -751,4 +785,5 @@ module.exports = {
   validateMediaUrl,
   normalizePostRecord,
   normalizeStoryRecord,
+  checkAccountStatus,
 };
