@@ -502,6 +502,18 @@ async function fetchInstagramPost(postUrl) {
       return { success: false, code: 'EMPTY_RESULT', error: 'No post data returned by Bright Data.' };
     }
 
+    const rawFirst = res.data[0];
+    if (rawFirst && rawFirst.error && !rawFirst.photos && !rawFirst.video_url && !rawFirst.carousel) {
+      const errLower = String(rawFirst.error).toLowerCase();
+      if (errLower.includes('not found') || errLower.includes('deleted') || errLower.includes('404')) {
+        return { success: false, code: 'NOT_FOUND', error: 'Post not found or deleted on Instagram.' };
+      }
+      if (errLower.includes('private')) {
+        return { success: false, code: 'PRIVATE_ACCOUNT', error: 'This post is from a private account.' };
+      }
+      return { success: false, code: 'SCRAPER_ERROR', error: String(rawFirst.error) };
+    }
+
     const normalized = normalizePostRecord(res.data[0], cleanUrl);
     if (!normalized || (!normalized.imageUrl && !normalized.videoUrl && !normalized.carouselItems)) {
       return { success: false, code: 'PARSING_ERROR', error: 'Could not extract usable media streams from Bright Data record.' };
@@ -578,6 +590,19 @@ async function fetchInstagramStories(username) {
       };
     }
 
+    if (rawItems.length === 1 && rawItems[0]?.error) {
+      const errLower = String(rawItems[0].error).toLowerCase();
+      if (errLower.includes('not found') || errLower.includes('does not exist')) {
+        return { success: false, code: 'PROFILE_NOT_FOUND', error: `Account @${cleanUsername} was not found.` };
+      }
+      if (errLower.includes('private')) {
+        return { success: false, code: 'PRIVATE_ACCOUNT', error: `Account @${cleanUsername} is private.` };
+      }
+      if (errLower.includes('no stories') || errLower.includes('empty')) {
+        return { success: true, stories: [], count: 0, code: 'NO_STORIES', message: `No active public stories found for @${cleanUsername}.` };
+      }
+    }
+
     const stories = rawItems
       .map(item => normalizeStoryRecord(item, cleanUsername))
       .filter(Boolean);
@@ -631,6 +656,17 @@ async function fetchInstagramProfile(username) {
   const item = Array.isArray(res.data) && res.data[0] ? res.data[0] : null;
   if (!item) {
     return { success: false, code: 'PROFILE_NOT_FOUND', error: `Profile @${cleanUsername} was not found.` };
+  }
+
+  if (item.error && !item.followers && !item.posts) {
+    const errLower = String(item.error).toLowerCase();
+    if (errLower.includes('not found') || errLower.includes('does not exist') || errLower.includes('404')) {
+      return { success: false, code: 'PROFILE_NOT_FOUND', error: `Profile @${cleanUsername} was not found.` };
+    }
+    if (errLower.includes('private')) {
+      return { success: false, code: 'PRIVATE_ACCOUNT', error: `Profile @${cleanUsername} is private.` };
+    }
+    return { success: false, code: 'SCRAPER_ERROR', error: String(item.error) };
   }
 
   const profile = {
