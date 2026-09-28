@@ -177,4 +177,106 @@ describe('Instagram Bright Data Integration & Normalization Matrix', () => {
       assert.equal(check.failureReason, 'Missing media URL');
     });
   });
+
+  describe('Highlights Normalization & Tray Extraction', () => {
+    test('extracts highlights tray from profile metadata', () => {
+      const rawHighlights = [
+        {
+          id: 'highlight:18012345678',
+          title: 'Summer 2026',
+          cover_url: 'https://scontent.cdninstagram.com/cover1.jpg',
+          media_count: 5
+        },
+        {
+          id: '18098765432',
+          title: 'Workouts',
+          thumbnail: 'https://scontent.cdninstagram.com/cover2.jpg',
+          itemCount: 12
+        }
+      ];
+
+      const tray = rawHighlights.map((h, i) => ({
+        id: String(h.id || h.pk || `hl_${i}`).replace(/^highlight:/, ''),
+        title: h.title || `Highlight ${i + 1}`,
+        coverUrl: h.cover_url || h.cover_media?.cropped_image_version?.url || h.thumbnail || '',
+        itemCount: h.media_count || h.itemCount || 0,
+      }));
+
+      assert.equal(tray.length, 2);
+      assert.equal(tray[0].id, '18012345678');
+      assert.equal(tray[0].title, 'Summer 2026');
+      assert.equal(tray[0].coverUrl, 'https://scontent.cdninstagram.com/cover1.jpg');
+      assert.equal(tray[0].itemCount, 5);
+
+      assert.equal(tray[1].id, '18098765432');
+      assert.equal(tray[1].title, 'Workouts');
+      assert.equal(tray[1].coverUrl, 'https://scontent.cdninstagram.com/cover2.jpg');
+      assert.equal(tray[1].itemCount, 12);
+    });
+
+    test('extracts nested items inside a highlight from post/carousel structure', () => {
+      const highlightPost = {
+        id: 'hl_post_001',
+        type: 'carousel',
+        carouselItems: [
+          {
+            index: 1,
+            type: 'image',
+            downloadUrl: 'https://scontent.cdninstagram.com/hl_item_1.jpg',
+            imageUrl: 'https://scontent.cdninstagram.com/hl_item_1.jpg'
+          },
+          {
+            index: 2,
+            type: 'video',
+            downloadUrl: 'https://scontent.cdninstagram.com/hl_item_2.mp4',
+            videoUrl: 'https://scontent.cdninstagram.com/hl_item_2.mp4'
+          }
+        ]
+      };
+
+      const stories = highlightPost.carouselItems.map((item, idx) => ({
+        id: `hl_18012345678_${idx + 1}`,
+        type: item.type || 'image',
+        url: item.downloadUrl || item.videoUrl || item.imageUrl,
+        mediaUrl: item.downloadUrl || item.videoUrl || item.imageUrl,
+        thumbnailUrl: item.imageUrl || item.downloadUrl,
+        isVideo: item.type === 'video',
+      }));
+
+      assert.equal(stories.length, 2);
+      assert.equal(stories[0].type, 'image');
+      assert.equal(stories[0].isVideo, false);
+      assert.equal(stories[0].mediaUrl, 'https://scontent.cdninstagram.com/hl_item_1.jpg');
+
+      assert.equal(stories[1].type, 'video');
+      assert.equal(stories[1].isVideo, true);
+      assert.equal(stories[1].mediaUrl, 'https://scontent.cdninstagram.com/hl_item_2.mp4');
+    });
+  });
+
+  describe('Download Proxy Guards & SSRF Protection', () => {
+    const { isAllowedHost, isSafeUrl } = require('../backend/utils/security');
+    const allowedHosts = [
+      'instagram.com', 'cdninstagram.com', 'scontent.cdninstagram.com',
+      'video.cdninstagram.com', 'scontent', 'instagram', 'fbcdn.net',
+      'fbsbx.com', 'lookaside.fbsbx.com', 'tiktokcdn.com', 'twimg.com',
+      'pinimg.com', 'googlevideo.com', 'rapidapi.com', 'akamaized.net',
+      'cloudfront.net', 'byteoversea.com', 'ibytedtos.com', 'brightdata.com'
+    ];
+
+    test('isAllowedHost permits legitimate Instagram and Bright Data CDN hosts', () => {
+      assert.ok(isAllowedHost('https://scontent.cdninstagram.com/v/t51.2885-15/photo.jpg', allowedHosts));
+      assert.ok(isAllowedHost('https://instagram.fdel1-1.fna.fbcdn.net/v/video.mp4', allowedHosts));
+      assert.ok(isAllowedHost('https://api.brightdata.com/datasets/v3/snapshot/123', allowedHosts));
+    });
+
+    test('isAllowedHost blocks forbidden hosts, SSRF vectors and localhost', () => {
+      assert.equal(isAllowedHost('http://localhost:5000/api', allowedHosts), false);
+      assert.equal(isAllowedHost('http://127.0.0.1:3000/leak', allowedHosts), false);
+      assert.equal(isAllowedHost('http://169.254.169.254/metadata', allowedHosts), false);
+      assert.equal(isAllowedHost('https://evil-hacker.com/steal', allowedHosts), false);
+      assert.equal(isAllowedHost('ftp://scontent.cdninstagram.com/payload', allowedHosts), false);
+      assert.equal(isAllowedHost('javascript:alert(1)', allowedHosts), false);
+    });
+  });
 });

@@ -71,7 +71,41 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
       maxRedirects: 5,
     });
 
-    const contentType = response.headers['content-type'] || (isVideo ? 'video/mp4' : 'image/jpeg');
+    const rawContentType = response.headers['content-type'] || '';
+    const cleanCt = rawContentType.toLowerCase().split(';')[0].trim();
+
+    // Strictly reject HTML pages, JSON errors, XML, or plain text
+    if (
+      cleanCt.includes('text/html') ||
+      cleanCt.includes('application/json') ||
+      cleanCt.includes('text/plain') ||
+      cleanCt.includes('text/xml') ||
+      cleanCt.includes('application/xml')
+    ) {
+      if (!res.headersSent) {
+        return res.status(422).json({
+          success: false,
+          code: 'INVALID_MEDIA_TYPE',
+          error: `Upstream media source returned non-media content (${rawContentType || 'unknown'}). Media URL may have expired or is an error page.`,
+        });
+      }
+      return;
+    }
+
+    // Check for zero-byte content
+    const rawClen = response.headers['content-length'];
+    if (rawClen !== undefined && rawClen !== null && parseInt(rawClen, 10) === 0) {
+      if (!res.headersSent) {
+        return res.status(422).json({
+          success: false,
+          code: 'ZERO_BYTE_DOWNLOAD',
+          error: 'Upstream media source returned 0 bytes.',
+        });
+      }
+      return;
+    }
+
+    const contentType = rawContentType || (isVideo ? 'video/mp4' : 'image/jpeg');
 
     setSafeContentDisposition(res);
     res.setHeader('Content-Type', contentType);
@@ -88,6 +122,13 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
       res.setHeader('Content-Range', response.headers['content-range']);
       res.status(206);
     }
+
+    // Clean up upstream connection if client disconnects
+    res.on('close', () => {
+      if (response.data && !response.data.destroyed) {
+        response.data.destroy();
+      }
+    });
 
     response.data.pipe(res);
 
@@ -123,7 +164,39 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
           return;
         }
 
-        const contentType = streamRes.headers['content-type'] || (isVideo ? 'video/mp4' : 'image/jpeg');
+        const rawFallbackCt = streamRes.headers['content-type'] || '';
+        const cleanFallbackCt = rawFallbackCt.toLowerCase().split(';')[0].trim();
+
+        if (
+          cleanFallbackCt.includes('text/html') ||
+          cleanFallbackCt.includes('application/json') ||
+          cleanFallbackCt.includes('text/plain') ||
+          cleanFallbackCt.includes('text/xml') ||
+          cleanFallbackCt.includes('application/xml')
+        ) {
+          if (!res.headersSent) {
+            return res.status(422).json({
+              success: false,
+              code: 'INVALID_MEDIA_TYPE',
+              error: `Upstream media source returned non-media content (${rawFallbackCt}).`,
+            });
+          }
+          return;
+        }
+
+        const fallbackClen = streamRes.headers['content-length'];
+        if (fallbackClen !== undefined && fallbackClen !== null && parseInt(fallbackClen, 10) === 0) {
+          if (!res.headersSent) {
+            return res.status(422).json({
+              success: false,
+              code: 'ZERO_BYTE_DOWNLOAD',
+              error: 'Upstream media source returned 0 bytes.',
+            });
+          }
+          return;
+        }
+
+        const contentType = rawFallbackCt || (isVideo ? 'video/mp4' : 'image/jpeg');
         setSafeContentDisposition(res);
         res.setHeader('Content-Type', contentType);
         res.setHeader('Accept-Ranges', 'bytes');
@@ -139,6 +212,10 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
           res.setHeader('Content-Range', streamRes.headers['content-range']);
           res.status(206);
         }
+
+        res.on('close', () => {
+          if (!streamRes.destroyed) streamRes.destroy();
+        });
 
         streamRes.pipe(res);
       });

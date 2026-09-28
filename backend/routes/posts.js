@@ -173,7 +173,6 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     success: false,
     code: 'SCRAPER_FAILED',
     error: 'Could not fetch this Instagram post. Please verify that the post is public, accessible, and not deleted.',
-    downloadUrl: `/api/download?url=${encodeURIComponent(url)}`,
   });
 });
 
