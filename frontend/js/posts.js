@@ -59,14 +59,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
 
       if (!res.ok || !data.success || !data.post) {
-        throw new Error(data.error || 'Failed to fetch Instagram post. Make sure the account is public.');
+        let msg = data.error;
+        if (res.status === 429 || data.code === 'RATE_LIMITED') {
+          msg = 'Request rate limit reached. Please wait a moment and try again.';
+        } else if (res.status === 404 || data.code === 'NOT_FOUND') {
+          msg = 'Instagram post not found. The post may have been removed or the account is private.';
+        } else if (data.code === 'SCRAPER_FAILED') {
+          msg = 'Could not extract this post. Please verify that the post is public and active.';
+        }
+        throw new Error(msg || 'Failed to fetch Instagram post. Make sure the account is public.');
       }
 
       currentPost = data.post;
       renderPost(currentPost);
       setState('result');
     } catch (err) {
-      errorMsg.textContent = err.message;
+      errorMsg.textContent = err.message || 'Failed to fetch Instagram post.';
       setState('error');
     }
   }

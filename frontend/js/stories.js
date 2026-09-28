@@ -158,10 +158,14 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
         `;
-      } else if (code === 'ACCOUNT_RESTRICTED' || errData.isPrivate) {
+      } else if (code === 'ACCOUNT_RESTRICTED' || code === 'PRIVATE_ACCOUNT' || errData.isPrivate) {
         if (errorMsg) errorMsg.textContent = `@${currentUsername} is a private account. Stories cannot be viewed.`;
-      } else if (code === 'NOT_FOUND') {
+      } else if (code === 'NOT_FOUND' || code === 'PROFILE_NOT_FOUND') {
         if (errorMsg) errorMsg.textContent = `Account @${currentUsername} was not found on Instagram.`;
+      } else if (code === 'NO_STORIES') {
+        if (errorMsg) errorMsg.textContent = `No active public stories found for @${currentUsername}. Stories expire after 24 hours.`;
+      } else if (code === 'RATE_LIMITED' || err.status === 429) {
+        if (errorMsg) errorMsg.textContent = 'Too many requests. Please wait a moment and try again.';
       } else {
         if (errorMsg) errorMsg.textContent = err.message || 'Failed to load stories. Please try again.';
       }

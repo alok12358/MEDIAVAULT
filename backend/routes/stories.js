@@ -3,18 +3,19 @@ const router         = express.Router();
 const freeScraper    = require('../services/freeInstagramScraper');
 const instagramAPI   = require('../services/instagramAPI');
 const sessionManager = require('../utils/sessionManager');
+const brightData     = require('../services/brightDataInstagram');
 const { anonLimiter } = require('../middleware/rateLimit');
 
 /**
  * GET /api/stories/:username
- * Returns active stories for a public or followed Instagram profile.
+ * Returns active 24-hour stories for an Instagram profile.
  *
- * Priority (handled in freeInstagramScraper.scrapeStories):
- *   1. yt-dlp with authenticated session
- *   2. CDP (if Chrome is running)
- *   3. LOGIN_REQUIRED response
- *
- * This route propagates clear error codes — never a silent empty array.
+ * Provider Priority Chain:
+ *   1. Bright Data Story Scraper API (Primary for public stories)
+ *   2. Local yt-dlp with authenticated session (sessionManager)
+ *   3. Headless Chrome CDP evaluation (if Chrome is active)
+ *   4. RapidAPI pool fallback
+ *   5. Clean structured error (never a silent empty array)
  */
 router.get('/:username', anonLimiter, async (req, res) => {
   const { username } = req.params;
@@ -25,119 +26,156 @@ router.get('/:username', anonLimiter, async (req, res) => {
   }
 
   const sessionStatus = sessionManager.getSessionStatus();
-  console.log(`[Instagram] endpoint: GET /stories/:username, username: @${cleanUsername}, authenticated: ${sessionStatus.authenticated}, session source: ${sessionStatus.source}`);
+  console.log(`[Instagram Stories] Querying @${cleanUsername} (Session authenticated: ${sessionStatus.authenticated})`);
 
-  // Method 1: Free scraper (yt-dlp with session → CDP fallback)
+  // ─── TIER 1: Bright Data Story Scraper API (Primary) ─────────────────────────
   try {
-    const freeRes = await freeScraper.scrapeStories(cleanUsername);
+    const bdResult = await brightData.fetchInstagramStories(cleanUsername);
 
-    if (freeRes && freeRes.success && freeRes.stories && freeRes.stories.length > 0) {
-      // Stories retrieved — pass through all fields
-      return res.json({
-        success:       true,
-        stories:       freeRes.stories,
-        count:         freeRes.stories.length,
-        authenticated: sessionStatus.authenticated,
-        requiresLogin: false,
-        isPrivate:     !!freeRes.isPrivate,
-        isRestricted:  !!freeRes.isRestricted,
-        message:       freeRes.message || '',
+    if (bdResult.success) {
+      if (bdResult.stories && bdResult.stories.length > 0) {
+        console.log(`[Instagram Stories] ✅ Resolved via Bright Data: count = ${bdResult.stories.length}`);
+        const stories = bdResult.stories.map(s => ({
+          ...s,
+          url: s.mediaUrl || s.url, // ensure dual compatibility with frontend
+        }));
+        return res.json({
+          success:       true,
+          stories,
+          count:         stories.length,
+          provider:      'brightdata',
+          authenticated: false,
+          requiresLogin: false,
+          isPrivate:     false,
+          message:       '',
+        });
+      }
+
+      if (bdResult.code === 'NO_STORIES') {
+        console.log(`[Instagram Stories] Bright Data reported no active stories for @${cleanUsername}`);
+        return res.json({
+          success: true,
+          stories: [],
+          count: 0,
+          code: 'NO_STORIES',
+          message: `No active public stories found for @${cleanUsername}. Stories expire after 24 hours.`,
+        });
+      }
+    }
+
+    if (bdResult.code === 'PROFILE_NOT_FOUND' || bdResult.code === 'NOT_FOUND') {
+      return res.status(404).json({
+        success: false,
+        stories: [],
+        count: 0,
+        code: 'PROFILE_NOT_FOUND',
+        error: `Account @${cleanUsername} was not found on Instagram.`,
       });
     }
 
-    // LOGIN_REQUIRED from free scraper — no sessionid available at all
-    if (freeRes && freeRes.code === 'LOGIN_REQUIRED') {
-      return res.status(401).json({
-        success:       false,
-        stories:       [],
-        count:         0,
-        requiresLogin: true,
-        authenticated: false,
-        code:          'LOGIN_REQUIRED',
-        message:       freeRes.message,
-      });
-    }
-
-    // Private/restricted account
-    if (freeRes && (freeRes.isPrivate || freeRes.isRestricted)) {
+    if (bdResult.code === 'PRIVATE_ACCOUNT') {
       return res.status(403).json({
-        success:       false,
-        stories:       [],
-        count:         0,
-        isPrivate:     !!freeRes.isPrivate,
-        isRestricted:  !!freeRes.isRestricted,
-        requiresLogin: !!freeRes.requiresLogin,
-        code:          'ACCOUNT_RESTRICTED',
-        message:       freeRes.message,
+        success: false,
+        stories: [],
+        count: 0,
+        isPrivate: true,
+        code: 'PRIVATE_ACCOUNT',
+        error: `Account @${cleanUsername} is private. Private stories cannot be accessed.`,
       });
     }
 
-    // Session exists but no stories found — fall through to RapidAPI
-    if (freeRes && freeRes.code === 'NO_STORIES') {
-      console.log(`[Instagram] yt-dlp/CDP returned no stories for @${cleanUsername}; trying RapidAPI`);
-    }
+    console.log(`[Instagram Stories] Bright Data passed through: ${bdResult.code || bdResult.error || 'unsupported'}`);
   } catch (err) {
-    console.warn(`[Instagram] free scraper stories error, username: @${cleanUsername}, reason: ${err.message}`);
+    console.warn(`[Instagram Stories] Bright Data error: ${err.message}`);
   }
 
-  // Method 2: RapidAPI fallback (resolves user_id then fetches stories endpoint)
+  // ─── TIER 2: Local yt-dlp Engine with Authenticated Session ─────────────────
+  if (sessionStatus.authenticated) {
+    try {
+      console.log(`[Instagram Stories] Attempting yt-dlp with session for @${cleanUsername}`);
+      const freeRes = await freeScraper.scrapeStories(cleanUsername);
+
+      if (freeRes && freeRes.success && freeRes.stories && freeRes.stories.length > 0) {
+        console.log(`[Instagram Stories] ✅ Resolved via yt-dlp session: count = ${freeRes.stories.length}`);
+        return res.json({
+          success:       true,
+          stories:       freeRes.stories,
+          count:         freeRes.stories.length,
+          provider:      'session_ytdlp',
+          authenticated: true,
+          requiresLogin: false,
+          isPrivate:     !!freeRes.isPrivate,
+          message:       freeRes.message || '',
+        });
+      }
+
+      if (freeRes && freeRes.code === 'NO_STORIES') {
+        return res.json({
+          success: true,
+          stories: [],
+          count: 0,
+          code: 'NO_STORIES',
+          message: `No active stories found for @${cleanUsername}.`,
+        });
+      }
+    } catch (err) {
+      console.warn(`[Instagram Stories] yt-dlp session attempt error: ${err.message}`);
+    }
+  }
+
+  // ─── TIER 3: RapidAPI Pool Fallback ─────────────────────────────────────────
   try {
     const result = await instagramAPI.getStories(cleanUsername);
 
-    if (!result.success) {
-      const httpCode = result.code === 404 ? 404 : result.code === 401 ? 401 : 502;
-      console.log(`[Instagram] stories failure reason: RapidAPI ${result.code}, username: @${cleanUsername}`);
-      return res.status(httpCode).json({
-        success:       false,
-        stories:       [],
-        count:         0,
-        requiresLogin: result.code === 401,
-        authenticated: sessionStatus.authenticated,
-        code:          result.code === 404 ? 'NOT_FOUND' : 'API_ERROR',
-        error:         result.error || 'Could not retrieve stories.',
-      });
+    if (result.success && result.data) {
+      const items = Array.isArray(result.data) ? result.data
+                  : (result.data?.items || result.data?.reels || []);
+
+      if (items.length > 0) {
+        const stories = items.map((item) => ({
+          id:           String(item.id || item.pk),
+          type:         item.media_type === 2 ? 'video' : 'image',
+          url:          item.video_versions?.[0]?.url
+                        || item.image_versions2?.candidates?.[0]?.url
+                        || item.display_url || '',
+          mediaUrl:     item.video_versions?.[0]?.url
+                        || item.image_versions2?.candidates?.[0]?.url
+                        || item.display_url || '',
+          thumbnailUrl: item.image_versions2?.candidates?.[0]?.url
+                        || item.display_url || '',
+          timestamp:    item.taken_at || item.device_timestamp,
+          expiresAt:    item.expiring_at,
+          duration:     item.video_duration || null,
+          isVideo:      item.media_type === 2,
+        }));
+
+        console.log(`[Instagram Stories] ✅ Resolved via RapidAPI (${result._apiName}): count = ${stories.length}`);
+        return res.json({
+          success:       true,
+          stories,
+          count:         stories.length,
+          provider:      'rapidapi',
+          authenticated: sessionStatus.authenticated,
+          requiresLogin: false,
+          isPrivate:     false,
+          message:       '',
+        });
+      }
     }
-
-    const items = Array.isArray(result.data) ? result.data
-                : (result.data?.items || result.data?.reels || []);
-
-    const stories = items.map((item) => ({
-      id:          String(item.id || item.pk),
-      type:        item.media_type === 2 ? 'video' : 'image',
-      url:         item.video_versions?.[0]?.url
-                    || item.image_versions2?.candidates?.[0]?.url
-                    || item.display_url || '',
-      thumbnailUrl: item.image_versions2?.candidates?.[0]?.url
-                    || item.display_url || '',
-      timestamp:   item.taken_at || item.device_timestamp,
-      expiresAt:   item.expiring_at,
-      duration:    item.video_duration || null,
-      isVideo:     item.media_type === 2,
-    }));
-
-    console.log(`[Instagram] stories resolved \u2014 source: RapidAPI (${result._apiName}), count: ${stories.length}, username: @${cleanUsername}`);
-
-    return res.json({
-      success:       true,
-      stories,
-      count:         stories.length,
-      authenticated: sessionStatus.authenticated,
-      requiresLogin: false,
-      isPrivate:     false,
-      isRestricted:  false,
-      message:       '',
-    });
-
   } catch (err) {
-    console.error(`[Instagram] stories unhandled error, username: @${cleanUsername}, reason: ${err.message}`);
-    return res.status(500).json({
-      success: false,
-      stories: [],
-      count:   0,
-      error:   'Failed to retrieve stories. Please try again later.',
-      code:    'SERVER_ERROR',
-    });
+    console.warn(`[Instagram Stories] RapidAPI fallback error: ${err.message}`);
   }
+
+  // ─── TIER 4: Final Structured Error ─────────────────────────────────────────
+  return res.status(401).json({
+    success:       false,
+    stories:       [],
+    count:         0,
+    requiresLogin: true,
+    authenticated: sessionStatus.authenticated,
+    code:          'LOGIN_REQUIRED',
+    message:       'Instagram stories require an authenticated session or an active Bright Data Story scraper integration.',
+  });
 });
 
 module.exports = router;

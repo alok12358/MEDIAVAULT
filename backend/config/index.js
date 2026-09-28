@@ -27,5 +27,12 @@ module.exports = {
   ADMIN_USERNAME: process.env.ADMIN_USERNAME || 'admin_mediavault',
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || 'Vault@2026#SecureAdmin',
   ADMIN_JWT_SECRET: process.env.ADMIN_JWT_SECRET || process.env.JWT_SECRET || 'mv_adm_sec_9e2d3f74a81c60b5e47a9821d3f65b82',
+
+  // Bright Data Config
+  BRIGHTDATA_API_TOKEN: process.env.BRIGHTDATA_API_TOKEN || process.env.BRIGHTDATA_API_KEY || '',
+  BRIGHTDATA_PROFILE_DATASET_ID: process.env.BRIGHTDATA_PROFILE_DATASET_ID || 'gd_l1vikfch901nx3by4',
+  BRIGHTDATA_POST_DATASET_ID: process.env.BRIGHTDATA_POST_DATASET_ID || 'gd_lk5ns7kz21pck8jpis',
+  BRIGHTDATA_REEL_DATASET_ID: process.env.BRIGHTDATA_REEL_DATASET_ID || 'gd_lyclm20il4r5helnj',
+  BRIGHTDATA_STORY_DATASET_ID: process.env.BRIGHTDATA_STORY_DATASET_ID || '',
 };
 

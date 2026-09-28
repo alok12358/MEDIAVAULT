@@ -87,10 +87,15 @@ function normalisePost(media) {
 }
 
 const freeScraper = require('../services/freeInstagramScraper');
+const brightData = require('../services/brightDataInstagram');
 
 /**
  * GET /api/posts/single/info?url=…
- * Resolves any Instagram Post link (/p/ or /reel/) with 100% Free Scraper
+ * Resolves any Instagram Post link (/p/ or /reel/) with multi-tier provider chain:
+ * Tier 1: Bright Data Post Scraper (High-reliability production integration)
+ * Tier 2: Free Instagram Scraper (GraphQL / Embed)
+ * Tier 3: yt-dlp engine fallback (for video posts)
+ * Tier 4: Structured error response
  */
 router.get('/single/info', anonLimiter, async (req, res) => {
   let { url } = req.query;
@@ -104,23 +109,46 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Please provide a valid Instagram post URL' });
   }
 
-  // Method 1: 100% Free Scraper (handles photos, videos, and multi-slide carousels)
+  // Tier 1: Bright Data Scraper API (Primary production provider)
+  try {
+    const bdResult = await brightData.fetchInstagramPost(url);
+    if (bdResult.success && bdResult.post) {
+      console.log(`[Posts] ✅ Resolved via Bright Data: ${bdResult.post.code || url}`);
+      return res.json({
+        success: true,
+        post: bdResult.post,
+        provider: 'brightdata',
+        fromCache: !!bdResult.fromCache
+      });
+    }
+  } catch (err) {
+    console.warn('[Posts] Bright Data attempt failed:', err.message);
+  }
+
+  // Tier 2: 100% Free Scraper (handles photos, videos, and multi-slide carousels)
   try {
     const freeResult = await freeScraper.scrapePost(url);
     if (freeResult.success && freeResult.post) {
-      return res.json({ success: true, post: freeResult.post });
+      console.log(`[Posts] ✅ Resolved via Free Scraper: ${url}`);
+      return res.json({
+        success: true,
+        post: freeResult.post,
+        provider: 'free_scraper'
+      });
     }
   } catch (err) {
     console.warn('[Posts] Free scraper failed:', err.message);
   }
 
-  // Method 2: Fallback to socialMediaService
+  // Tier 3: Fallback to socialMediaService (yt-dlp for video posts)
   try {
     const fallbackResult = await socialService.getSocialVideoInfo(url);
     if (fallbackResult.success && fallbackResult.video) {
       const v = fallbackResult.video;
+      console.log(`[Posts] ✅ Resolved via yt-dlp fallback: ${url}`);
       return res.json({
         success: true,
+        provider: 'ytdlp',
         post: {
           id:            v.id || 'post_' + Date.now(),
           code:          v.id || '',
@@ -140,7 +168,13 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     }
   } catch (_) {}
 
-  res.status(500).json({ error: 'Could not fetch Instagram post. Please verify the link is public.' });
+  // Tier 4: Return clean structured error
+  res.status(422).json({
+    success: false,
+    code: 'SCRAPER_FAILED',
+    error: 'Could not fetch this Instagram post. Please verify that the post is public, accessible, and not deleted.',
+    downloadUrl: `/api/download?url=${encodeURIComponent(url)}`,
+  });
 });
 
 /**

@@ -503,6 +503,7 @@ app.use('/api/highlights', require('./routes/highlights'));
 app.use('/api/reels',      require('./routes/reels'));
 app.use('/api/posts',      require('./routes/posts'));
 app.use('/api/download',   require('./routes/download'));
+app.use('/api/instagram/download', require('./routes/download'));
 app.use('/api/auth',       require('./routes/auth'));
 app.use('/api/gather',     require('./routes/gather'));
 app.use('/api/youtube',    require('./routes/youtube'));

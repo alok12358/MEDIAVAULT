@@ -10,7 +10,7 @@ const allowedHosts = [
   'video.cdninstagram.com', 'scontent', 'instagram', 'fbcdn.net',
   'fbsbx.com', 'lookaside.fbsbx.com', 'tiktokcdn.com', 'twimg.com',
   'pinimg.com', 'googlevideo.com', 'rapidapi.com', 'akamaized.net',
-  'cloudfront.net', 'byteoversea.com', 'ibytedtos.com'
+  'cloudfront.net', 'byteoversea.com', 'ibytedtos.com', 'brightdata.com'
 ];
 
 /**
