@@ -378,10 +378,23 @@ function normalizeStoryRecord(record, username) {
   if (!record || typeof record !== 'object') return null;
 
   const id = String(record.id || record.story_id || record.pk || Date.now());
-  const isVideo = record.media_type === 'video' || record.media_type === 2 || !!record.video_url || !!record.video;
-  const mediaUrl = record.video_url || record.video || record.image_url || record.photo || record.display_url || record.url || '';
-  const thumbnailUrl = record.thumbnail || record.thumbnail_url || record.photo || (isVideo ? null : mediaUrl) || '';
-  const timestamp = record.timestamp || (record.date_posted ? Math.floor(new Date(record.date_posted).getTime() / 1000) : null);
+
+  // Videos discovery
+  let videoUrl = record.video_url || record.video || null;
+  if (!videoUrl && Array.isArray(record.video_versions) && record.video_versions.length > 0) {
+    videoUrl = record.video_versions[0]?.url || null;
+  }
+
+  // Photos discovery
+  let imageUrl = record.image_url || record.photo || record.display_url || record.url || null;
+  if (!imageUrl && Array.isArray(record.image_versions2?.candidates) && record.image_versions2.candidates.length > 0) {
+    imageUrl = record.image_versions2.candidates[0]?.url || null;
+  }
+
+  const isVideo = record.media_type === 'video' || record.media_type === 2 || !!videoUrl;
+  const mediaUrl = isVideo ? (videoUrl || imageUrl) : (imageUrl || videoUrl);
+  const thumbnailUrl = record.thumbnail || record.thumbnail_url || record.cover_url || imageUrl || (isVideo ? null : mediaUrl) || '';
+  const timestamp = record.timestamp || record.taken_at || (record.date_posted ? Math.floor(new Date(record.date_posted).getTime() / 1000) : null);
   const expiresAt = record.expires_at || record.expiring_at || (timestamp ? timestamp + 86400 : null);
 
   if (!mediaUrl) return null;
@@ -394,10 +407,45 @@ function normalizeStoryRecord(record, username) {
     thumbnailUrl: thumbnailUrl || mediaUrl,
     timestamp:    timestamp,
     expiresAt:    expiresAt,
-    caption:      record.caption || record.description || '',
+    caption:      record.caption || record.description || record.text || '',
     duration:     record.video_duration || null,
     isVideo:      isVideo,
   };
+}
+
+let _discoveredStoryDatasetId = null;
+
+async function discoverStoryDatasetId(token) {
+  if (_discoveredStoryDatasetId) return _discoveredStoryDatasetId;
+  if (!token) return null;
+
+  try {
+    const listRes = await axios.get(`${BRIGHTDATA_BASE_URL}/datasets`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json',
+      },
+      timeout: 10000,
+      httpAgent,
+      httpsAgent,
+      validateStatus: (s) => s < 500,
+    });
+
+    if (listRes.status === 200 && Array.isArray(listRes.data)) {
+      const storyDs = listRes.data.find(d => {
+        const str = JSON.stringify(d).toLowerCase();
+        return str.includes('instagram') && (str.includes('story') || str.includes('stories'));
+      });
+      if (storyDs && (storyDs.id || storyDs.dataset_id)) {
+        _discoveredStoryDatasetId = storyDs.id || storyDs.dataset_id;
+        console.log(`[BrightData] Auto-discovered Instagram Story dataset ID: ${_discoveredStoryDatasetId}`);
+        return _discoveredStoryDatasetId;
+      }
+    }
+  } catch (err) {
+    console.warn(`[BrightData] Story dataset auto-discovery failed: ${err.message}`);
+  }
+  return null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -500,13 +548,16 @@ async function fetchInstagramStories(username) {
 
   const fetchPromise = (async () => {
     const config = getServiceConfig();
-    const datasetId = config.storyDatasetId;
+    let datasetId = config.storyDatasetId;
+    if (!datasetId && config.token) {
+      datasetId = await discoverStoryDatasetId(config.token);
+    }
 
     if (!datasetId) {
       return {
         success: false,
         code: 'STORY_DATASET_NOT_CONFIGURED',
-        error: 'Bright Data story dataset ID (BRIGHTDATA_STORY_DATASET_ID) is not set.',
+        error: 'Bright Data story dataset ID (BRIGHTDATA_STORY_DATASET_ID) is not set and could not be auto-discovered.',
       };
     }
 
