@@ -296,6 +296,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  const tabDestinations = {
+    stories: ['/instagram-story-downloader', 'Open Stories Page'],
+    highlights: ['/instagram-highlights-downloader', 'Open Highlights Page']
+  };
+
   /** Show an info state in a tab (for login-required / no-data / chrome-required) */
   function showTabInfoState(tabName, message) {
     const emptyEl = document.getElementById(`${tabName}-empty`);
@@ -307,13 +312,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const isChrome = message && message.toLowerCase().includes('chrome');
       const icon = isLogin ? '🔐' : isChrome ? '🌐' : '📭';
       const title = isLogin ? 'Login Required' : isChrome ? 'Live Browser Required' : 'No Content Available';
-      const actionHtml = isLogin
+      const destination = isLogin ? tabDestinations[tabName] : undefined;
+      const username = encodeURIComponent(currentProfile?.username || usernameInput.value.trim().replace(/^@/, ''));
+      const actionHtml = destination
         ? `<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-             <a href="/instagram-highlights-downloader?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open ${tabName.charAt(0).toUpperCase() + tabName.slice(1)} Page ↗</a>
-             <a href="https://www.instagram.com/${currentProfile?.username || ''}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
+             <a href="${destination[0]}?u=${username}" class="btn btn-secondary btn-sm" style="font-size:12px">${destination[1]} ↗</a>
+             <a href="https://www.instagram.com/${username}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
            </div>`
         : `<div style="margin-top:14px">
-             <a href="https://www.instagram.com/${currentProfile?.username || ''}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="font-size:12px">View on Instagram ↗</a>
+             <a href="https://www.instagram.com/${username}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="font-size:12px">View on Instagram ↗</a>
            </div>`;
       emptyEl.innerHTML = `
         <div style="text-align:center;padding:32px 16px;">
