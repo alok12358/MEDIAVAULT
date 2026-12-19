@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const instagramAPI = require('../services/instagramAPI');
 const socialService = require('../services/socialMediaService');
+const { isAllowedHost } = require('../utils/security');
 const { cacheMiddleware } = require('../middleware/cache');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 
@@ -28,7 +29,7 @@ function normalisePost(media) {
     if (type103) {
       videoUrl = type103.url;
     } else {
-      const validAudio = media.video_versions.filter(v => v.type !== 101 && v.type !== 102 && !v.url.includes('_dash_sep'));
+      const validAudio = media.video_versions.filter(v => v && typeof v.url === 'string' && v.type !== 101 && v.type !== 102 && !v.url.includes('_dash_sep'));
       if (validAudio.length > 0) {
         validAudio.sort((a, b) => ((b.width || 0) * (b.height || 0)) - ((a.width || 0) * (a.height || 0)));
         videoUrl = validAudio[0].url;
@@ -95,12 +96,12 @@ const freeScraper = require('../services/freeInstagramScraper');
 router.get('/single/info', anonLimiter, async (req, res) => {
   let { url } = req.query;
 
-  if (!url) return res.status(400).json({ error: 'Instagram Post URL is required' });
+  if (typeof url !== 'string' || !url.trim()) return res.status(400).json({ error: 'Instagram Post URL is required' });
   url = url.trim();
   if (url.startsWith('//')) url = 'https:' + url;
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
 
-  if (!url.includes('instagram.com')) {
+  if (!isAllowedHost(url, ['instagram.com'])) {
     return res.status(400).json({ error: 'Please provide a valid Instagram post URL' });
   }
 
