@@ -416,8 +416,8 @@ document.addEventListener('DOMContentLoaded', () => {
       item.setAttribute('tabindex', '0');
       item.setAttribute('aria-label', `Highlight: ${h.title}`);
       item.innerHTML = `
-        <div class="highlight-ring"><img class="highlight-cover" src="${h.coverUrl || ''}" alt="${h.title}" loading="lazy" onerror="this.src=''" /></div>
-        <div class="highlight-label">${h.title || 'Highlight'}</div>
+        <div class="highlight-ring"><img class="highlight-cover" src="${escHtml(h.coverUrl || '')}" alt="${escHtml(h.title)}" loading="lazy" onerror="this.src=''" /></div>
+        <div class="highlight-label">${escHtml(h.title || 'Highlight')}</div>
         <div style="font-size:10px;color:var(--text-muted)">${h.itemCount} items</div>
       `;
       item.addEventListener('click', () => {
@@ -431,14 +431,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openMediaModal(item) {
     const isVideo = item.isVideo || item.videoUrl;
-    const mediaUrl = item.videoUrl || item.thumbnailUrl;
+    const mediaUrl = item.videoUrl || item.imageUrl || item.thumbnailUrl || item.url;
     currentMediaUrl = mediaUrl;
     modalTitle.textContent = isVideo ? '🎬 Video' : '📷 Photo';
     modalBody.innerHTML = isVideo
-      ? `<video src="${mediaUrl}" controls autoplay muted style="width:100%;border-radius:var(--radius-md);max-height:400px"></video>`
-      : `<img src="${item.thumbnailUrl}" alt="Media" style="width:100%;border-radius:var(--radius-md)" onerror="this.alt='Image unavailable'" />`;
+      ? `<video src="${escHtml(mediaUrl)}" controls autoplay muted style="width:100%;border-radius:var(--radius-md);max-height:400px"></video>`
+      : `<img src="${escHtml(mediaUrl)}" alt="Media" style="width:100%;border-radius:var(--radius-md)" onerror="this.alt='Image unavailable'" />`;
     if (item.caption) {
-      modalBody.innerHTML += `<p style="font-size:13px;color:var(--text-secondary);margin-top:12px">${item.caption.substring(0, 150)}${item.caption.length > 150 ? '…' : ''}</p>`;
+      modalBody.innerHTML += `<p style="font-size:13px;color:var(--text-secondary);margin-top:12px">${escHtml(item.caption.substring(0, 150))}${item.caption.length > 150 ? '…' : ''}</p>`;
     }
     const statsHtml = [
       item.likeCount    ? `❤️ ${formatNumber(item.likeCount)}`    : '',
@@ -544,6 +544,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const breadcrumbName    = document.getElementById('gather-breadcrumb-name');
 
   // State
+  let totals = {};
   let gatherUsername      = '';
   let followersCursor     = null;
   let followingCursor     = null;
@@ -636,6 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      totals = {followers:p.followersCount,following:p.followingCount};
       // Populate profile summary
       gatherPic.src           = p.profilePicUrl || '';
       gatherName.textContent  = p.fullName || p.username;
@@ -684,12 +686,13 @@ document.addEventListener('DOMContentLoaded', () => {
       followersCursor = data.hasMore ? data.nextCursor : null;
 
       if (firstLoad) allFollowers = newFollowers;
-      else           allFollowers = [...allFollowers, ...newFollowers];
+      else allFollowers = [...new Map([...allFollowers, ...newFollowers].map(p => [p.username.toLowerCase(),p])).values()];
 
       renderPeopleGrid('followers', allFollowers);
 
       // Status
       followersStatus.textContent = `${allFollowers.length} follower${allFollowers.length === 1 ? '' : 's'} loaded`;
+      if (totals.followers > allFollowers.length) followersStatus.textContent += ' of ' + totals.followers + (data.hasMore ? '' : ' (partial list)');
       followersStatus.classList.remove('hidden');
 
       // Load-more
@@ -734,11 +737,12 @@ document.addEventListener('DOMContentLoaded', () => {
       followingCursor = data.hasMore ? data.nextCursor : null;
 
       if (firstLoad) allFollowing = newFollowing;
-      else           allFollowing = [...allFollowing, ...newFollowing];
+      else allFollowing = [...new Map([...allFollowing, ...newFollowing].map(p => [p.username.toLowerCase(),p])).values()];
 
       renderPeopleGrid('following', allFollowing);
 
       followingStatus.textContent = `${allFollowing.length} following loaded`;
+      if (totals.following > allFollowing.length) followingStatus.textContent += ' of ' + totals.following + (data.hasMore ? '' : ' (partial list)');
       followingStatus.classList.remove('hidden');
 
       if (data.hasMore && followingCursor) {
@@ -920,3 +924,4 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/"/g, '&quot;');
   }
 });
+

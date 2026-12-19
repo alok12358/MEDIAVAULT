@@ -6,13 +6,13 @@ const validUsername = value => typeof value === 'string' && /^[A-Za-z0-9._]{1,30
 
 async function verifyPublicProfile(username, res) {
   // Enable only when the configured provider is authorized to expose public connections.
-  if (process.env.INSTAGRAM_PUBLIC_LISTS_ENABLED !== 'true') {
+  if (!require('../utils/publicInstagram').enabled('LISTS')) {
     res.status(503).json({ error: 'Follower lists are unavailable through MediaVault. View the public profile on Instagram.' });
     return false;
   }
   const profile = await instagramAPI.getProfile(username);
   const raw = profile?.data?.user_data;
-  if (!profile?.success || !raw || raw.is_private !== false || String(raw.username || '').toLowerCase() !== username.toLowerCase()) {
+  if (!profile?.success || !raw || raw.is_restricted || raw.is_private !== false || String(raw.username || '').toLowerCase() !== username.toLowerCase()) {
     res.status(raw?.is_private === true ? 403 : 503).json({ error: raw?.is_private === true ? 'This profile is private.' : 'Public profile access could not be verified.' });
     return false;
   }
@@ -48,9 +48,9 @@ router.get('/followers/:username', anonLimiter, async (req, res) => {
   }
 
   // Secondary API returns { users: [...], next_max_id: '...', status: 'ok' }
-  const raw        = result.data;
+  const raw        = result.data?.data ?? result.data;
   const items      = raw?.users || raw?.items || (Array.isArray(raw) ? raw : []);
-  const nextCursor = raw?.next_max_id || raw?.next_cursor || null;
+  const nextCursor = raw?.next_max_id || raw?.next_cursor || raw?.pagination?.next_cursor || null;
 
   const followers = (Array.isArray(items) ? items : []).map(normalizeUser).filter(u => validUsername(u.username));
 
@@ -80,9 +80,9 @@ router.get('/following/:username', anonLimiter, async (req, res) => {
     return res.status(result.code || 500).json({ error: result.error });
   }
 
-  const raw        = result.data;
+  const raw        = result.data?.data ?? result.data;
   const items      = raw?.users || raw?.items || (Array.isArray(raw) ? raw : []);
-  const nextCursor = raw?.next_max_id || raw?.next_cursor || null;
+  const nextCursor = raw?.next_max_id || raw?.next_cursor || raw?.pagination?.next_cursor || null;
 
   const following = (Array.isArray(items) ? items : []).map(normalizeUser).filter(u => validUsername(u.username));
 
@@ -96,3 +96,4 @@ router.get('/following/:username', anonLimiter, async (req, res) => {
 });
 
 module.exports = router;
+

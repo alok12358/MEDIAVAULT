@@ -1,113 +1,42 @@
-const express = require('express');
-const router = express.Router();
-const freeScraper = require('../services/freeInstagramScraper');
-const instagramAPI = require('../services/instagramAPI');
+const router = require('express').Router();
+const api = require('../services/instagramAPI');
 const { anonLimiter } = require('../middleware/rateLimit');
+const { usernameOK, enabled, publicUser, mediaUrl, items, stories } = require('../utils/publicInstagram');
 
-/**
- * ═══════════════════════════════════════════════════════════════
- * routes/highlights.js — Instagram Highlights Route
- *
- * STATUS: DEFERRED
- * Instagram Highlights support is deferred pending a legitimate
- * production-capable upstream architecture/API.
- *
- * Current platform constraints:
- * - Upstream Instagram Stories & Highlights endpoints strictly enforce
- *   authenticated session boundaries.
- * - Anonymous, unauthenticated clients cannot fetch highlight reel collections
- *   directly without an upstream session-pooling proxy API.
- * - Spawning local Chrome/CDP instances is not suitable for remote cloud servers.
- *
- * When a legitimate commercial API or production architecture is integrated,
- * endpoints can be re-enabled here.
- * ═══════════════════════════════════════════════════════════════
- */
-
-/**
- * GET /api/highlights/:username
- * Status: Deferred / Under Maintenance
- */
-router.get('/:username', anonLimiter, async (req, res) => {
-  return res.status(503).json({
-    success: false,
-    error: 'Instagram Highlights support is currently unavailable due to upstream platform restrictions. Please use Instagram Reels or Video downloaders.',
-    code: 503,
-    deferred: true
-  });
-});
-
-/**
- * GET /api/highlights/items/:highlightId
- * Status: Deferred / Under Maintenance
- */
-router.get('/items/:highlightId', anonLimiter, async (req, res) => {
-  return res.status(503).json({
-    success: false,
-    error: 'Instagram Highlights support is currently unavailable due to upstream platform restrictions. Please use Instagram Reels or Video downloaders.',
-    code: 503,
-    deferred: true
-  });
-});
-
-/* ─────────────────────────────────────────────────────────────
-   PRESERVED LEGACY LOGIC FOR FUTURE ARCHITECTURAL REDESIGN
-   The functions below are preserved for when an authenticated
-   upstream proxy service is integrated.
-   ───────────────────────────────────────────────────────────── */
-
-async function _legacyGetHighlights(username) {
-  const cleanUsername = (username || '').replace(/^@/, '').trim();
-  try {
-    const freeRes = await freeScraper.scrapeHighlights(cleanUsername);
-    if (freeRes && freeRes.success && freeRes.highlights && freeRes.highlights.length > 0) {
-      return { success: true, highlights: freeRes.highlights, count: freeRes.highlights.length };
-    }
-  } catch (err) {
-    console.warn('[Highlights] Free scraper failed:', err.message);
+async function collections(name, res) {
+  if (!usernameOK(name)) { res.status(400).json({error:'Invalid username.'}); return; }
+  if (!enabled('HIGHLIGHTS')) { res.status(503).json({error:'Highlights provider is unavailable.'}); return; }
+  const profile = await api.getProfile(name);
+  if (!publicUser(profile,name)) {
+    res.status(profile?.data?.user_data?.is_private ? 403 : 503).json({error:'Could not verify a public profile.'});
+    return;
   }
-
-  const result = await instagramAPI.getHighlights(cleanUsername);
-  if (!result.success) return result;
-
-  const raw = result.data;
-  const items = raw?.tray || raw?.items || (Array.isArray(raw) ? raw : []);
-  const highlights = items.map((item) => ({
-    id: (item.id || item.pk || '').toString().replace('highlight:', ''),
-    title: item.title,
-    coverUrl: item.cover_media?.cropped_image_version?.url
-      || item.cover_media_cropped_thumbnail?.url
-      || item.cover_image_version2?.url || '',
-    itemCount: item.media_count || 0,
-  }));
-  return { success: true, highlights, count: highlights.length };
+  const result = await api.getHighlights(name);
+  const tray = result.success && items(result.data,['tray','items','highlights']);
+  if (!tray) { res.status(503).json({error:'Highlight collections are unavailable.'}); return; }
+  const list = tray.filter(h => h && !h.is_private && !h.is_restricted).map(h => ({
+    id:String(h.id || h.pk || '').replace(/^highlight:/,''),
+    title:String(h.title || 'Highlight').slice(0,100),
+    coverUrl:mediaUrl(h.cover_media?.cropped_image_version?.url || h.cover_media_cropped_thumbnail?.url || h.cover_image_version2?.url || h.coverUrl),
+    itemCount:Number(h.media_count ?? h.itemCount) || 0
+  })).filter(h => /^\d{1,30}$/.test(h.id));
+  if (tray.length && !list.length) {res.status(502).json({error:'Could not read highlight collections.'}); return;}
+  return list;
 }
-
-async function _legacyGetHighlightItems(highlightId) {
-  try {
-    const freeRes = await freeScraper.scrapeHighlightItems(highlightId);
-    if (freeRes && freeRes.success && freeRes.stories && freeRes.stories.length > 0) {
-      return { success: true, stories: freeRes.stories, count: freeRes.stories.length };
-    }
-  } catch (err) {
-    console.warn('[Highlight Items] Free scraper failed:', err.message);
-  }
-
-  const result = await instagramAPI.getHighlightItems(highlightId);
-  if (!result.success) return result;
-
-  const raw = result.data;
-  const items = raw?.items || (Array.isArray(raw) ? raw : []);
-  const stories = items.map((item) => ({
-    id: String(item.id || item.pk),
-    type: item.media_type === 2 ? 'video' : 'image',
-    url: item.video_versions?.[0]?.url || item.image_versions2?.candidates?.[0]?.url || '',
-    thumbnailUrl: item.image_versions2?.candidates?.[0]?.url || '',
-    timestamp: item.taken_at,
-    duration: item.video_duration || null,
-    isVideo: item.media_type === 2,
-  }));
-  return { success: true, stories, count: stories.length };
-}
-
+router.get('/:username',anonLimiter,async(req,res)=>{
+  const list = await collections(req.params.username.replace(/^@/,''),res);
+  if (list) res.json({success:true,highlights:list,count:list.length});
+});
+router.get('/items/:highlightId',anonLimiter,async(req,res)=>{
+  const name = req.query.username, id = req.params.highlightId;
+  if (typeof name !== 'string' || !/^\d{1,30}$/.test(id)) return res.status(400).json({error:'Username and highlight ID required.'});
+  const list = await collections(name,res);
+  if (!list) return;
+  if (!list.some(h => h.id === id)) return res.status(404).json({error:'Collection not found on this public profile.'});
+  const result = await api.getHighlightItems(id);
+  const media = result.success && stories(result.data);
+  if (!media) return res.status(503).json({error:'Highlight media unavailable. Open this collection on Instagram.'});
+  res.setHeader('Cache-Control','no-store');
+  res.json({success:true,stories:media,count:media.length});
+});
 module.exports = router;
