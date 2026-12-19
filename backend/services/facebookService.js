@@ -1,3 +1,4 @@
+const { availableVideoFormats, videoLabel, hasAudio } = require('../utils/mediaQualities');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -177,87 +178,16 @@ async function getFBVideoInfo(url) {
       const raw = result.raw;
       const formats = Array.isArray(raw.formats) ? raw.formats : [];
 
-      // Progressive formats with both audio and video
-      const progressive = formats.filter(f => f && f.url && f.vcodec !== 'none' && f.acodec !== 'none');
-      progressive.sort((a, b) => ((b.width || 0) * (b.height || 0) || (b.tbr || 0)) - ((a.width || 0) * (a.height || 0) || (a.tbr || 0)));
-
-      const hdFormat = progressive.find(f => f.format_id === 'hd' || (f.height && f.height >= 720)) || progressive[0];
-      const sdFormat = progressive.find(f => f.format_id === 'sd' || (f.height && f.height < 720)) || progressive[progressive.length - 1];
-
-      const has1080p = formats.some(f => (f.height && f.height >= 1080) || (f.width && f.width >= 1080) || (f.format_note && f.format_note.includes('1080')));
-
-      const links = [];
-
-      // 1. 1080p Full HD Video Option
-      if (has1080p || formats.length > 5) {
-        links.push({
-          label: '1080p Full HD',
-          url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&formatId=1080p&type=video`,
-          quality: '1080p',
-          resolution: '1080p',
-          type: 'video',
-          isDirect: false,
-          note: 'Best quality with audio (Full HD)',
+      const links = availableVideoFormats(formats)
+        .filter(({f}) => f.height <= 2160 || (f.width && f.width <= 2160))
+        .map(({f,progressive}) => {
+          const quality = videoLabel(f);
+          const direct = progressive && f.ext === 'mp4' && typeof f.url === 'string' && /^https:\/\//.test(f.url);
+          return {label:quality + ' video', quality, resolution:quality, type:'video', isDirect:direct,
+            url:direct ? f.url : '/api/facebook/download?url='+encodeURIComponent(normalizedUrl)+'&formatId='+encodeURIComponent(f.format_id)+'&type=video',
+            note:direct ? 'Direct MP4 with audio' : 'Video and audio merge'};
         });
-      }
-
-      // 2. 720p HD Video Option
-      if (hdFormat && hdFormat.url) {
-        links.push({
-          label: '720p HD Video',
-          url: hdFormat.url,
-          quality: '720p',
-          resolution: '720p',
-          type: 'video',
-          isDirect: true,
-          note: 'Fast direct download (HD)',
-        });
-      } else {
-        links.push({
-          label: '720p HD Video',
-          url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&formatId=720p&type=video`,
-          quality: '720p',
-          resolution: '720p',
-          type: 'video',
-          isDirect: false,
-          note: 'High quality with audio',
-        });
-      }
-
-      // 3. 360p / SD Video Option
-      if (sdFormat && sdFormat.url && sdFormat.url !== hdFormat?.url) {
-        links.push({
-          label: '360p / SD Video',
-          url: sdFormat.url,
-          quality: '360p',
-          resolution: '360p',
-          type: 'video',
-          isDirect: true,
-          note: 'Standard quality',
-        });
-      } else {
-        links.push({
-          label: '360p / SD Video',
-          url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&formatId=360p&type=video`,
-          quality: '360p',
-          resolution: '360p',
-          type: 'video',
-          isDirect: false,
-          note: 'Standard quality',
-        });
-      }
-
-      // 4. MP3 Audio Option (Studio Quality)
-      links.push({
-        label: 'MP3 Audio (Studio Quality)',
-        url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&type=audio`,
-        quality: 'MP3',
-        resolution: 'Audio (MP3)',
-        type: 'audio',
-        isDirect: false,
-        note: 'High-bitrate MP3 sound',
-      });
-
+      if (hasAudio(formats)) links.push({label:'MP3 Audio',quality:'MP3',resolution:'Audio (MP3)',type:'audio',isDirect:false,url:'/api/facebook/download?url='+encodeURIComponent(normalizedUrl)+'&type=audio',note:'Convert available audio to MP3'});
       if (links.length > 0) {
         return {
           success: true,
