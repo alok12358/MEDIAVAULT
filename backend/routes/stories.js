@@ -1,38 +1,26 @@
 const express = require('express');
 const router = express.Router();
-const freeScraper = require('../services/freeInstagramScraper');
 const instagramAPI = require('../services/instagramAPI');
-const { cacheMiddleware } = require('../middleware/cache');
 const { anonLimiter } = require('../middleware/rateLimit');
 
 /**
  * GET /api/stories/:username
- * Returns active stories with 100% Free Scraper (anonymous viewer)
+ * Returns stories only via a provider authorized to expose public stories.
  */
 router.get('/:username', anonLimiter, async (req, res) => {
   const { username } = req.params;
   const cleanUsername = username.replace(/^@/, '').trim();
 
-  // Method 1: Free Scraper
-  try {
-    const freeRes = await freeScraper.scrapeStories(cleanUsername);
-    if (freeRes.success) {
-      // Pass through ALL fields including requiresLogin, message, isPrivate, isRestricted
-      return res.json({
-        success: true,
-        stories: freeRes.stories || [],
-        count: (freeRes.stories || []).length,
-        requiresLogin: freeRes.requiresLogin || false,
-        isPrivate: freeRes.isPrivate || false,
-        isRestricted: freeRes.isRestricted || false,
-        message: freeRes.message || ''
-      });
-    }
-  } catch (err) {
-    console.warn('[Stories] Free scraper failed:', err.message);
+  if (!/^[A-Za-z0-9._]{1,30}$/.test(cleanUsername)) return res.status(400).json({error:'Invalid Instagram username'});
+  if (process.env.INSTAGRAM_PUBLIC_STORIES_ENABLED !== 'true') {
+    return res.json({success:true,stories:[],count:0,requiresLogin:true,message:'Public story access is unavailable through MediaVault. Open Instagram to view stories you are authorized to see.'});
+  }
+  const profile = await instagramAPI.getProfile(cleanUsername);
+  const raw = profile?.data?.user_data;
+  if (!profile?.success || !raw || raw.is_private !== false || String(raw.username || '').toLowerCase() !== cleanUsername.toLowerCase()) {
+    return res.json({success:true,stories:[],count:0,isPrivate:raw?.is_private===true,requiresLogin:raw?.is_private!==true,message:'Public story access could not be verified.'});
   }
 
-  // Method 2: Fallback to instagramAPI
   const result = await instagramAPI.getStories(cleanUsername);
 
   if (!result.success) {
@@ -42,7 +30,7 @@ router.get('/:username', anonLimiter, async (req, res) => {
   const items = Array.isArray(result.data) ? result.data
               : (result.data?.items || result.data?.reels || []);
 
-  const stories = items.map((item) => ({
+  const stories = (Array.isArray(items) ? items : []).filter(item => item && (item.id || item.pk) && (item.image_versions2?.candidates?.[0]?.url || item.video_versions?.[0]?.url || item.display_url)).map((item) => ({
     id:           String(item.id || item.pk),
     type:         item.media_type === 2 ? 'video' : 'image',
     url:          item.video_versions?.[0]?.url
