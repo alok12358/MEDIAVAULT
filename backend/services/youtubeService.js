@@ -737,7 +737,8 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
 
   return new Promise((resolve, reject) => {
     const isAudio = type === 'audio' || formatId === 'mp3_best';
-    const ext = isAudio ? 'mp3' : 'mp4';
+    const is4K = !isAudio && /2160|1440|4k|2k/i.test(String(formatId || ''));
+    const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
 
     // On Linux/production, try android client FIRST — it uses different CDN URLs that
     // don't require PO tokens, bypassing the CDN rejection that blocks format 22 (720p
@@ -781,14 +782,13 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
       '-o', tempTemplate,
     ];
 
-    const is4K = !isAudio && formatId && (String(formatId).includes('2160') || String(formatId).includes('4k') || String(formatId).includes('1440') || String(formatId).includes('2k'));
     const mergeFormat = is4K ? 'mkv' : 'mp4';
     if (isAudio) {
       args.push('-f', formatSelector, '-x', '--audio-format', 'mp3', '--audio-quality', '0');
     } else {
       args.push(
         '-f', formatSelector,
-        '--merge-output-format', mergeFormat,
+        '--merge-output-format', mergeFormat, '--remux-video', mergeFormat,
         ...(is4K ? [] : ['--postprocessor-args', 'ffmpeg:-movflags +faststart'])
       );
     }
@@ -807,7 +807,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
     try {
       proc = spawn(ytdlpBin, args, { env: spawnEnv });
     } catch (err) {
-      return fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
+      return reject(new Error('Downloader engine could not start.'));
     }
 
     let stderr = '';
@@ -815,7 +815,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
 
     proc.on('error', (err) => {
       console.warn('[YouTube] Spawn error, trying ytdlCore fallback:', err.message);
-      fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
+      reject(new Error('Could not prepare the requested media format.'));
     });
 
     const maxTimeoutMs = isAudio ? 180000 : 600000; // 10 mins for high-res 4K/1080p video downloads
@@ -856,11 +856,7 @@ function downloadToTempFileInternal(url, formatId = null, type = 'video', client
         return reject(new Error(stderr.trim() || 'Download failed'));
       }
 
-      let finalFilePath = expectedPath;
-      if (!fs.existsSync(finalFilePath)) {
-        const files = fs.readdirSync(TEMP_DIR).filter(f => f.startsWith(`mv_${tempId}`) && (f.endsWith('.mp4') || f.endsWith('.mp3') || f.endsWith('.mkv') || f.endsWith('.webm')));
-        if (files.length > 0) finalFilePath = path.join(TEMP_DIR, files[0]);
-      }
+      const finalFilePath = expectedPath;
 
       if (fs.existsSync(finalFilePath)) {
         const stats = fs.statSync(finalFilePath);
