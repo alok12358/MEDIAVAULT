@@ -29,7 +29,7 @@ router.get('/', downloadLimiter, optionalAuth, async (req, res) => {
   }
 
   const cleanFilename = sanitizeFilename(filename, `mediavault_${Date.now()}`);
-  await proxyDownload(res, url, cleanFilename);
+  await proxyDownload(res, url, cleanFilename, req.headers);
 });
 
 /**
@@ -49,7 +49,7 @@ router.post('/', downloadLimiter, optionalAuth, async (req, res) => {
   }
 
   const cleanFilename = sanitizeFilename(filename, `mediavault_${Date.now()}`);
-  await proxyDownload(res, url, cleanFilename);
+  await proxyDownload(res, url, cleanFilename, req.headers);
 });
 
 /**
