@@ -702,7 +702,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (firstLoad) {
         followersGrid.innerHTML = '';
         followersEmpty.classList.remove('hidden');
-        followersStatus.classList.add('hidden');
+        followersStatus.textContent = friendlyError(err);
+        followersStatus.classList.remove('hidden');
       } else {
         showToast('Could not load more followers. ' + friendlyError(err), 'warning');
       }
@@ -749,7 +750,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (firstLoad) {
         followingGrid.innerHTML = '';
         followingEmpty.classList.remove('hidden');
-        followingStatus.classList.add('hidden');
+        followingStatus.textContent = friendlyError(err);
+        followingStatus.classList.remove('hidden');
       } else {
         showToast('Could not load more following. ' + friendlyError(err), 'warning');
       }
@@ -787,7 +789,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.style.animationDelay = `${Math.min(i * 0.03, 0.3)}s`;
 
       const initials = getInitials(person.fullName || person.username || '?');
-      const hasAvatar = !!person.profilePicUrl;
+      const hasAvatar = typeof person.profilePicUrl === 'string' && /^https:\/\//.test(person.profilePicUrl);
 
       const statusBadge = person.isVerified
         ? '<span class="badge badge-blue badge-sm">✓ Verified</span>'
@@ -797,9 +799,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       card.innerHTML = `
         ${hasAvatar
-          ? `<img class="person-avatar" src="${person.profilePicUrl}" alt="@${person.username}" loading="lazy"
-               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="person-avatar-fallback" style="display:none">${initials}</div>`
-          : `<div class="person-avatar-fallback">${initials}</div>`
+          ? `<img class="person-avatar" src="${escHtml(person.profilePicUrl)}" alt="@${escHtml(person.username)}" loading="lazy"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="person-avatar-fallback" style="display:none">${escHtml(initials)}</div>`
+          : `<div class="person-avatar-fallback">${escHtml(initials)}</div>`
         }
         <div class="person-info">
           <div class="person-name">${escHtml(person.fullName || person.username || 'Unknown')}</div>
