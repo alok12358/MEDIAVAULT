@@ -163,6 +163,8 @@ const platformPages = {
   '/youtube-money-calculator': 'youtube-money-calculator.html',
   '/youtube-channel-id-finder': 'youtube-channel-id-finder.html',
   '/youtube-link-viewer': 'youtube-link-viewer.html',
+  '/youtube-chapter-generator': 'youtube-chapter-generator.html',
+  '/youtube-seo-checker': 'youtube-seo-checker.html',
 };
 
 for (const [routePath, fileName] of Object.entries(platformPages)) {
@@ -546,6 +548,8 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: 'https://mediavault.social/youtube-description-generator', changefreq: 'weekly', priority: '0.85' },
       { loc: 'https://mediavault.social/youtube-money-calculator', changefreq: 'weekly', priority: '0.85' },
       { loc: 'https://mediavault.social/youtube-channel-id-finder', changefreq: 'weekly', priority: '0.85' },
+      { loc: 'https://mediavault.social/youtube-chapter-generator', changefreq: 'monthly', priority: '0.8' },
+      { loc: 'https://mediavault.social/youtube-seo-checker', changefreq: 'monthly', priority: '0.8' },
       { loc: 'https://mediavault.social/youtube-link-viewer', changefreq: 'weekly', priority: '0.85' },
       { loc: 'https://mediavault.social/blog', changefreq: 'daily', priority: '0.95' },
       { loc: 'https://mediavault.social/about.html', changefreq: 'monthly', priority: '0.7' },
