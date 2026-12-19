@@ -3,6 +3,7 @@ const router = express.Router();
 const instagramAPI = require('../services/instagramAPI');
 const socialService = require('../services/socialMediaService');
 const { proxyDownload } = require('../services/downloader');
+const { isAllowedHost } = require('../utils/security');
 const cdpScraper = require('../services/cdpScraper');
 const analyticsService = require('../services/analyticsService');
 const { cacheMiddleware } = require('../middleware/cache');
@@ -112,7 +113,7 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Reel URL is required' });
   }
 
-  if (!url.includes('instagram.com')) {
+  if (!isAllowedHost(url, ['instagram.com'])) {
     return res.status(400).json({ error: 'Please provide a valid Instagram URL' });
   }
 
@@ -266,7 +267,7 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'instagram' 
   if (isCdnUrl) {
     console.log('[Reels Download] Direct CDN URL received, proxying stream immediately...');
     analyticsService.recordDownload({ platform: 'instagram', type: 'reel', format: 'mp4', title: cleanTitle, success: true });
-    return proxyDownload(res, url, filename);
+    return proxyDownload(res, url, filename, req.headers);
   }
 
   // TIER 2: yt-dlp engine with cookies & ffmpeg merge
@@ -296,7 +297,7 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'instagram' 
     const freeResult = await freeScraper.scrapeReel(url);
     if (freeResult.success && freeResult.reel?.videoUrl && !freeResult.reel.videoUrl.startsWith('/api/')) {
       console.log('[Reels Download] Tier 3 Scraper resolved direct CDN URL, proxying stream...');
-      return proxyDownload(res, freeResult.reel.videoUrl, filename);
+      return proxyDownload(res, freeResult.reel.videoUrl, filename, req.headers);
     }
   } catch (err) {
     console.warn('[Reels Download] Tier 3 Scraper failed:', err.message);
@@ -311,7 +312,7 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'instagram' 
       const cdpVideo = cdpResult?.videoSrc || cdpResult?.ogVideo;
       if (cdpVideo && cdpVideo.startsWith('http') && !cdpVideo.startsWith('blob:')) {
         console.log('[Reels Download] Tier 4 CDP found direct video, proxying stream...');
-        return proxyDownload(res, cdpVideo, filename);
+        return proxyDownload(res, cdpVideo, filename, req.headers);
       }
     }
   } catch (err) {
