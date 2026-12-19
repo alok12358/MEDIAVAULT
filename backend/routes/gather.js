@@ -2,6 +2,22 @@ const express = require('express');
 const router = express.Router();
 const instagramAPI = require('../services/instagramAPI');
 const { anonLimiter } = require('../middleware/rateLimit');
+const validUsername = value => typeof value === 'string' && /^[A-Za-z0-9._]{1,30}$/.test(value);
+
+async function verifyPublicProfile(username, res) {
+  // Enable only when the configured provider is authorized to expose public connections.
+  if (process.env.INSTAGRAM_PUBLIC_LISTS_ENABLED !== 'true') {
+    res.status(503).json({ error: 'Follower lists are unavailable through MediaVault. View the public profile on Instagram.' });
+    return false;
+  }
+  const profile = await instagramAPI.getProfile(username);
+  const raw = profile?.data?.user_data;
+  if (!profile?.success || !raw || raw.is_private !== false || String(raw.username || '').toLowerCase() !== username.toLowerCase()) {
+    res.status(raw?.is_private === true ? 403 : 503).json({ error: raw?.is_private === true ? 'This profile is private.' : 'Public profile access could not be verified.' });
+    return false;
+  }
+  return true;
+}
 
 function normalizeUser(raw) {
   return {
@@ -20,10 +36,11 @@ router.get('/followers/:username', anonLimiter, async (req, res) => {
   const cursor = req.query.cursor || null;
   const cleanUsername = username.replace(/^@/, '').trim();
 
-  if (!cleanUsername || cleanUsername.length < 1 || cleanUsername.length > 30) {
+  if (!validUsername(cleanUsername) || (cursor !== null && (typeof cursor !== 'string' || cursor.length > 512))) {
     return res.status(400).json({ error: 'Please enter a valid Instagram username.' });
   }
 
+  if (!await verifyPublicProfile(cleanUsername, res)) return;
   const result = await instagramAPI.getFollowers(cleanUsername, cursor);
 
   if (!result.success) {
@@ -35,7 +52,7 @@ router.get('/followers/:username', anonLimiter, async (req, res) => {
   const items      = raw?.users || raw?.items || (Array.isArray(raw) ? raw : []);
   const nextCursor = raw?.next_max_id || raw?.next_cursor || null;
 
-  const followers = items.map(normalizeUser).filter(u => u.username);
+  const followers = (Array.isArray(items) ? items : []).map(normalizeUser).filter(u => validUsername(u.username));
 
   res.json({
     success: true,
@@ -52,10 +69,11 @@ router.get('/following/:username', anonLimiter, async (req, res) => {
   const cursor = req.query.cursor || null;
   const cleanUsername = username.replace(/^@/, '').trim();
 
-  if (!cleanUsername || cleanUsername.length < 1 || cleanUsername.length > 30) {
+  if (!validUsername(cleanUsername) || (cursor !== null && (typeof cursor !== 'string' || cursor.length > 512))) {
     return res.status(400).json({ error: 'Please enter a valid Instagram username.' });
   }
 
+  if (!await verifyPublicProfile(cleanUsername, res)) return;
   const result = await instagramAPI.getFollowing(cleanUsername, cursor);
 
   if (!result.success) {
@@ -66,7 +84,7 @@ router.get('/following/:username', anonLimiter, async (req, res) => {
   const items      = raw?.users || raw?.items || (Array.isArray(raw) ? raw : []);
   const nextCursor = raw?.next_max_id || raw?.next_cursor || null;
 
-  const following = items.map(normalizeUser).filter(u => u.username);
+  const following = (Array.isArray(items) ? items : []).map(normalizeUser).filter(u => validUsername(u.username));
 
   res.json({
     success: true,
