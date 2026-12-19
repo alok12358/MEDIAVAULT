@@ -234,7 +234,7 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
     } else if (formatId === '360p') {
       fmt = 'bestvideo[height<=360]+bestaudio/best[height<=360]/best';
     } else if (formatId && formatId !== 'best') {
-      fmt = `${formatId}+bestaudio/best`;
+      fmt = `${formatId}+bestaudio/${formatId}`;
     }
     args.push('-f', fmt);
     args.push('--merge-output-format', 'mp4', '--remux-video', 'mp4');
