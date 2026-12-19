@@ -3,9 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>Instagram Profile Viewer &amp; DP Downloader HD — MediaVault</title>
-  <meta name="description" content="View complete Instagram profile info, posts, reels, stories, full-size HD profile picture (DP), and analyze followers data online without login." />
-  <meta name="keywords" content="instagram profile viewer, insta dp downloader hd, view instagram without account, full size instagram profile picture, instagram follower gather" />
+  <title>Instagram Profile Viewer, Followers &amp; Following | MediaVault</title>
+  <meta name="description" content="Enter a public Instagram username to see profile details, posts and Reels. Choose Followers &amp; Following to check available accounts. Lists may be incomplete.">
+  <meta property="og:title" content="Instagram Profile Viewer, Followers &amp; Following | MediaVault">
+  <meta property="og:description" content="Enter a public Instagram username to see profile details, posts and Reels. Choose Followers &amp; Following to check available accounts. Lists may be incomplete.">
+  <meta name="twitter:title" content="Instagram Profile Viewer, Followers &amp; Following | MediaVault">
+  <meta name="twitter:description" content="Enter a public Instagram username to see profile details, posts and Reels. Choose Followers &amp; Following to check available accounts. Lists may be incomplete.">
+
+
   <meta name="author" content="MediaVault" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0057d9" />
@@ -16,27 +21,28 @@
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/profile.html" />
-  <meta property="og:title" content="Instagram Profile Viewer &amp; DP Downloader HD" />
-  <meta property="og:description" content="View Instagram profiles, posts, reels, and full-resolution profile pictures." />
+
+
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Instagram Profile Viewer &amp; DP Downloader HD" />
-  <meta name="twitter:description" content="View Instagram profiles, posts, reels, and download full-resolution profile pictures." />
+
+
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "Instagram Profile Viewer & DP Downloader",
-    "url": "https://mediavault.social/profile.html",
-    "description": "View Instagram profiles and download full HD profile pictures.",
-    "applicationCategory": "MultimediaApplication",
-    "operatingSystem": "All"
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "All",
+  "name": "Instagram Profile Viewer, Followers & Following",
+  "description": "Enter a public Instagram username to see profile details, posts and Reels. Choose Followers & Following to check available accounts. Lists may be incomplete.",
+  "url": "https://mediavault.social/profile.html"
+}
   </script>
   <meta name="referrer" content="no-referrer" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👤</text></svg>" />
@@ -295,7 +301,7 @@
       border-bottom-color: var(--primary);
     }
 
-    /* ── Profile Gather Mode styles ───────────────────────────── */
+    /* ── Followers &amp; Following Mode styles ───────────────────────────── */
     .gather-panel { display: none; }
     .gather-panel.active { display: block; animation: fadeIn 0.3s ease; }
 
@@ -535,7 +541,7 @@
                 <div class="dropdown-item-icon"><img src="/assets/icons/icons8-instagram-logo.gif" width="22" height="22" alt="Instagram"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Instagram Reels</span>
-                  <span class="dropdown-item-desc">Full sound guaranteed</span>
+                  <span class="dropdown-item-desc">Preview Reels and audio</span>
                 </div>
                 <span class="dropdown-pill badge-purple">Popular</span>
               </a>
@@ -550,7 +556,7 @@
                 <div class="dropdown-item-icon"><img src="/assets/icons/icons8-film-reel.svg" width="22" height="22" alt="Stories"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">Instagram Stories</span>
-                  <span class="dropdown-item-desc">Anonymous viewer</span>
+                  <span class="dropdown-item-desc">Public Stories</span>
                 </div>
               </a>
               <a href="/instagram-highlights-downloader" class="dropdown-item">
@@ -564,7 +570,7 @@
                 <div class="dropdown-item-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="22" height="22" alt="YouTube"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">YouTube Video &amp; MP3</span>
-                  <span class="dropdown-item-desc">4K, 1080p &amp; Studio Audio</span>
+                  <span class="dropdown-item-desc">Video and audio formats</span>
                 </div>
                 <span class="dropdown-pill badge-blue">HD</span>
               </a>
@@ -577,7 +583,7 @@
                 <div class="dropdown-item-icon"><img src="/assets/icons/icons8-tiktok-50.gif" width="22" height="22" alt="TikTok"></div>
                 <div class="dropdown-item-content">
                   <span class="dropdown-item-title">TikTok</span>
-                  <span class="dropdown-item-desc">No watermark MP4</span>
+                  <span class="dropdown-item-desc">Video and audio options</span>
                 </div>
               </a>
               <a href="/facebook-video-downloader" class="dropdown-item">
@@ -732,7 +738,7 @@
     <a href="/instagram-reels-downloader" class="nav-link"><img src="/assets/icons/icons8-instagram-logo.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Instagram"> Instagram Reels</a>
     <a href="/youtube-video-downloader" class="nav-link"><img src="/assets/icons/icons8-youtube-logo.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="YouTube"> YouTube HD &amp; MP3</a>
     <a href="/youtube-shorts-downloader" class="nav-link"><img src="/assets/icons/icons8-youtube-logo.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="YouTube Shorts"> YouTube Shorts</a>
-    <a href="/tiktok-video-downloader" class="nav-link"><img src="/assets/icons/icons8-tiktok-50.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="TikTok"> TikTok (No Watermark)</a>
+    <a href="/tiktok-video-downloader" class="nav-link"><img src="/assets/icons/icons8-tiktok-50.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="TikTok"> TikTok</a>
     <a href="/facebook-video-downloader" class="nav-link"><img src="/assets/icons/icons8-facebook.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Facebook"> Facebook Video</a>
     <a href="/twitter-video-downloader" class="nav-link"><img src="/assets/icons/icons8-twitter-50.png" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Twitter"> Twitter/X</a>
     <a href="/pinterest-video-downloader" class="nav-link"><img src="/assets/icons/icons8-pinterest.png" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Pinterest"> Pinterest</a>
@@ -772,13 +778,14 @@
 <main class="page">
   <div class="container">
 
+    <header style="max-width:660px;margin:0 auto 20px;text-align:center"><h1 style="font-size:clamp(1.45rem,4vw,2rem)">Instagram Profile Viewer</h1><p style="margin-top:8px;line-height:1.6">Enter a public Instagram username to see profile details, posts and Reels. Choose Followers &amp; Following to check available accounts. Lists may be incomplete.</p></header>
     <!-- ── Mode Switcher ─────────────────────────────────────── -->
     <div class="mode-switcher" role="tablist" id="mode-switcher" aria-label="Profile mode">
       <button class="mode-btn active" data-mode="viewer" role="tab" id="mode-viewer" aria-selected="true">
         👤 Profile Viewer
       </button>
       <button class="mode-btn" data-mode="gather" role="tab" id="mode-gather" aria-selected="false">
-        🔍 Profile Gather
+        🔍 Followers &amp; Following
       </button>
     </div>
 
@@ -844,7 +851,7 @@
             <!-- Info -->
             <div style="flex:1; min-width:200px">
               <div style="display:flex; align-items:center; gap:var(--space-sm); flex-wrap:wrap; margin-bottom:var(--space-sm)">
-                <h1 id="profile-username" style="font-size:var(--font-size-2xl)">@username</h1>
+                <h2 id="profile-username" style="font-size:var(--font-size-2xl)">@username</h2>
                 <span id="verified-badge" class="badge badge-blue hidden">✓ Verified</span>
                 <span id="business-badge" class="badge badge-orange hidden">🏢 Business</span>
                 <span id="profile-visibility-badge" class="badge badge-green">Public Profile</span>
@@ -963,10 +970,10 @@
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
             </span>
-            <input type="text" id="gather-username-input" class="input" placeholder="Enter Instagram username…" style="padding-left:40px" aria-label="Instagram username for gathering" />
+            <input type="text" id="gather-username-input" class="input" placeholder="Enter Instagram username…" style="padding-left:40px" aria-label="Instagram username for followers and following" />
           </div>
           <button class="btn btn-primary" id="gather-btn">
-            <span class="btn-text">Gather Profile</span>
+            <span class="btn-text">View lists</span>
           </button>
         </div>
         <div class="search-helper">Enter a public username to explore publicly available followers &amp; following data.</div>
@@ -1037,8 +1044,8 @@
 
         <!-- Gather Section Header -->
         <div class="gather-section-header">
-          <h2>Profile Gather</h2>
-          <p>Explore recently gathered followers and following from this public profile.</p>
+          <h2>Followers &amp; Following</h2>
+          <p>Search the accounts available for this profile. Instagram may limit the list.</p>
         </div>
 
         <!-- Gather Sub-Tabs -->
@@ -1103,7 +1110,7 @@
       <!-- Gather: Initial state -->
       <div id="gather-initial" class="empty-state">
         <div class="empty-icon">🔍</div>
-        <div class="empty-title">Gather a Public Profile</div>
+        <div class="empty-title">Find a public profile</div>
         <div class="empty-subtitle">Enter an Instagram username above to view public profile information and available follower / following data.</div>
       </div>
 
@@ -1134,4 +1141,3 @@
 <script src="/js/profile.js?v=20261219.3"></script>
 </body>
 </html>
-

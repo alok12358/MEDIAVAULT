@@ -531,6 +531,8 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: 'https://mediavault.social/instagram-reels-downloader', changefreq: 'daily', priority: '0.95' },
       { loc: 'https://mediavault.social/instagram-video-downloader', changefreq: 'daily', priority: '0.9' },
       { loc: 'https://mediavault.social/instagram-story-downloader', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/instagram-highlights-downloader', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/profile.html', changefreq: 'daily', priority: '0.9' },
       { loc: 'https://mediavault.social/youtube-video-downloader', changefreq: 'daily', priority: '0.95' },
       { loc: 'https://mediavault.social/youtube-shorts-downloader', changefreq: 'daily', priority: '0.9' },
       { loc: 'https://mediavault.social/tiktok-video-downloader', changefreq: 'daily', priority: '0.95' },
