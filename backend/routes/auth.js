@@ -235,9 +235,10 @@ router.delete('/saved/:username', require('../middleware/auth').authenticate, (r
 
 // ─── Chrome CDP & Instagram Session Helpers ──────────────────────────────────
 const cdpScraper = require('../services/cdpScraper');
+const { authenticateAdmin } = require('../middleware/adminAuth');
 const fs = require('fs');
 
-router.get('/instagram-session-status', async (req, res) => {
+router.get('/instagram-session-status', authenticateAdmin, async (req, res) => {
   const cdpAvailable = await cdpScraper.isCdpAvailable();
   const cookiesPath = path.join(__dirname, '..', 'cookies.txt');
   const hasSessionInTxt = fs.existsSync(cookiesPath) && fs.readFileSync(cookiesPath, 'utf-8').includes('sessionid');
@@ -248,12 +249,12 @@ router.get('/instagram-session-status', async (req, res) => {
   });
 });
 
-router.post('/open-instagram-login', async (req, res) => {
+router.post('/open-instagram-login', authenticateAdmin, async (req, res) => {
   const result = await cdpScraper.openInstagramLoginTab();
   res.json(result);
 });
 
-router.post('/sync-chrome-cookies', async (req, res) => {
+router.post('/sync-chrome-cookies', authenticateAdmin, async (req, res) => {
   const result = await cdpScraper.syncCdpCookiesToTxt();
   res.json({ success: result });
 });
