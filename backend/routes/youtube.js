@@ -77,6 +77,8 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'youtube' })
   // 1. PRIMARY PIPELINE: Live Fragmented Stream (zero TTFB disk write)
   // Range-fetch engine (for 720p/1080p) or standard live ffmpeg stream
   try {
+    // High-resolution adaptive video must be muxed to a verified container before transfer.
+    if (is4K) throw new Error('Use high-resolution muxing pipeline');
     console.log(`[YouTube Download] ⚡ Streaming live (${safeFormatId || 'default'}) → client: ${filename} (rangeFetch: ${rangeFetch})`);
     await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename, { rangeFetch });
     return;
