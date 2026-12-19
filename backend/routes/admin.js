@@ -14,6 +14,7 @@ const { authBruteForceLimiter } = require('../middleware/rateLimit');
  * Authenticate admin with rate-limiting
  */
 router.post('/login', authBruteForceLimiter, (req, res) => {
+  if (!config.ADMIN_ENABLED) return res.status(503).json({ error: 'Admin access is not configured' });
   const { username, password } = req.body;
 
   if (!username || !password) {
