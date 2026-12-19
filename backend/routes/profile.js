@@ -45,7 +45,7 @@ router.get('/proxy/image', async (req, res) => {
 router.get('/:username', anonLimiter, async (req, res, next) => {
   const { username } = req.params;
 
-  if (!username || username.length < 1 || username.length > 30) {
+  if (!/^@?[A-Za-z0-9._]{1,30}$/.test(username || '')) {
     return res.status(400).json({ error: 'Invalid username' });
   }
 
@@ -91,8 +91,8 @@ router.get('/:username', anonLimiter, async (req, res, next) => {
     profilePicUrl:  raw?.hd_profile_pic_url_info?.url || raw?.profile_pic_url,
     isVerified:     raw?.is_verified ?? false,
     isPrivate:      raw?.is_private ?? false,
-    followersCount: raw?.follower_count  ?? raw?.edge_followed_by?.count ?? 0,
-    followingCount: raw?.following_count ?? raw?.edge_follow?.count      ?? 0,
+    followersCount: raw?.follower_count  ?? raw?.edge_followed_by?.count ?? null,
+    followingCount: raw?.following_count ?? raw?.edge_follow?.count      ?? null,
     postsCount:     raw?.media_count     ?? raw?.edge_owner_to_timeline_media?.count ?? 0,
     category:       raw?.category_name   ?? null,
     isBusiness:     raw?.is_business_account ?? false,
