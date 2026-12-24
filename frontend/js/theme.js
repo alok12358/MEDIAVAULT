@@ -40,6 +40,34 @@
     applyTheme(current === 'dark' ? 'light' : 'dark');
   }
 
+  // The platform menus are repeated in the static pages. Add Gather once
+  // beside Reels in each menu before binding the drawer's close handlers.
+  function initProfileNavigation() {
+    const gatherUrl = '/profile.html?mode=gather';
+    document.querySelectorAll('#dropdown-platforms, .nav-mobile-menu').forEach(menu => {
+      const reels = menu.querySelector('a[href="/instagram-reels-downloader"]');
+      if (!reels || menu.querySelector(`a[href="${gatherUrl}"]`)) return;
+
+      if (menu.classList.contains('nav-mobile-menu')) {
+        reels.insertAdjacentHTML('afterend', `
+          <a href="${gatherUrl}" class="nav-link">
+            <img src="/assets/icons/brand-profile.svg" width="18" height="18" alt=""> Instagram Profile Gather
+          </a>`);
+      } else {
+        reels.insertAdjacentHTML('afterend', `
+          <a href="${gatherUrl}" class="dropdown-item">
+            <div class="dropdown-item-icon"><img src="/assets/icons/brand-profile.svg" width="22" height="22" alt=""></div>
+            <div class="dropdown-item-content">
+              <span class="dropdown-item-title">Instagram Profile Gather</span>
+              <span class="dropdown-item-desc">Followers &amp; following</span>
+            </div>
+          </a>`);
+        const viewer = menu.querySelector('a[href="/profile.html"] .dropdown-item-desc');
+        if (viewer) viewer.textContent = 'Profile viewer & posts';
+      }
+    });
+  }
+
   // ─── Universal Mobile Hamburger & Drawer Handler ──────────────
   function initMobileNav() {
     let hamburger = document.getElementById('nav-hamburger') || document.querySelector('.nav-hamburger');
@@ -362,6 +390,7 @@
     });
 
     // Initialize universal features
+    initProfileNavigation();
     initMobileNav();
     initNavDropdowns();
     syncTopNav();

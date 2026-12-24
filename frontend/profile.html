@@ -93,6 +93,13 @@
       gap: var(--space-sm);
     }
 
+    @media (max-width: 480px) {
+      .mode-switcher { width: 100%; }
+      .mode-btn { flex: 1; justify-content: center; min-height: 44px; padding: 8px 4px; }
+      .profile-search-bar { flex-direction: column; }
+      .profile-search-bar .input { font-size: 16px; }
+    }
+
     .helper-text {
       font-size: 12px;
       color: var(--text-muted);
@@ -796,7 +803,7 @@
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
             </span>
-            <input type="text" id="username-input" class="input" placeholder="Enter Instagram username…" style="padding-left:40px" aria-label="Instagram username" />
+            <input type="text" id="username-input" class="input" placeholder="Username or profile link" style="padding-left:40px" aria-label="Instagram username or profile link" />
           </div>
           <button class="btn btn-primary" id="load-profile-btn">
             <span class="btn-text">View Profile</span>
@@ -969,7 +976,7 @@
             <span class="btn-text">Gather Profile</span>
           </button>
         </div>
-        <div class="search-helper">Enter a public username to explore publicly available followers &amp; following data.</div>
+        <div class="search-helper">Enter a username or paste a public Instagram profile link to see available followers and following.</div>
       </div>
 
       <!-- Gather Skeleton Loader -->
@@ -1128,7 +1135,7 @@
 </div>
 
 <script src="/js/api.js?v=30.0"></script>
-<script src="/js/theme.js?v=30.0"></script>
+<script src="/js/theme.js?v=35.1"></script>
 <script src="/js/auth.js?v=30.0"></script>
 <script src="/js/download.js?v=30.0"></script>
 <script src="/js/profile.js?v=30.0"></script>

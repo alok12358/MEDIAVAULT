@@ -155,9 +155,25 @@
       font-size: clamp(15px, 2.4vw, 18px);
       color: var(--text-secondary);
       max-width: 620px;
-      margin: 0 auto var(--space-2xl);
+      margin: 0 auto var(--space-xs);
       line-height: 1.65;
       animation: fadeInUp 0.55s ease 0.2s both;
+    }
+
+    .profile-gather-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      margin-bottom: var(--space-md);
+      color: var(--text-blue);
+      font-size: var(--font-size-sm);
+      font-weight: 700;
+    }
+
+    .profile-gather-link:hover, .profile-gather-link:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 4px;
     }
 
     .hero-tabs-wrap {
@@ -539,6 +555,10 @@
 
     <!-- Dominant Universal Downloader Input UI -->
     <div class="hero-search-container">
+      <a class="profile-gather-link" href="/profile.html?mode=gather">
+        <img src="/assets/icons/brand-profile.svg" width="20" height="20" alt="">
+        Instagram Profile Gathering <span aria-hidden="true">→</span>
+      </a>
       <div class="hero-search" id="main-search-bar">
         <span class="hero-search-icon" id="search-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -588,12 +608,12 @@
       <div class="hero-tabs-wrap">
         <div class="tabs" role="tablist" id="search-tabs">
           <button class="tab-btn hero-tab active" type="button" role="tab" data-mode="reel" id="tab-reels" aria-selected="true"><img src="/assets/icons/brand-instagram.svg" alt="Instagram" class="tab-icon"> Instagram</button>
+          <button class="tab-btn hero-tab" type="button" role="tab" data-mode="profile" id="tab-profile" aria-selected="false"><img src="/assets/icons/brand-profile.svg" alt="" class="tab-icon"> IG Profile</button>
           <button class="tab-btn hero-tab" type="button" role="tab" data-mode="youtube" id="tab-youtube" aria-selected="false"><img src="/assets/icons/brand-youtube.svg" alt="YouTube" class="tab-icon"> YouTube</button>
           <button class="tab-btn hero-tab" type="button" role="tab" data-mode="tiktok" id="tab-tiktok" aria-selected="false"><img src="/assets/icons/brand-tiktok.svg" alt="TikTok" class="tab-icon"> TikTok</button>
           <button class="tab-btn hero-tab" type="button" role="tab" data-mode="facebook" id="tab-facebook" aria-selected="false"><img src="/assets/icons/brand-facebook.svg" alt="Facebook" class="tab-icon"> Facebook</button>
           <button class="tab-btn hero-tab" type="button" role="tab" data-mode="twitter" id="tab-twitter" aria-selected="false"><img src="/assets/icons/brand-twitter.svg" alt="Twitter" class="tab-icon"> Twitter/X</button>
           <button class="tab-btn hero-tab" type="button" role="tab" data-mode="pinterest" id="tab-pinterest" aria-selected="false"><img src="/assets/icons/brand-pinterest.svg" alt="Pinterest" class="tab-icon"> Pinterest</button>
-          <button class="tab-btn hero-tab" type="button" role="tab" data-mode="profile" id="tab-profile" aria-selected="false"><img src="/assets/icons/brand-profile.svg" alt="IG Profile" class="tab-icon"> IG Profile</button>
         </div>
       </div>
 
@@ -1268,10 +1288,10 @@
 
 <!-- Scripts -->
 <script src="/js/api.js?v=35.0"></script>
-<script src="/js/theme.js?v=35.0"></script>
+<script src="/js/theme.js?v=35.1"></script>
 <script src="/js/auth.js?v=35.0"></script>
-<script src="/js/download.js?v=35.0"></script>
-<script src="/js/home.js?v=35.0"></script>
+<script src="/js/download.js?v=35.1"></script>
+<script src="/js/home.js?v=35.1"></script>
 <script src="/js/cookie-consent.js?v=4.0"></script>
 <script>
   // Scroll reveal observer

@@ -9,6 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const tabs        = document.querySelectorAll('.hero-tab, .tab-btn');
   const searchBtn   = document.getElementById('main-search-btn');
+  const searchLabel = searchBtn?.querySelector('span');
+  const gatherLink  = document.querySelector('.profile-gather-link');
   const recentWrap  = document.getElementById('recent-searches');
   const quickBtn    = document.getElementById('quick-reel-btn');
   const quickResult = document.getElementById('quick-result');
@@ -25,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tiktok:    'Paste TikTok video URL (no watermark)...',
     twitter:   'Paste Twitter or X video URL...',
     pinterest: 'Paste Pinterest pin or video URL...',
-    profile:   'Enter Instagram username (e.g. cristiano)',
+    profile:   'Enter an Instagram username or profile link',
   };
 
   function switchTab(mode) {
@@ -37,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
       t.setAttribute('aria-selected', String(isTarget));
     });
     searchMode = norm;
+    if (searchLabel) searchLabel.textContent = norm === 'profile' ? 'View Profile' : 'Download';
     if (searchInput) {
       searchInput.placeholder = placeholders[searchMode] || 'Paste media URL...';
     }
@@ -51,10 +54,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ─── Smart URL Auto-Detection ───────────────────────────────
+  function cleanInput(value) {
+    return value.replace(/[\u2000-\u200F\u2028-\u202F\u205F-\u206F\uFEFF]/g, '').trim();
+  }
+
   function detectPlatform(val) {
-    const v = (val || '').replace(/[\u2000-\u200F\u2028-\u202F\u205F-\u206F\uFEFF]/g, '').trim().toLowerCase();
+    const input = cleanInput(val);
+    const v = input.toLowerCase();
+    const username = instagramProfileUsername(input);
+    if (gatherLink) {
+      gatherLink.href = '/profile.html?mode=gather' + (username ? '&u=' + encodeURIComponent(username) : '');
+    }
     if (!v) return;
-    if (v.includes('youtube.com') || v.includes('youtu.be')) {
+    if (v.startsWith('@') || (username && v.includes('/'))) {
+      switchTab('profile');
+    } else if (v.includes('youtube.com') || v.includes('youtu.be')) {
       switchTab('youtube');
     } else if (v.includes('tiktok.com')) {
       switchTab('tiktok');
@@ -64,10 +78,8 @@ document.addEventListener('DOMContentLoaded', () => {
       switchTab('pinterest');
     } else if (v.includes('facebook.com') || v.includes('fb.watch') || v.includes('fb.com')) {
       switchTab('facebook');
-    } else if (v.includes('instagram.com/reel') || v.includes('instagram.com/p/') || v.includes('instagram.com/tv/')) {
+    } else if (v.includes('instagram.com/')) {
       switchTab('reel');
-    } else if (v.includes('instagram.com') || v.startsWith('@')) {
-      switchTab('profile');
     }
   }
 
@@ -99,6 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
         searchInput.value = s;
+        switchTab('profile');
         doSearch();
       });
       recentWrap.appendChild(chip);
@@ -107,11 +120,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Main Search ─────────────────────────────────────────────
   function doSearch() {
-    const rawVal = searchInput ? searchInput.value.replace(/[\u2000-\u200F\u2028-\u202F\u205F-\u206F\uFEFF]/g, '').trim() : '';
+    const rawVal = searchInput ? cleanInput(searchInput.value) : '';
     if (!rawVal) { if (searchInput) searchInput.focus(); return; }
 
     const val = rawVal.replace(/^@/, '');
     const lower = val.toLowerCase();
+
+    // Resolve profile links before generic media URLs, including /peter/ and /reel_fan/.
+    const username = instagramProfileUsername(rawVal);
+    if (username && (searchMode === 'profile' || rawVal.startsWith('@') || rawVal.includes('/'))) {
+      RecentSearches.add(username);
+      window.location.href = `/profile.html?u=${encodeURIComponent(username)}`;
+      return;
+    }
 
     // Universal smart routing if user pastes a URL regardless of active tab
     if (/youtube\.com|youtu\.be/.test(lower)) {
@@ -134,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
       window.location.href = `/pinterest-video-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
-    if (/instagram\.com\/(reel|p|tv)/.test(lower)) {
+    if (/instagram\.com\//.test(lower)) {
       window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(val)}`;
       return;
     }
@@ -146,8 +167,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Otherwise handle by selected mode (e.g. username lookup or tab choice)
     if (searchMode === 'profile') {
-      RecentSearches.add(val);
-      window.location.href = `/profile.html?u=${encodeURIComponent(val)}`;
+      showToast('Enter a valid Instagram username or profile link.', 'warning');
+      searchInput.focus();
     } else if (searchMode === 'reel') {
       window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(val)}`;
     } else if (searchMode === 'youtube') {
