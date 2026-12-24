@@ -127,6 +127,16 @@ const DownloadManager = {
 window.DownloadManager = DownloadManager;
 
 // ─── Format Helpers ────────────────────────────────────────────
+// Accept usernames and single-segment Instagram profile links only.
+window.instagramProfileUsername = function(value) {
+  const input = value.trim();
+  if (/^(?:(?:www|m)\.)?instagram\.com$/i.test(input)) return '';
+  const link = input.match(/^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/([a-z0-9._]{1,30})\/?(?:[?#].*)?$/i);
+  if (link && /^(accounts|direct|explore|p|reel|reels|share|stories|tv)$/i.test(link[1])) return '';
+  const name = link ? link[1] : input.replace(/^@/, '');
+  return /^[a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?$/i.test(name) && !name.includes('..') ? name : '';
+};
+
 window.formatNumber = function(num) {
   if (!num) return '0';
   if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + 'M';

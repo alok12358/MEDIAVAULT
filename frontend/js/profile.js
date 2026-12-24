@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ═══════════════════════════════════════════════════════════════
 
   const usernameInput  = document.getElementById('username-input');
+  const gatherInput    = document.getElementById('gather-username-input');
   const loadBtn        = document.getElementById('load-profile-btn');
   const skeleton       = document.getElementById('profile-skeleton');
   const profileContent = document.getElementById('profile-content');
@@ -63,16 +64,28 @@ document.addEventListener('DOMContentLoaded', () => {
   let loadedTabs = new Set();
 
   // Init from URL param
-  const urlUsername = urlParams.get('u');
+  const requestedUser = urlParams.get('u');
+  const urlUsername = requestedUser && instagramProfileUsername(requestedUser);
   if (urlUsername) {
     usernameInput.value = urlUsername;
+    gatherInput.value = urlUsername;
     if (activeMode === 'viewer') loadProfile(urlUsername);
-    // Also pre-fill gather input
-    document.getElementById('gather-username-input').value = urlUsername;
+  }
+
+  function readUsername(input) {
+    const username = instagramProfileUsername(input.value);
+    if (!username) {
+      showToast('Enter a valid Instagram username or profile link.', 'warning');
+      input.focus();
+    } else {
+      usernameInput.value = username;
+      gatherInput.value = username;
+    }
+    return username;
   }
 
   loadBtn.addEventListener('click', () => {
-    const val = usernameInput.value.trim().replace(/^@/, '');
+    const val = readUsername(usernameInput);
     if (!val) return;
     RecentSearches.add(val);
     const p = new URLSearchParams(window.location.search);
@@ -85,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Refresh button
   document.getElementById('refresh-viewer-btn')?.addEventListener('click', () => {
-    const val = usernameInput.value.trim().replace(/^@/, '');
+    const val = readUsername(usernameInput);
     if (val) { loadedTabs.clear(); loadProfile(val); }
   });
 
@@ -493,7 +506,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // 3. PROFILE GATHER ENGINE
   // ═══════════════════════════════════════════════════════════════
 
-  const gatherInput       = document.getElementById('gather-username-input');
   const gatherBtn         = document.getElementById('gather-btn');
   const gatherSkeleton    = document.getElementById('gather-skeleton');
   const gatherSkStatus    = document.getElementById('gather-skeleton-status');
@@ -545,15 +557,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let loadingFollowers    = false;
   let loadingFollowing    = false;
 
-  // Init gather from URL
-  if (urlUsername && urlMode === 'gather') {
-    gatherInput.value = urlUsername;
-    gatherProfile(urlUsername);
-  }
-
   gatherBtn.addEventListener('click', () => {
-    const val = gatherInput.value.trim().replace(/^@/, '');
-    if (!val) { gatherInput.focus(); return; }
+    const val = readUsername(gatherInput);
+    if (!val) return;
     const p = new URLSearchParams(window.location.search);
     p.set('u', val);
     p.set('mode', 'gather');
@@ -623,9 +629,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await API.getProfile(username);
       const p = data.profile;
 
-      if (p.isPrivate) {
+      if (p.isPrivate || p.isRestricted) {
         setGatherState('error');
-        gatherErrorMsg.textContent = 'This profile is private. Only publicly available information can be displayed.';
+        gatherErrorMsg.textContent = 'This profile is private or restricted. Only public profiles are supported.';
         return;
       }
 
@@ -868,8 +874,9 @@ document.addEventListener('DOMContentLoaded', () => {
     gatherBtn.disabled = state === 'loading';
   }
 
-  // Init
-  setGatherState('initial');
+  // A deep link must keep its loading state until the request settles.
+  if (urlUsername && activeMode === 'gather') gatherProfile(urlUsername);
+  else setGatherState('initial');
 
 
   // ═══════════════════════════════════════════════════════════════
