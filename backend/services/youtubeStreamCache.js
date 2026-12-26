@@ -103,6 +103,11 @@ function setStreamInfo(videoId, formatId, type = 'video', data = {}) {
     createdAt: Date.now(),
   };
 
+  // Reaching node-cache's key limit must not fail the entire media lookup.
+  if (!cache.has(key) && cache.getStats().keys >= 1000) {
+    const oldest = cache.keys()[0];
+    if (oldest) cache.del(oldest);
+  }
   cache.set(key, entry);
   return true;
 }

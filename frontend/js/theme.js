@@ -22,7 +22,9 @@
     document.querySelectorAll('.theme-toggle').forEach(btn => {
       btn.setAttribute('title', theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode');
       btn.setAttribute('aria-label', btn.getAttribute('title'));
-      btn.textContent = theme === 'dark' ? ICON_DARK : ICON_LIGHT;
+      const icon = btn.querySelector('use');
+      if (icon) icon.setAttribute('href', '/assets/vault/icons.svg#' + (theme === 'dark' ? 'sun' : 'moon'));
+      else btn.textContent = theme === 'dark' ? ICON_DARK : ICON_LIGHT;
     });
 
     // Update meta theme-color for mobile browser header
@@ -32,40 +34,12 @@
       metaThemeColor.name = 'theme-color';
       document.head.appendChild(metaThemeColor);
     }
-    metaThemeColor.content = theme === 'dark' ? '#090d16' : '#0057d9';
+    metaThemeColor.content = theme === 'dark' ? '#102723' : '#f6f8f7';
   }
 
   function toggleTheme() {
     const current = getTheme();
     applyTheme(current === 'dark' ? 'light' : 'dark');
-  }
-
-  // The platform menus are repeated in the static pages. Add Gather once
-  // beside Reels in each menu before binding the drawer's close handlers.
-  function initProfileNavigation() {
-    const gatherUrl = '/profile.html?mode=gather';
-    document.querySelectorAll('#dropdown-platforms, .nav-mobile-menu').forEach(menu => {
-      const reels = menu.querySelector('a[href="/instagram-reels-downloader"]');
-      if (!reels || menu.querySelector(`a[href="${gatherUrl}"]`)) return;
-
-      if (menu.classList.contains('nav-mobile-menu')) {
-        reels.insertAdjacentHTML('afterend', `
-          <a href="${gatherUrl}" class="nav-link">
-            <img src="/assets/icons/brand-profile.svg" width="18" height="18" alt=""> Instagram Profile Gather
-          </a>`);
-      } else {
-        reels.insertAdjacentHTML('afterend', `
-          <a href="${gatherUrl}" class="dropdown-item">
-            <div class="dropdown-item-icon"><img src="/assets/icons/brand-profile.svg" width="22" height="22" alt=""></div>
-            <div class="dropdown-item-content">
-              <span class="dropdown-item-title">Instagram Profile Gather</span>
-              <span class="dropdown-item-desc">Followers &amp; following</span>
-            </div>
-          </a>`);
-        const viewer = menu.querySelector('a[href="/profile.html"] .dropdown-item-desc');
-        if (viewer) viewer.textContent = 'Profile viewer & posts';
-      }
-    });
   }
 
   // ─── Universal Mobile Hamburger & Drawer Handler ──────────────
@@ -97,6 +71,30 @@
     }
 
     const initial = ensureElements();
+    const side = document.querySelector('.mv-side');
+    if (side) {
+      const close = side.querySelector('.mv-close');
+      close.onclick = () => toggleMenu(true);
+      const mobile = matchMedia('(max-width:960px)');
+      mobile.addEventListener('change', () => toggleMenu(true));
+      const page = document.body.dataset.vault;
+      const active = page === 'index' ? '/' :
+        page === 'profile' ? '/profile.html' + (location.search.includes('mode=gather') ? '?mode=gather' : '') :
+        page.startsWith('youtube-') && !/^youtube-(video|shorts)-/.test(page) ? '/youtube-tools' :
+        page.startsWith('blog') ? '/blog' :
+        page.startsWith('youtube-') ? '/youtube-video-downloader' :
+        page === 'support' ? '/support.html' : location.pathname;
+      const links = [...side.querySelectorAll('nav a, .mv-side-foot a')];
+      const match = links.find(link => link.getAttribute('href') === active)
+        || links.find(link => link.pathname.startsWith('/' + page.split('-')[0] + '-'));
+      match?.setAttribute('aria-current', 'page');
+      side.addEventListener('keydown', event => {
+        if (event.key !== 'Tab' || !side.classList.contains('open')) return;
+        const first = side.querySelector('a'), last = links.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      });
+    }
     if (initial.backdrop) {
       initial.backdrop.onclick = function(e) {
         if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (_) {} }
@@ -116,6 +114,8 @@
         h.setAttribute('aria-expanded', String(isOpen));
       }
       document.body.style.overflow = isOpen ? 'hidden' : '';
+      if (isOpen) m.querySelector('.mv-close')?.focus();
+      else if (h?.offsetWidth) h.focus();
     }
 
     let lastToggleTime = 0;
@@ -144,7 +144,7 @@
     // Close when clicking any nav link inside drawer
     if (initial.mobileMenu) {
       initial.mobileMenu.querySelectorAll('a').forEach(link => {
-        link.addEventListener('click', () => toggleMenu(true));
+        link.addEventListener('click', () => { if (mobileMenu.classList.contains('open')) toggleMenu(true); });
       });
     }
 
@@ -175,7 +175,7 @@
   function initUniversalPaste() {
     document.addEventListener('click', async (e) => {
       const pasteBtn = e.target.closest('.btn-paste, [data-action="paste"], #paste-btn');
-      if (!pasteBtn) return;
+      if (!pasteBtn || pasteBtn.closest('.fb-card')) return;
       e.preventDefault();
 
       try {
@@ -185,7 +185,7 @@
           return;
         }
 
-        const wrapper = pasteBtn.closest('.hero-search, .search-wrapper, .search-box') || document;
+        const wrapper = pasteBtn.closest('.hero-search, .search-wrapper, .search-box, .search-row') || document;
         const input = wrapper.querySelector('input[type="text"], input[type="url"]') || document.querySelector('input[type="text"], input[type="url"]');
 
         if (input) {
@@ -300,87 +300,6 @@
   }
 
   // ─── Navbar Dropdown Touch & Click Handler ───────────────────
-  function initNavDropdowns() {
-    document.querySelectorAll('.nav-dropdown').forEach(dropdown => {
-      const btn = dropdown.querySelector('.nav-dropdown-toggle');
-      if (!btn) return;
-
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const isOpen = dropdown.classList.contains('open');
-
-        // Close other open dropdowns
-        document.querySelectorAll('.nav-dropdown').forEach(d => {
-          if (d !== dropdown) d.classList.remove('open');
-        });
-
-        dropdown.classList.toggle('open', !isOpen);
-      });
-    });
-
-    // Close when clicking outside
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.nav-dropdown')) {
-        document.querySelectorAll('.nav-dropdown').forEach(d => d.classList.remove('open'));
-      }
-    });
-  }
-
-  // ─── Sync Top Navigation Active State ─────────────────────────
-  function syncTopNav() {
-    const path = window.location.pathname.toLowerCase();
-    document.querySelectorAll('.navbar-nav > .nav-link').forEach(link => {
-      const href = (link.getAttribute('href') || '').toLowerCase();
-      if (!href) return;
-      if (href === '/' && (path === '/' || path === '/index.html' || path === '')) {
-        link.classList.add('active');
-      } else if (href !== '/' && path === href) {
-        link.classList.add('active');
-      } else {
-        link.classList.remove('active');
-      }
-    });
-
-    // Mark Tools dropdown toggle active if current page is in YouTube tools
-    const isYtToolPage = path.startsWith('/youtube-') || path === '/youtube-tools';
-    const toolsToggle = document.querySelector('#dropdown-tools .nav-dropdown-toggle');
-    if (toolsToggle) {
-      if (isYtToolPage) {
-        toolsToggle.classList.add('active');
-      } else {
-        toolsToggle.classList.remove('active');
-      }
-    }
-
-    // Mark Platforms dropdown toggle active if current page is a platform downloader
-    const isPlatformPage = path.includes('-downloader') && !path.startsWith('/youtube-');
-    const platformToggle = document.querySelector('#dropdown-platforms .nav-dropdown-toggle');
-    if (platformToggle) {
-      if (isPlatformPage) {
-        platformToggle.classList.add('active');
-      } else {
-        platformToggle.classList.remove('active');
-      }
-    }
-  }
-
-  // ─── Sync Mobile Bottom Navigation ───────────────────────────
-  function syncBottomNav() {
-    const path = window.location.pathname.toLowerCase();
-    document.querySelectorAll('.mobile-bottom-nav .bottom-nav-item').forEach(item => {
-      const href = (item.getAttribute('href') || '').toLowerCase();
-      if (!href) return;
-      if (href === '/' && (path === '/' || path === '/index.html' || path === '')) {
-        item.classList.add('active');
-      } else if (href !== '/' && path.includes(href)) {
-        item.classList.add('active');
-      } else {
-        item.classList.remove('active');
-      }
-    });
-  }
-
   function init() {
     applyTheme(getTheme());
 
@@ -390,11 +309,9 @@
     });
 
     // Initialize universal features
-    initProfileNavigation();
+
     initMobileNav();
-    initNavDropdowns();
-    syncTopNav();
-    syncBottomNav();
+
     initNetworkWatcher();
     initKeyboardShortcuts();
     initUniversalPaste();
@@ -408,4 +325,3 @@
 
   window.ThemeManager = { toggle: toggleTheme, get: getTheme, apply: applyTheme };
 })();
-

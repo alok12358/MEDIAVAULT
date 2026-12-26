@@ -51,10 +51,16 @@ test('Home exposes a direct Gather link and preserves the separate Viewer', () =
 test('Switching from a profile to a media URL clears the Gather target', () => {
   const search = homeSearch();
   search('@sample');
-  for (const url of ['https://instagram.com/p/abc/', 'https://instagram.com/reel/abc/', 'https://instagram.com/stories/sample/123/']) {
+  for (const [url, route] of [
+    ['https://instagram.com/p/abc/', '/instagram-video-downloader?url='],
+    ['https://instagram.com/reel/abc/', '/instagram-reels-downloader?url='],
+    ['https://instagram.com/stories/sample/123/', '/instagram-story-downloader?u=sample'],
+    ['https://youtube.com/shorts/abcdefghijk', '/youtube-shorts-downloader?url='],
+    ['https://facebook.com/stories/sample/1', '/facebook-story-downloader?url='],
+  ]) {
     assert.deepEqual(search(url), {
       gather: '/profile.html?mode=gather',
-      submit: '/instagram-reels-downloader?url=' + encodeURIComponent(url),
+      submit: route.endsWith('?url=') ? route + encodeURIComponent(url) : route,
     });
   }
   assert.match(search('https://youtu.be/abcdefghijk').submit, /^\/youtube-video-downloader\?/);

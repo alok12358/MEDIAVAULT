@@ -5,6 +5,8 @@
    ═══════════════════════════════════════════════════════════════ */
 
 document.addEventListener('DOMContentLoaded', () => {
+  let pendingUrl = null;
+  let requestId = 0;
   const urlInput      = document.getElementById('fb-url-input');
   const getBtn        = document.getElementById('get-fb-btn') || document.getElementById('fb-search-btn');
   const loadingDiv    = document.getElementById('fb-loading');
@@ -71,6 +73,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // ─── Clear Input Button ─────────────────────────────────────────
   if (clearBtn && urlInput) {
     clearBtn.addEventListener('click', () => {
+      requestId++;
+      pendingUrl = null;
       urlInput.value = '';
       urlInput.focus();
       setState('idle');
@@ -158,10 +162,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ─── Fetch Video & Story Info ───────────────────────────────────
   async function fetchVideo(url) {
+    if (pendingUrl === url) return;
+    pendingUrl = url;
+    const id = ++requestId;
     setState('loading');
 
     try {
       const data = await API.getFacebookInfo(url);
+      if (id !== requestId) return;
       if (!data || !data.success || !data.video) {
         throw new Error(data?.error || 'Could not extract Facebook media. Please ensure the post/story is public.');
       }
@@ -169,11 +177,14 @@ document.addEventListener('DOMContentLoaded', () => {
       populateResult(currentVideo);
       setState('result');
     } catch (err) {
+      if (id !== requestId) return;
       console.error('[Facebook] Fetch error:', err);
       const friendlyMsg = err.message || 'Could not extract Facebook media. Please check the link and try again.';
       if (errorMsg) errorMsg.textContent = friendlyMsg;
       setState('error');
       showToast(friendlyMsg, 'error');
+    } finally {
+      if (id === requestId) pendingUrl = null;
     }
   }
 
@@ -308,7 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="fb-dl-label">
             <span>${icon}</span>
             <span>${escapeHtml(link.label)}</span>
-            ${(is1080 || is720 || isPhoto) ? '<span class="fb-instant-tag">⚡ Instant</span>' : ''}
+            ${link.isDirect ? '<span class="fb-instant-tag">Direct</span>' : ''}
           </div>
           <div class="fb-dl-note">
             ${escapeHtml(link.note || (isAudio ? 'MP3 Audio Track • Studio Quality' : (isPhoto ? 'High-Res Story Photo • JPG' : 'MP4 Video with Sound')))}

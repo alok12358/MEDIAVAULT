@@ -528,6 +528,7 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: 'https://mediavault.social/', changefreq: 'daily', priority: '1.0' },
       { loc: 'https://mediavault.social/instagram-reels-downloader', changefreq: 'daily', priority: '0.95' },
       { loc: 'https://mediavault.social/instagram-video-downloader', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/profile.html', changefreq: 'daily', priority: '0.9' },
       { loc: 'https://mediavault.social/instagram-story-downloader', changefreq: 'daily', priority: '0.9' },
       { loc: 'https://mediavault.social/youtube-video-downloader', changefreq: 'daily', priority: '0.95' },
       { loc: 'https://mediavault.social/youtube-shorts-downloader', changefreq: 'daily', priority: '0.9' },
@@ -692,12 +693,10 @@ app.get('/api/seo/ping', async (req, res) => {
     const urls = posts.map(p => `https://mediavault.social/blog/${p.slug}`);
     urls.unshift('https://mediavault.social/blog');
     urls.unshift('https://mediavault.social/');
-    urls.push('https://mediavault.social/instagram-reels-downloader');
-    urls.push('https://mediavault.social/youtube-video-downloader');
-    urls.push('https://mediavault.social/tiktok-video-downloader');
-    urls.push('https://mediavault.social/facebook-video-downloader');
-    urls.push('https://mediavault.social/twitter-video-downloader');
-    urls.push('https://mediavault.social/pinterest-video-downloader');
+    for (const route of Object.keys(platformPages)) {
+      if (route !== '/instagram-highlights-downloader') urls.push('https://mediavault.social' + route);
+    }
+    urls.push('https://mediavault.social/profile.html');
     urls.push('https://mediavault.social/about.html');
     urls.push('https://mediavault.social/support.html');
     urls.push('https://mediavault.social/privacy.html');
@@ -739,10 +738,13 @@ app.use((req, res, next) => {
 
 app.use(express.static(path.join(__dirname, '..', 'frontend'), {
   setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.css')) {
+    if (filePath.endsWith('.html')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     } else {
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      // Versioned assets can be reused across tools without another round trip.
+      const versioned = /[?&]v=[0-9.]+(?:&|$)/.test(res.req.originalUrl);
+      const lifetime = versioned ? 86400 : /\.(js|css)$/.test(filePath) ? 0 : 3600;
+      res.setHeader('Cache-Control', 'public, max-age=' + lifetime + ', must-revalidate');
     }
   },
 }));

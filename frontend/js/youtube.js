@@ -5,6 +5,8 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   /* ── DOM refs ── */
+  let pendingUrl = null;
+  let requestId = 0;
   const urlInput    = document.getElementById('yt-url-input');
   const getBtn      = document.getElementById('get-yt-btn') || document.getElementById('yt-search-btn');
   const loadingDiv  = document.getElementById('yt-loading');
@@ -15,91 +17,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let currentVideo    = null;
   let selectedQuality = null;
+  const kindButtons = Array.from(document.querySelectorAll?.('[data-kind]') || []);
+  const formatPanel = document.getElementById('mv-formats');
+  const imagePanel = document.getElementById('mv-images');
   let playerOpen      = false;
-  let isDownloading   = false;
-
-  // Inject dedicated high-speed download styling
-  if (!document.getElementById('yt-dl-enhanced-styles')) {
-    const styleEl = document.createElement('style');
-    styleEl.id = 'yt-dl-enhanced-styles';
-    styleEl.textContent = `
-      @keyframes ytSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-      @keyframes ytShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
-      @keyframes ytPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
-      .yt-spin-circle {
-        display: inline-block;
-        width: 18px;
-        height: 18px;
-        border: 2.5px solid rgba(255, 255, 255, 0.35);
-        border-top-color: #ffffff;
-        border-radius: 50%;
-        animation: ytSpin 0.75s linear infinite;
-        vertical-align: middle;
-        margin-right: 8px;
-      }
-      .yt-dl-status-card {
-        margin-top: 14px;
-        padding: 14px 16px;
-        background: rgba(15, 23, 42, 0.9);
-        border: 1px solid rgba(59, 130, 246, 0.35);
-        border-radius: 12px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-        backdrop-filter: blur(8px);
-        animation: fadeIn 0.25s ease-out;
-        text-align: left;
-      }
-      .yt-status-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 8px;
-      }
-      .yt-status-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13.5px;
-        font-weight: 700;
-        color: #38bdf8;
-      }
-      .yt-status-pct {
-        font-size: 12px;
-        font-weight: 700;
-        color: #94a3b8;
-      }
-      .yt-pulse-indicator {
-        width: 10px;
-        height: 10px;
-        background: #38bdf8;
-        border-radius: 50%;
-        box-shadow: 0 0 10px #38bdf8;
-        animation: ytPulse 1.2s infinite ease-in-out;
-        display: inline-block;
-      }
-      .yt-status-track {
-        width: 100%;
-        height: 6px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 999px;
-        overflow: hidden;
-        position: relative;
-        margin-bottom: 8px;
-      }
-      .yt-status-bar {
-        width: 45%;
-        height: 100%;
-        background: linear-gradient(90deg, #0284c7, #38bdf8, #818cf8);
-        border-radius: 999px;
-        animation: ytShimmer 1.4s infinite linear;
-      }
-      .yt-status-desc {
-        font-size: 12px;
-        color: #94a3b8;
-        line-height: 1.45;
-      }
-    `;
-    document.head.appendChild(styleEl);
-  }
 
   /* ── Auto-fill from URL param ── */
   const params = new URLSearchParams(window.location.search);
@@ -117,22 +38,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (urlInput) {
     urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') doFetch(); });
     urlInput.addEventListener('paste', () => setTimeout(() => {
-      if (isYouTubeUrl(urlInput.value)) doFetch();
+      if (isYouTubeUrl(urlInput.value) && normalizeUrl(urlInput.value) !== currentVideo?.webpageUrl) doFetch();
     }, 120));
     urlInput.addEventListener('change', () => {
-      if (isYouTubeUrl(urlInput.value)) doFetch();
-    });
-  }
-
-  // Also listen directly to the 📋 Paste button for seamless mobile 1-tap fetch
-  const pasteBtn = document.querySelector('.btn-paste');
-  if (pasteBtn) {
-    pasteBtn.addEventListener('click', () => {
-      setTimeout(() => {
-        if (urlInput && isYouTubeUrl(urlInput.value)) {
-          doFetch();
-        }
-      }, 100);
+      if (isYouTubeUrl(urlInput.value) && normalizeUrl(urlInput.value) !== currentVideo?.webpageUrl) doFetch();
     });
   }
 
@@ -159,28 +68,35 @@ document.addEventListener('DOMContentLoaded', () => {
      FETCH VIDEO INFO
   ════════════════════════════════════════════════════════════ */
   async function fetchVideo(url) {
+    if (pendingUrl === url) return;
+    pendingUrl = url;
+    const id = ++requestId;
     setState('loading');
     closePlayer();
     selectedQuality = null;
+    currentVideo = null;
     if (dlBtn) {
       dlBtn.style.pointerEvents = 'none';
       dlBtn.style.opacity = '0.6';
-      dlBtn.innerHTML = '⬇️ Select Quality to Download';
+      dlBtn.removeAttribute('href');
+      dlBtn.setAttribute('aria-disabled', 'true');
+      dlBtn.textContent = 'Choose a format';
     }
 
     try {
       const data = await API.getYouTubeInfo(url);
+      if (id !== requestId) return;
       currentVideo = {
         id:             data.id || extractVideoId(url),
         title:          data.title || 'YouTube Video',
         thumbnail:      data.thumbnail || '',
-        channel:        data.channel || '',
+        channel:        data.channel || data.uploader || '',
         channelUrl:     data.channelUrl || '',
-        viewCount:      data.viewCount || 0,
+        viewCount:      Number(data.viewCount) || 0,
         likeCount:      data.likeCount || null,
         uploadDate:     data.uploadDate || '',
         duration:       data.duration || 0,
-        durationFmt:    data.durationFormatted || '',
+        durationFmt:    data.durationFormatted || data.durationStr || '',
         description:    data.description || '',
         webpageUrl:     data.webpageUrl || url,
         isLive:         data.isLive || false,
@@ -189,8 +105,11 @@ document.addEventListener('DOMContentLoaded', () => {
       renderResult(currentVideo);
       setState('result');
     } catch (err) {
+      if (id !== requestId) return;
       if (errorMsg) errorMsg.textContent = err.message || 'Failed to fetch video details. Check URL or try again.';
       setState('error');
+    } finally {
+      if (id === requestId) pendingUrl = null;
     }
   }
 
@@ -206,6 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (video.thumbnail) {
         thumb.src = video.thumbnail;
         thumb.onerror = () => {
+          thumb.onerror = null;
           if (videoId) thumb.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
         };
       } else if (videoId) {
@@ -215,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ── Duration badge ── */
     const badge = document.getElementById('yt-duration-badge');
-    if (badge) badge.textContent = video.durationFmt || '';
+    if (badge) badge.textContent = video.durationFmt === 'Full Video' ? '' : video.durationFmt;
 
     /* ── Live Player setup ── */
     setupPlayer(videoId, video.isLive);
@@ -228,9 +148,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const meta = document.getElementById('yt-meta');
     if (meta) {
       const parts = [];
-      if (video.channel)    parts.push(`<span class="yt-meta-item">📺 <b>${esc(video.channel)}</b></span>`);
-      if (video.viewCount)  parts.push(`<span class="yt-meta-item">👁 ${fmtNum(video.viewCount)} views</span>`);
-      if (video.uploadDate) parts.push(`<span class="yt-meta-item">📅 ${video.uploadDate}</span>`);
+      if (video.channel)    parts.push(`<span class="yt-meta-item"><b>${esc(video.channel)}</b></span>`);
+      if (video.viewCount)  parts.push(`<span class="yt-meta-item">${fmtNum(video.viewCount)} views</span>`);
+      if (video.uploadDate) parts.push(`<span class="yt-meta-item">${esc(video.uploadDate)}</span>`);
       if (video.isLive)     parts.push(`<span class="yt-meta-item"><span style="background:#ff0000;color:white;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px">🔴 LIVE</span></span>`);
       meta.innerHTML = parts.join('');
     }
@@ -246,14 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
                      (video.durationFmt && parseInt(video.durationFmt, 10) >= 20);
       if (isLong) {
         longVideoTip.style.display = 'block';
-        longVideoTip.innerHTML = `
-          <div style="display:flex; align-items:center; gap:8px; font-weight:700; color:#10b981; font-size:13px; margin-bottom:4px;">
-            <span>🎬 All Qualities Supported & Available (${esc(video.durationFmt || 'Full Video')})</span>
-          </div>
-          <div style="font-size:12px; color:var(--text-secondary); line-height:1.4;">
-            All formats (<b>4K, 2K, 1080p Full HD, 720p, 480p, 360p, MP3</b>) are active! For instant 1-second browser streaming on long videos, choose <b>⚡ 720p HD</b> or <b>⚡ 360p</b>.
-          </div>
-        `;
+        longVideoTip.textContent = 'For longer videos, try a smaller resolution to reduce transfer time.';
       } else {
         longVideoTip.style.display = 'none';
       }
@@ -261,6 +174,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ── Quality Grid ── */
     buildQualityGrid(video.qualities || [], video);
+    for (const button of kindButtons) {
+      const kind = button.dataset.kind;
+      button.disabled = kind !== 'image' && !video.qualities.some(q => (q.type === 'audio' ? 'audio' : 'video') === kind);
+    }
+    if (kindButtons.length) switchKind(kindButtons.find(b => !b.disabled).dataset.kind);
 
     /* ── History ── */
     loadHistory();
@@ -320,7 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const iframe       = document.getElementById('yt-iframe');
     const fallback     = document.getElementById('yt-embed-fallback');
 
-    if (iframe) iframe.src = '';
+    if (iframe) iframe.removeAttribute('src');
     if (playerView) playerView.style.display = 'none';
     if (thumbView) thumbView.style.display = 'block';
     if (playOverlay) playOverlay.style.display = 'flex';
@@ -349,7 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
     thumbOptions.forEach(opt => {
       const btn = document.createElement('button');
       btn.className = 'thumb-dl-btn';
-      btn.innerHTML = `🖼️ ${opt.label}`;
+      btn.innerHTML = `${opt.label}`;
       btn.title = `Download ${opt.label} thumbnail`;
       btn.addEventListener('click', () => downloadThumbnail(opt.url, opt.quality, videoId));
       strip.appendChild(btn);
@@ -382,6 +300,24 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ════════════════════════════════════════════════════════════
      QUALITY GRID
   ════════════════════════════════════════════════════════════ */
+  function switchKind(kind) {
+    for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
+    formatPanel.hidden = kind === 'image';
+    imagePanel.hidden = kind !== 'image';
+    if (kind === 'image') return;
+    const grid = document.getElementById('quality-grid');
+    const options = Array.from(grid.children);
+    const audio = kind === 'audio';
+    document.getElementById('format-caption').textContent = audio ? 'Audio format' : 'Video quality';
+    document.getElementById('format-hint').textContent = audio
+      ? 'MP3 conversion can take a little longer.' : 'Quality depends on the original video. Smaller files usually save faster.';
+    for (const option of options) option.hidden = option.getAttribute('data-format') !== kind;
+    const visible = options.filter(option => !option.hidden);
+    const selected = visible.find(option => option.getAttribute('data-selected') === 'yes');
+    (selected || visible.find(option => /720/.test(option.textContent)) || visible[0])?.click();
+  }
+  kindButtons.forEach(button => button.addEventListener('click', () => switchKind(button.dataset.kind)));
+
   function buildQualityGrid(qualities, video) {
     const grid = document.getElementById('quality-grid');
     if (!grid) return;
@@ -392,61 +328,39 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const resColor = {
-      '4K Ultra HD': '#7c3aed', '4K': '#7c3aed', '2160p': '#7c3aed',
-      '1440p 2K': '#0057d9', '2K': '#0057d9', '1440p': '#0057d9',
-      '1080p Full HD': '#0057d9', '1080p': '#0057d9',
-      '720p HD': '#0284c7', '720p': '#0284c7',
-      '480p': '#0891b2',
-      '360p Fast': '#059669', '360p': '#059669',
-      '240p': '#64748b'
-    };
-
-    const isLong = (video?.duration && video.duration >= 1200) ||
-                   (video?.durationFmt && video.durationFmt.split(':').length >= 3) ||
-                   (video?.durationFmt && parseInt(video.durationFmt, 10) >= 20);
-
-    let defaultSelectIdx = 0;
-    if (isLong) {
-      const fastIdx = qualities.findIndex(q => q.isInstant && q.type !== 'audio');
-      if (fastIdx !== -1) defaultSelectIdx = fastIdx;
-    } else {
-      const hdIdx = qualities.findIndex(q => q.label?.includes('1080') || q.label?.includes('720'));
-      if (hdIdx !== -1) defaultSelectIdx = hdIdx;
-    }
+    // Prefer a smaller HD file by default. Keep all quality choices accessible.
+    const defaultSelectIdx = qualities.findIndex(q => q.type !== 'audio' && /720/.test(q.label));
 
     qualities.forEach((q, idx) => {
       const isAudio = q.type === 'audio';
-      const isProgressive = q.formatId === '360p' || q.formatId === '360p_instant' || q.formatId === '720p_instant' || q.formatId === '18' || q.formatId === '22';
-      const res = q.label;
-      const color = isAudio ? '#059669' : (resColor[res] || '#0057d9');
-
       const btn = document.createElement('button');
-      btn.className = `quality-btn${isAudio ? ' audio-btn' : ''} instant-btn`;
-      btn.setAttribute('data-idx', idx);
-      btn.innerHTML = `
-        <span class="quality-res-badge" style="background:${color}">${isAudio ? '🎵 MP3 Audio' : res}</span>
-        <span class="instant-tag">⚡ Direct Stream</span>
-        <span class="quality-label">${isAudio ? 'Audio Only' : (isProgressive ? 'Fast Direct Stream' : 'Full HD Video + Sound')}</span>
-        <span class="quality-sub">${esc(q.quality || (isAudio ? 'Best quality MP3' : res))}</span>
-        ${q.size ? `<span class="quality-size">~${q.size}</span>` : ''}
-      `;
-
-      btn.addEventListener('click', () => {
-        selectQuality(btn, q, grid);
-      });
+      btn.className = 'quality-btn';
+      btn.setAttribute('data-format', isAudio ? 'audio' : 'video');
+      btn.setAttribute('aria-pressed', 'false');
+      const name = document.createElement('strong');
+      name.textContent = isAudio ? 'MP3' : (q.label || 'Video').replace(/\s*\(Instant\)/gi, '');
+      const detail = document.createElement('small');
+      detail.textContent = isAudio ? 'Audio only' : q.size ? '~' + q.size : /4K|1440|2160/.test(q.label) ? 'MKV' : 'MP4';
+      btn.append(name, detail);
+      btn.addEventListener('click', () => selectQuality(btn, q, grid));
       grid.appendChild(btn);
     });
 
     const targetBtn = grid.querySelectorAll('.quality-btn')[defaultSelectIdx] || grid.querySelector('.quality-btn');
-    if (targetBtn) {
-      setTimeout(() => targetBtn.click(), 40);
+    if (targetBtn && !kindButtons.length) {
+      targetBtn.click();
     }
   }
 
   function selectQuality(btn, q, grid) {
     grid.querySelectorAll('.quality-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    for (const option of grid.children) option.setAttribute('aria-pressed', String(option === btn));
+    if (kindButtons.length) {
+      for (const option of grid.children) {
+        if (!option.hidden) option.setAttribute('data-selected', option === btn ? 'yes' : 'no');
+      }
+    }
     selectedQuality = q;
 
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
@@ -468,22 +382,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
 
     if (dlBtn) {
+      dlBtn.setAttribute('aria-disabled', 'false');
       dlBtn.href = downloadUrl;
       dlBtn.setAttribute('download', filename);
       dlBtn.style.pointerEvents = 'auto';
       dlBtn.style.opacity = '1';
-      dlBtn.style.background = isAudio ? '#059669' : '#0284c7';
-      const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();
-      dlBtn.innerHTML = isAudio
-        ? `🎵 Download MP3 Audio (Instant)`
-        : `⚡ Download ${cleanLabel} (Instant)`;
+      dlBtn.textContent = isAudio ? 'Download MP3' : 'Download ' + btn.querySelector('strong').textContent;
     }
 
-    const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();
+    const cleanLabel = btn.querySelector('strong').textContent;
     const infoEl = document.getElementById('selected-info');
     const labelEl = document.getElementById('selected-label');
     if (infoEl) infoEl.style.display = 'block';
-    if (labelEl) labelEl.textContent = `${cleanLabel} — ⚡ Instant Direct Browser Stream (${filename})`;
+    if (labelEl) labelEl.textContent = `${cleanLabel} (${filename})`;
   }
 
   /* ════════════════════════════════════════════════════════════
@@ -547,7 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return `MediaVault_${clean}_${qTag}.${ext}`;
   }
 
-  function triggerInstantDownload(q, options = {}) {
+  function recordDownload(q) {
     if (!currentVideo || !q) {
       showToast('Please select a quality format first', 'warning');
       return;
@@ -559,97 +470,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const rawTitle = currentVideo.title || 'YouTube_Video';
     const filename = buildMediaVaultFilename(rawTitle, q.label || q.formatId, isAudio, ext);
 
-    const isRangeEligibleVideo = isFormatRangeEligible(q);
-
-    const targetUrl = currentVideo.webpageUrl || (urlInput ? urlInput.value.trim() : '') || '';
-    const qs = new URLSearchParams({
-      url: targetUrl,
-      type: isAudio ? 'audio' : 'video',
-      title: rawTitle,
-      ...(q.formatId ? { formatId: q.formatId } : {}),
-      ...(isRangeEligibleVideo ? { rangeFetch: '1' } : {}),
-    });
-    const downloadUrl = `/api/youtube/download?${qs.toString()}`;
-    const cleanLabel = (q.label || '').replace(/\s*\(Instant\)/gi, '').trim();
-
-    // 1. Programmatic download fallback if explicitly requested (avoids top-level page navigation)
-    if (options && options.programmatic) {
-      try {
-        const a = document.createElement('a');
-        a.style.display = 'none';
-        a.href = downloadUrl;
-        a.setAttribute('download', filename);
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => {
-          try { document.body.removeChild(a); } catch (_) {}
-        }, 1000);
-      } catch (_) {
-        window.location.assign(downloadUrl);
-      }
-    }
-
-    // 2. Defer visual button and status card DOM mutations so the browser's native anchor
-    // default navigation dispatch completes uninterrupted on desktop Chromium
-    setTimeout(() => {
-      // High-Impact Button Loading State (locks pointer-events during preparation to prevent abortive spam clicks)
-      if (dlBtn) {
-        dlBtn.style.pointerEvents = 'none';
-        dlBtn.style.opacity = '0.9';
-        dlBtn.innerHTML = `<span class="yt-spin-circle"></span><span>⏳ Preparing ${cleanLabel} Download...</span>`;
-      }
-
-      // High-Tech Status Card below the button
-      let statusBox = document.getElementById('yt-dl-status-card');
-      if (!statusBox) {
-        statusBox = document.createElement('div');
-        statusBox.id = 'yt-dl-status-card';
-        statusBox.className = 'yt-dl-status-card';
-        if (dlBtn && dlBtn.parentNode) {
-          dlBtn.parentNode.insertBefore(statusBox, dlBtn.nextSibling);
-        }
-      }
-      statusBox.style.display = 'block';
-      statusBox.style.opacity = '1';
-      statusBox.innerHTML = `
-        <div class="yt-status-row">
-          <div class="yt-status-title">
-            <span class="yt-pulse-indicator"></span>
-            <span>⏳ Preparing ${cleanLabel} Stream...</span>
-          </div>
-          <span class="yt-status-pct">Connecting...</span>
-        </div>
-        <div class="yt-status-track">
-          <div class="yt-status-bar"></div>
-        </div>
-        <div class="yt-status-desc">
-          Processing stream with <b>+faststart</b> (100% playable). Higher qualities (1080p/MP3) take 10–25 seconds to mux and prepare. Your download will appear in your browser's download shelf ⬇️
-        </div>
-      `;
-
-      showToast(`⏳ Preparing ${cleanLabel} download... Higher quality files may take 10–25s. Check browser download tray when ready ⬇️`, 'download', 7000);
-
-      // Gracefully restore button ready state after 30s processing window (provides ample time for 1080p/MP3 without premature reset)
-      setTimeout(() => {
-        if (dlBtn) {
-          dlBtn.style.pointerEvents = 'auto';
-          dlBtn.style.opacity = '1';
-          dlBtn.innerHTML = isAudio
-            ? `🎵 Download MP3 Audio (Click to Re-download)`
-            : `⚡ Download ${cleanLabel} (Click to Re-download)`;
-        }
-        if (statusBox) {
-          statusBox.style.transition = 'opacity 0.6s ease';
-          statusBox.style.opacity = '0';
-          setTimeout(() => {
-            if (statusBox) {
-              statusBox.style.display = 'none';
-              statusBox.style.opacity = '1';
-            }
-          }, 600);
-        }
-      }, 30000);
-    }, 50);
+    const targetUrl = currentVideo.webpageUrl || urlInput.value.trim();
+    showToast('Download requested. Check your browser downloads for progress.', 'download');
 
     // Save to history
     saveToHistory({
@@ -676,7 +498,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // The <a> tag already has href and download attribute set by selectQuality().
       // This reliably invokes the native browser download manager without navigating away from the page
       // or aborting in-flight transfers.
-      triggerInstantDownload(selectedQuality, { programmatic: false });
+      recordDownload(selectedQuality);
     });
   }
 
@@ -723,9 +545,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     section.style.display = 'block';
-    list.innerHTML = history.slice(0, 6).map(h => `
+    list.innerHTML = history.slice(0, 6).map((h, index) => `
       <div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:10px;border-radius:var(--radius-lg);box-shadow:0 2px 8px rgba(0,0,0,0.04)">
-        <img src="${h.thumbnailUrl || ''}" style="width:68px;height:42px;border-radius:6px;object-fit:cover;background:#000;flex-shrink:0" onerror="this.style.display='none'" />
+        <img src="${esc(h.thumbnailUrl)}" style="width:68px;height:42px;border-radius:6px;object-fit:cover;background:#000;flex-shrink:0" onerror="this.style.display='none'" />
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-primary)">${esc(h.title || 'YouTube Video')}</div>
           <div style="font-size:11px;color:var(--text-muted);margin-top:2px">
@@ -733,16 +555,27 @@ document.addEventListener('DOMContentLoaded', () => {
             · ${fmtDate(h.downloadedAt)}
           </div>
         </div>
-        <button class="btn btn-sm btn-ghost" style="flex-shrink:0" onclick="const inp=document.getElementById('yt-url-input'); if(inp){inp.value='${esc(h.mediaUrl)}'; (document.getElementById('get-yt-btn') || document.getElementById('yt-search-btn'))?.click();}">
+        <button class="btn btn-sm btn-ghost" style="flex-shrink:0" data-history-index="${index}">
           🔄 Re-download
         </button>
       </div>
     `).join('');
   }
 
+  document.getElementById('yt-history-list')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-history-index]');
+    if (!button || !urlInput) return;
+    try {
+      const entries = JSON.parse(localStorage.getItem('yt_history') || '[]');
+      urlInput.value = entries[button.dataset.historyIndex]?.mediaUrl || '';
+      doFetch();
+    } catch { showToast('Could not open this history item.', 'warning'); }
+  });
+
   function setState(state) {
     if (loadingDiv) loadingDiv.classList.toggle('hidden', state !== 'loading');
     if (errorDiv)   errorDiv.classList.toggle('hidden',   state !== 'error');
+    document.querySelector?.('.studio')?.classList.toggle('has-result', state === 'result');
     if (resultDiv)  resultDiv.classList.toggle('hidden',  state !== 'result');
     if (getBtn) {
       getBtn.classList.toggle('loading', state === 'loading');

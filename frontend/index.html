@@ -2,10 +2,10 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
+  <link rel="preload" href="/assets/vault/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>MediaVault – Instagram, YouTube &amp; TikTok Video Downloader</title>
-  <meta name="description" content="Download videos, reels, photos, and audio from Instagram, YouTube, TikTok, Facebook, Twitter/X, and Pinterest — fast, simple, and browser-based with no watermark." />
-  <meta name="keywords" content="media downloader, instagram reel download with audio, youtube video downloader, download youtube shorts, tiktok video download no watermark, facebook video downloader, twitter video download, pinterest video download" />
+  <title>Video Downloaders &amp; YouTube Creator Tools | MediaVault</title>
+  <meta name="description" content="Find tools for Instagram Reels and profiles, YouTube videos and Shorts, Facebook Stories, TikTok, X and Pinterest. Explore free YouTube creator tools." />
   <meta name="author" content="MediaVault" />
   <meta name="robots" content="index, follow" />
   <meta name="google-site-verification" content="google5642c7bd82bf96c8" />
@@ -18,15 +18,15 @@
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/" />
-  <meta property="og:title" content="MediaVault — Universal Social Media Video &amp; Audio Downloader" />
-  <meta property="og:description" content="Download videos, reels, images, and audio from supported platforms — fast, simple, and browser-based." />
+  <meta property="og:title" content="Video Downloaders &amp; YouTube Creator Tools | MediaVault" />
+  <meta property="og:description" content="Find tools for Instagram Reels and profiles, YouTube videos and Shorts, Facebook Stories, TikTok, X and Pinterest. Explore free YouTube creator tools." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="MediaVault — Universal Social Media Video &amp; Audio Downloader" />
-  <meta name="twitter:description" content="Download videos, reels, images, and audio from supported platforms — fast, simple, and browser-based." />
+  <meta name="twitter:title" content="Video Downloaders &amp; YouTube Creator Tools | MediaVault" />
+  <meta name="twitter:description" content="Find tools for Instagram Reels and profiles, YouTube videos and Shorts, Facebook Stories, TikTok, X and Pinterest. Explore free YouTube creator tools." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org JSON-LD -->
@@ -34,9 +34,9 @@
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "MediaVault",
+    "name": "Video Downloaders & YouTube Creator Tools",
     "url": "https://mediavault.social/",
-    "description": "Universal browser-based social media downloader for Instagram Reels, YouTube videos & MP3, Facebook, TikTok, Twitter/X, and Pinterest.",
+    "description": "Find tools for Instagram Reels and profiles, YouTube videos and Shorts, Facebook Stories, TikTok, X and Pinterest. Explore free YouTube creator tools.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "All",
     "offers": {
@@ -51,1002 +51,122 @@
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-  <link rel="stylesheet" href="/css/main.css?v=35.0" />
-  <link rel="stylesheet" href="/css/components.css?v=35.0" />
-  <link rel="stylesheet" href="/css/animations.css?v=35.0" />
-  <link rel="stylesheet" href="/css/blog.css?v=35.0" />
+  <link rel="stylesheet" href="/css/main.css?v=42" />
+  <link rel="stylesheet" href="/css/components.css?v=42" />
+  <link rel="stylesheet" href="/css/animations.css?v=42" />
+  <link rel="stylesheet" href="/css/blog.css?v=42" />
 
-  <style>
-    /* ─── Hero Custom Styling ─── */
-    .hero-saas {
-      min-height: 82vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: var(--space-3xl) var(--space-md) var(--space-2xl);
-      position: relative;
-      overflow: hidden;
-    }
 
-    /* Ambient Subtle Background Glow */
-    .hero-glow-bg {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      overflow: hidden;
-    }
-
-    .hero-glow-blob-1 {
-      position: absolute;
-      top: -10%;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 700px;
-      height: 420px;
-      background: radial-gradient(ellipse at center, rgba(0, 87, 217, 0.12) 0%, rgba(79, 70, 229, 0.06) 50%, transparent 70%);
-      filter: blur(60px);
-      border-radius: 50%;
-    }
-
-    .hero-glow-blob-2 {
-      position: absolute;
-      bottom: 5%;
-      right: 10%;
-      width: 380px;
-      height: 380px;
-      background: radial-gradient(circle, rgba(79, 70, 229, 0.08) 0%, transparent 70%);
-      filter: blur(70px);
-      border-radius: 50%;
-    }
-
-    [data-theme="dark"] .hero-glow-blob-1 {
-      background: radial-gradient(ellipse at center, rgba(0, 87, 217, 0.18) 0%, rgba(79, 70, 229, 0.1) 50%, transparent 70%);
-    }
-
-    .hero-content {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      max-width: 860px;
-      margin: 0 auto;
-    }
-
-    .hero-badge-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--bg-card);
-      border: 1px solid var(--border-normal);
-      border-radius: var(--radius-full);
-      padding: 6px 18px;
-      font-size: var(--font-size-xs);
-      font-weight: 700;
-      color: var(--primary);
-      margin-bottom: var(--space-lg);
-      box-shadow: 0 2px 8px rgba(0, 87, 217, 0.06);
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      animation: fadeInDown 0.5s ease both;
-    }
-
-    [data-theme="dark"] .hero-badge-pill {
-      background: #101522;
-      border-color: rgba(255, 255, 255, 0.1);
-      color: #60a5fa;
-    }
-
-    .hero-title {
-      font-size: clamp(32px, 5.8vw, 58px);
-      font-weight: 900;
-      line-height: 1.12;
-      letter-spacing: -0.04em;
-      color: var(--text-primary);
-      margin-bottom: var(--space-md);
-      animation: fadeInUp 0.55s ease 0.1s both;
-    }
-
-    .hero-subtitle {
-      font-size: clamp(15px, 2.4vw, 18px);
-      color: var(--text-secondary);
-      max-width: 620px;
-      margin: 0 auto var(--space-xs);
-      line-height: 1.65;
-      animation: fadeInUp 0.55s ease 0.2s both;
-    }
-
-    .profile-gather-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 44px;
-      margin-bottom: var(--space-md);
-      color: var(--text-blue);
-      font-size: var(--font-size-sm);
-      font-weight: 700;
-    }
-
-    .profile-gather-link:hover, .profile-gather-link:focus-visible {
-      text-decoration: underline;
-      text-underline-offset: 4px;
-    }
-
-    .hero-tabs-wrap {
-      margin-top: var(--space-md);
-      display: flex;
-      justify-content: center;
-    }
-
-    /* Scroll reveal utility */
-    .reveal-section {
-      opacity: 0;
-      transform: translateY(22px);
-      transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .reveal-section.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    /* Section Headers */
-    .section-header-block {
-      text-align: center;
-      max-width: 680px;
-      margin: 0 auto var(--space-2xl);
-    }
-
-    .section-eyebrow {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--primary);
-      margin-bottom: var(--space-xs);
-    }
-
-    .section-main-heading {
-      font-size: clamp(26px, 3.8vw, 38px);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      color: var(--text-primary);
-      line-height: 1.2;
-      margin-bottom: var(--space-sm);
-    }
-
-    .section-sub-text {
-      font-size: 15px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-    }
-
-    /* Icons8 asset helpers */
-    .tab-icon, .tab-btn img {
-      width: 18px;
-      height: 18px;
-      object-fit: contain;
-      vertical-align: middle;
-      flex-shrink: 0;
-    }
-    .btn-paste img {
-      width: 18px;
-      height: 18px;
-      object-fit: contain;
-      vertical-align: middle;
-    }
-    .platform-card-icon img {
-      width: 30px;
-      height: 30px;
-      object-fit: contain;
-    }
-    .dropdown-item-icon img {
-      width: 22px;
-      height: 22px;
-      object-fit: contain;
-    }
-    .why-card-icon img {
-      width: 36px;
-      height: 36px;
-      object-fit: contain;
-    }
-    .trust-icon img {
-      width: 18px;
-      height: 18px;
-      object-fit: contain;
-      vertical-align: middle;
-    }
-    .featured-sub-icon img {
-      width: 22px;
-      height: 22px;
-      object-fit: contain;
-    }
-  </style>
+  <link rel="stylesheet" href="/css/vault.css?v=42">
 </head>
-<body>
+<body data-vault="index">
 
 <!-- ═══════════ NAVBAR ═══════════ -->
-<nav class="navbar" id="main-navbar">
-  <div class="container navbar-inner">
-    <!-- Left: Brand Logo -->
-    <a href="/" class="navbar-logo" id="nav-logo" aria-label="MediaVault Home">
-      <div class="logo-icon"><img src="/assets/icons/icons8-download-from-cloud.svg" width="22" height="22" alt="Logo" style="filter:brightness(0) invert(1);"></div>
-      <span class="logo-text">MediaVault</span>
-    </a>
-
-    <!-- Center: Clean Desktop Navigation -->
-    <div class="navbar-nav">
-      <a href="/" class="nav-link" id="nav-home">Home</a>
-      <a href="/instagram-reels-downloader" class="nav-link" id="nav-download">Download</a>
-
-      <!-- Platforms Dropdown -->
-      <div class="nav-dropdown" id="dropdown-platforms">
-        <button class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true">
-          <span>Platforms</span>
-          <svg class="dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </button>
-        <div class="nav-dropdown-menu">
-          <div class="dropdown-grid-platforms">
-            <!-- Left Col: Instagram & YouTube -->
-            <div class="dropdown-col">
-              <div class="dropdown-col-title">Instagram &amp; YouTube</div>
-              <a href="/instagram-reels-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-instagram-logo.gif" width="22" height="22" alt="Instagram"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Instagram Reels</span>
-                  <span class="dropdown-item-desc">Full sound guaranteed</span>
-                </div>
-                <span class="dropdown-pill badge-purple">Popular</span>
-              </a>
-              <a href="/instagram-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-camera.svg" width="22" height="22" alt="Posts"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Instagram Posts</span>
-                  <span class="dropdown-item-desc">Photos &amp; Carousels</span>
-                </div>
-              </a>
-              <a href="/instagram-story-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-film-reel.svg" width="22" height="22" alt="Stories"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Instagram Stories</span>
-                  <span class="dropdown-item-desc">Anonymous viewer</span>
-                </div>
-              </a>
-              <a href="/instagram-highlights-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-film-reel.svg" width="22" height="22" alt="Highlights"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Instagram Highlights</span>
-                  <span class="dropdown-item-desc">Full story archives</span>
-                </div>
-              </a>
-              <a href="/youtube-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="22" height="22" alt="YouTube"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">YouTube Video &amp; MP3</span>
-                  <span class="dropdown-item-desc">4K, 1080p &amp; Studio Audio</span>
-                </div>
-                <span class="dropdown-pill badge-blue">HD</span>
-              </a>
-            </div>
-
-            <!-- Right Col: Social Video Platforms -->
-            <div class="dropdown-col">
-              <div class="dropdown-col-title">Other Platforms</div>
-              <a href="/tiktok-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-tiktok-50.gif" width="22" height="22" alt="TikTok"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">TikTok</span>
-                  <span class="dropdown-item-desc">No watermark MP4</span>
-                </div>
-              </a>
-              <a href="/facebook-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-facebook.gif" width="22" height="22" alt="Facebook"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Facebook</span>
-                  <span class="dropdown-item-desc">HD Reels &amp; Watch videos</span>
-                </div>
-              </a>
-              <a href="/twitter-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-twitter-50.png" width="22" height="22" alt="X / Twitter"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">X / Twitter</span>
-                  <span class="dropdown-item-desc">Video clips &amp; GIFs</span>
-                </div>
-              </a>
-              <a href="/pinterest-video-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-pinterest.png" width="22" height="22" alt="Pinterest"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Pinterest</span>
-                  <span class="dropdown-item-desc">Pins &amp; Video ideas</span>
-                </div>
-              </a>
-              <a href="/profile.html" class="dropdown-item">
-                <div class="dropdown-item-icon"><img src="/assets/icons/icons8-camera.svg" width="22" height="22" alt="Profile"></div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Instagram Profile</span>
-                  <span class="dropdown-item-desc">Public account gathering</span>
-                </div>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tools Dropdown -->
-      <div class="nav-dropdown" id="dropdown-tools">
-        <button class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true">
-          <span>Tools</span>
-          <svg class="dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </button>
-        <div class="nav-dropdown-menu">
-          <div class="dropdown-grid-tools">
-            <!-- Col 1: YouTube Tools -->
-            <div class="dropdown-col">
-              <div class="dropdown-col-title">YouTube Tools</div>
-              <a href="/youtube-thumbnail-downloader" class="dropdown-item">
-                <div class="dropdown-item-icon">🖼️</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Thumbnail Downloader</span>
-                  <span class="dropdown-item-desc">HD &amp; 4K cover image grabber</span>
-                </div>
-              </a>
-              <a href="/youtube-tag-extractor" class="dropdown-item">
-                <div class="dropdown-item-icon">🏷️</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Tag Extractor</span>
-                  <span class="dropdown-item-desc">Find hidden SEO video tags</span>
-                </div>
-              </a>
-              <a href="/youtube-metadata-viewer" class="dropdown-item">
-                <div class="dropdown-item-icon">📊</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Metadata Viewer</span>
-                  <span class="dropdown-item-desc">Views, duration &amp; details</span>
-                </div>
-              </a>
-              <a href="/youtube-keyword-finder" class="dropdown-item">
-                <div class="dropdown-item-icon">🔍</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Keyword Finder</span>
-                  <span class="dropdown-item-desc">Live search autocomplete ideas</span>
-                </div>
-              </a>
-              <a href="/youtube-title-generator" class="dropdown-item">
-                <div class="dropdown-item-icon">💡</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Title Generator</span>
-                  <span class="dropdown-item-desc">High-CTR template ideas</span>
-                </div>
-              </a>
-            </div>
-
-            <!-- Col 2: Creator Utilities -->
-            <div class="dropdown-col">
-              <div class="dropdown-col-title">Creator Utilities</div>
-              <a href="/youtube-description-generator" class="dropdown-item">
-                <div class="dropdown-item-icon">📝</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Description Generator</span>
-                  <span class="dropdown-item-desc">SEO timestamps &amp; copy</span>
-                </div>
-              </a>
-              <a href="/youtube-money-calculator" class="dropdown-item">
-                <div class="dropdown-item-icon">💰</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Money Calculator</span>
-                  <span class="dropdown-item-desc">Estimate ad earnings &amp; CPM</span>
-                </div>
-              </a>
-              <a href="/youtube-channel-id-finder" class="dropdown-item">
-                <div class="dropdown-item-icon">🆔</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Channel ID Finder</span>
-                  <span class="dropdown-item-desc">Resolve canonical channel ID</span>
-                </div>
-              </a>
-              <a href="/youtube-link-viewer" class="dropdown-item">
-                <div class="dropdown-item-icon">🔗</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">Link Viewer</span>
-                  <span class="dropdown-item-desc">Clean links &amp; strip trackers</span>
-                </div>
-              </a>
-              <a href="/youtube-tools" class="dropdown-item">
-                <div class="dropdown-item-icon">🛠️</div>
-                <div class="dropdown-item-content">
-                  <span class="dropdown-item-title">View All YouTube Tools</span>
-                  <span class="dropdown-item-desc">All-in-one creator toolkit</span>
-                </div>
-                <span class="dropdown-pill badge-blue">Hub</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <a href="/blog" class="nav-link" id="nav-blog">Blog</a>
-      <a href="/dashboard.html" class="nav-link" id="nav-dashboard" data-auth="show" style="display:none">Dashboard</a>
-    </div>
-
-    <!-- Right: Actions -->
-    <div class="navbar-actions">
-      <button class="theme-toggle" id="theme-btn" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">🌙</button>
-      <button class="nav-hamburger" id="nav-hamburger" aria-label="Open mobile menu" aria-expanded="false" onclick="window.toggleMobileMenu && window.toggleMobileMenu(event)">
-        <span></span><span></span><span></span>
-      </button>
-      <a href="/login.html" class="btn btn-ghost btn-sm" id="nav-login" data-auth="hide">Sign In</a>
-      <a href="/signup.html" class="btn btn-primary btn-sm" id="nav-signup" data-auth="hide">Get Started</a>
-      <div data-auth="show" style="display:none; align-items:center; gap:8px;" id="nav-user-info">
-        <span style="font-size:13px; color:var(--text-secondary)">Hi, <strong data-auth="username" style="color:var(--text-primary)"></strong></span>
-        <button class="btn btn-ghost btn-sm" data-action="logout" id="nav-logout">Logout</button>
-      </div>
-    </div>
+<a class="mv-skip" href="#mv-content">Skip to content</a>
+<aside class="mv-side" id="nav-mobile-menu" aria-label="MediaVault navigation">
+  <div class="mv-side-top"><a class="mv-wordmark" href="/" aria-label="MediaVault home"><svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#adf6cb"/><path d="M8 11l10 16 10-16M18 8v11" stroke="#103e37" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>MediaVault</a><button class="mv-close" aria-label="Close navigation"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#xmark"/></svg></button></div>
+  <nav aria-label="Main">
+    <a href="/"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#layout-grid"/></svg>All tools</a>
+    <a href="/profile.html?mode=gather"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#contact-round"/></svg>Profile Gathering</a>
+    <a href="/youtube-tools"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#wand-sparkles"/></svg>Creator tools</a>
+    <p>Downloaders</p>
+    <a href="/youtube-video-downloader"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#youtube"/></svg>YouTube</a>
+    <a href="/instagram-reels-downloader"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#instagram"/></svg>Instagram</a>
+    <a href="/facebook-video-downloader"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#facebook"/></svg>Facebook</a>
+    <a href="/tiktok-video-downloader"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#tiktok"/></svg>TikTok</a>
+    <a href="/twitter-video-downloader"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#x"/></svg>X / Twitter</a>
+    <a href="/pinterest-video-downloader"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#pinterest"/></svg>Pinterest</a>
+    <p>Resources</p>
+    <a href="/blog"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#book-open"/></svg>Blog</a>
+    <a href="/support.html"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#circle-help"/></svg>Help &amp; support</a>
+  </nav>
+  <div class="mv-side-foot"><a href="/profile.html" class="dropdown-item"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#user-round"/></svg>Profile viewer</a></div>
+</aside>
+<header class="mv-bar">
+  <button id="nav-hamburger" aria-label="Open navigation" aria-controls="nav-mobile-menu" aria-expanded="false"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#menu"/></svg></button>
+  <a class="mv-wordmark" href="/" aria-label="MediaVault home"><svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#adf6cb"/><path d="M8 11l10 16 10-16M18 8v11" stroke="#103e37" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>MediaVault</a>
+  <div class="mv-crumb"><a href="/">MediaVault</a><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#chevron-right"/></svg><span>All tools</span></div>
+  <div class="mv-accounts">
+    <button class="theme-toggle" aria-label="Change color theme"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#moon"/></svg></button>
+    <a href="/login.html" data-auth="hide">Sign in</a>
+    <a class="mv-sign" href="/signup.html" data-auth="hide">Get started</a>
+    <a href="/dashboard.html" data-auth="show" style="display:none">Dashboard</a>
+    <button data-auth="show" data-action="logout" style="display:none">Sign out</button>
   </div>
-
-  <!-- Mobile Drawer Menu -->
-  <div class="nav-mobile-menu" id="nav-mobile-menu">
-    <a href="/" class="nav-link"><img src="/assets/icons/icons8-download-from-cloud.svg" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Home"> Home</a>
-    <a href="/instagram-reels-downloader" class="nav-link"><img src="/assets/icons/icons8-instagram-logo.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Instagram"> Instagram Reels</a>
-    <a href="/youtube-video-downloader" class="nav-link"><img src="/assets/icons/icons8-youtube-logo.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="YouTube"> YouTube HD &amp; MP3</a>
-    <a href="/youtube-shorts-downloader" class="nav-link"><img src="/assets/icons/icons8-youtube-logo.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="YouTube Shorts"> YouTube Shorts</a>
-    <a href="/tiktok-video-downloader" class="nav-link"><img src="/assets/icons/icons8-tiktok-50.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="TikTok"> TikTok (No Watermark)</a>
-    <a href="/facebook-video-downloader" class="nav-link"><img src="/assets/icons/icons8-facebook.gif" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Facebook"> Facebook Video</a>
-    <a href="/twitter-video-downloader" class="nav-link"><img src="/assets/icons/icons8-twitter-50.png" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Twitter"> Twitter/X</a>
-    <a href="/pinterest-video-downloader" class="nav-link"><img src="/assets/icons/icons8-pinterest.png" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Pinterest"> Pinterest</a>
-    <a href="/instagram-video-downloader" class="nav-link"><img src="/assets/icons/icons8-camera.svg" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Posts"> Instagram Posts</a>
-    <a href="/instagram-story-downloader" class="nav-link"><img src="/assets/icons/icons8-film-reel.svg" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Stories"> Instagram Stories</a>
-    <a href="/instagram-highlights-downloader" class="nav-link"><img src="/assets/icons/icons8-film-reel.svg" width="18" height="18" style="vertical-align:middle;margin-right:8px;" alt="Highlights"> Highlights</a>
-
-    <!-- YouTube Tools in Mobile Drawer -->
-    <div class="nav-mobile-divider"></div>
-    <div class="nav-mobile-section-title">YouTube Creator Tools</div>
-    <a href="/youtube-tools" class="nav-link">🛠️ View All YouTube Tools</a>
-    <a href="/youtube-thumbnail-downloader" class="nav-link">🖼️ Thumbnail Downloader</a>
-    <a href="/youtube-tag-extractor" class="nav-link">🏷️ Tag Extractor</a>
-    <a href="/youtube-metadata-viewer" class="nav-link">📊 Metadata Viewer</a>
-    <a href="/youtube-keyword-finder" class="nav-link">🔍 Keyword Finder</a>
-    <a href="/youtube-title-generator" class="nav-link">💡 Title Generator</a>
-    <a href="/youtube-description-generator" class="nav-link">📝 Description Generator</a>
-    <a href="/youtube-money-calculator" class="nav-link">💰 Money Calculator</a>
-    <a href="/youtube-channel-id-finder" class="nav-link">🆔 Channel ID Finder</a>
-    <a href="/youtube-link-viewer" class="nav-link">🔗 Link Viewer</a>
-
-    <div class="nav-mobile-divider"></div>
-    <a href="/blog" class="nav-link">📰 Blog &amp; Tutorials</a>
-    <a href="/support.html" class="nav-link">💬 Help &amp; Support</a>
-    <a href="/dashboard.html" class="nav-link" data-auth="show" style="display:none">📊 Dashboard</a>
-    <div class="nav-mobile-divider"></div>
-    <div class="nav-mobile-auth">
-      <a href="/login.html" class="btn btn-ghost btn-sm w-full" data-auth="hide">Sign In</a>
-      <a href="/signup.html" class="btn btn-primary btn-sm w-full" data-auth="hide">Get Started Free</a>
-    </div>
-  </div>
-</nav>
+</header>
+<div id="mv-content" tabindex="-1"></div>
 
 <!-- ═══════════ HERO SECTION ═══════════ -->
-<section class="hero-saas" id="hero">
-  <!-- Subtle Ambient Glow -->
-  <div class="hero-glow-bg">
-    <div class="hero-glow-blob-1"></div>
-    <div class="hero-glow-blob-2"></div>
+<main class="mv-home">
+  <section class="mv-hero" id="hero">
+    <div class="mv-pitch">
+      <h1>Video &amp; audio<br><em>downloader</em></h1>
+      <p>Paste a public link to save videos, audio or photos from your favorite platforms.</p>
+    </div>
+    <img src="/assets/vault/cover.svg" class="mv-art" alt="" width="360" height="260">
+    <div class="mv-lookup hero-search" id="main-search-bar">
+      <svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#link-2"/></svg><input id="main-search-input" type="text" aria-label="Media link or Instagram username" autocomplete="off" placeholder="Paste a link or @username">
+      <button type="button" class="btn-paste" id="main-paste-btn"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#clipboard"/></svg>Paste</button>
+      <button class="mv-action" id="main-search-btn"><span>Download</span><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-right"/></svg></button>
+    </div>
+    <div class="mv-shortcuts">
+      <a class="profile-gather-link" href="/profile.html?mode=gather"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#contact-round"/></svg>Instagram Profile Gathering</a>
+      <a href="/youtube-tools"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#wand-sparkles"/></svg>Creator tools</a>
+    </div>
+    <div id="recent-searches"></div>
+  </section>
+<section class="container directory" id="platforms" aria-labelledby="directory-title">
+  <div class="mv-heading"><h2 id="directory-title">All tools</h2>
+    <label class="mv-filter"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#search"/></svg><input type="search" placeholder="Find a tool" aria-label="Find a tool" id="tool-filter"></label>
   </div>
-
-  <div class="hero-content">
-    <div class="hero-badge-pill">
-      <span>✨ Fast · Simple · Browser-Based Media Downloader</span>
-    </div>
-
-    <h1 class="hero-title">
-      Free Video Downloader for<br />
-      <span class="text-gradient">Instagram, YouTube, TikTok & More</span>
-    </h1>
-
-    <p class="hero-subtitle">
-      Save what matters from anywhere. Download public videos, reels, stories and audio from supported platforms — fast, simple and browser-based.
-    </p>
-
-    <!-- Dominant Universal Downloader Input UI -->
-    <div class="hero-search-container">
-      <a class="profile-gather-link" href="/profile.html?mode=gather">
-        <img src="/assets/icons/brand-profile.svg" width="20" height="20" alt="">
-        Instagram Profile Gathering <span aria-hidden="true">→</span>
-      </a>
-      <div class="hero-search" id="main-search-bar">
-        <span class="hero-search-icon" id="search-icon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-          </svg>
-        </span>
-        <input
-          type="text"
-          id="main-search-input"
-          placeholder="Paste a video, reel or media URL..."
-          autocomplete="off"
-          autocorrect="off"
-          spellcheck="false"
-          aria-label="Paste video, reel or media URL"
-        />
-        <div class="hero-search-actions">
-          <button class="btn-paste" id="main-paste-btn" type="button" title="Paste link from clipboard">
-            <img src="/assets/icons/icons8-paste-94.png" width="18" height="18" alt="Paste"> Paste
-          </button>
-          <button class="btn-hero-download" id="main-search-btn">
-            <span>Download</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <polyline points="19 12 12 19 5 12"></polyline>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Supported platform indicator hints -->
-      <div class="hero-search-hints">
-        <span>Supports Instagram</span>
-        <span class="hint-dot">·</span>
-        <span>YouTube</span>
-        <span class="hint-dot">·</span>
-        <span>TikTok</span>
-        <span class="hint-dot">·</span>
-        <span>Facebook</span>
-        <span class="hint-dot">·</span>
-        <span>Twitter / X</span>
-        <span class="hint-dot">·</span>
-        <span>Pinterest</span>
-      </div>
-
-      <!-- Secondary Segmented Controls (Platform Selectors) -->
-      <div class="hero-tabs-wrap">
-        <div class="tabs" role="tablist" id="search-tabs">
-          <button class="tab-btn hero-tab active" type="button" role="tab" data-mode="reel" id="tab-reels" aria-selected="true"><img src="/assets/icons/brand-instagram.svg" alt="Instagram" class="tab-icon"> Instagram</button>
-          <button class="tab-btn hero-tab" type="button" role="tab" data-mode="profile" id="tab-profile" aria-selected="false"><img src="/assets/icons/brand-profile.svg" alt="" class="tab-icon"> IG Profile</button>
-          <button class="tab-btn hero-tab" type="button" role="tab" data-mode="youtube" id="tab-youtube" aria-selected="false"><img src="/assets/icons/brand-youtube.svg" alt="YouTube" class="tab-icon"> YouTube</button>
-          <button class="tab-btn hero-tab" type="button" role="tab" data-mode="tiktok" id="tab-tiktok" aria-selected="false"><img src="/assets/icons/brand-tiktok.svg" alt="TikTok" class="tab-icon"> TikTok</button>
-          <button class="tab-btn hero-tab" type="button" role="tab" data-mode="facebook" id="tab-facebook" aria-selected="false"><img src="/assets/icons/brand-facebook.svg" alt="Facebook" class="tab-icon"> Facebook</button>
-          <button class="tab-btn hero-tab" type="button" role="tab" data-mode="twitter" id="tab-twitter" aria-selected="false"><img src="/assets/icons/brand-twitter.svg" alt="Twitter" class="tab-icon"> Twitter/X</button>
-          <button class="tab-btn hero-tab" type="button" role="tab" data-mode="pinterest" id="tab-pinterest" aria-selected="false"><img src="/assets/icons/brand-pinterest.svg" alt="Pinterest" class="tab-icon"> Pinterest</button>
-        </div>
-      </div>
-
-      <!-- Recent Searches -->
-      <div class="recent-searches" id="recent-searches"></div>
-    </div>
-
-    <!-- Authentic Benefit Strip (Section 12 of spec) -->
-    <div class="trust-strip">
-      <div class="trust-strip-item">
-        <span class="trust-icon"><img src="/assets/icons/icons8-lightning-bolt-480.png" width="18" height="18" alt="Fast"></span>
-        <span>Fast processing</span>
-      </div>
-      <div class="trust-strip-item">
-        <span class="trust-icon"><img src="/assets/icons/icons8-shield.svg" width="18" height="18" alt="Privacy"></span>
-        <span>Privacy focused</span>
-      </div>
-      <div class="trust-strip-item">
-        <span class="trust-icon"><img src="/assets/icons/using-laptop-and-phone-multitasking-and-remote-work.png" width="22" height="22" alt="Mobile" style="object-fit:contain; border-radius:4px;"></span>
-        <span>Mobile ready</span>
-      </div>
-      <div class="trust-strip-item">
-        <span class="trust-icon"><img src="/assets/icons/icons8-music.svg" width="18" height="18" alt="Audio"></span>
-        <span>Audio supported</span>
-      </div>
-    </div>
+  <p id="tool-empty" role="status" hidden>No tools found. Try a platform name or format.</p>
+  <div class="directory-grid">
+    <section class="directory-group">
+      <h3><i class="mv-badge pink"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#instagram"/></svg></i> Instagram</h3>
+      <a href="/instagram-reels-downloader">Reels<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/instagram-video-downloader">Posts, photos &amp; carousels<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/instagram-story-downloader">Stories<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/profile.html">Profile viewer &amp; picture<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/profile.html?mode=gather">Profile Gathering<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/instagram-highlights-downloader">Highlights (maintenance)<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+    </section>
+    <section class="directory-group">
+      <h3><i class="mv-badge red"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#youtube"/></svg></i> YouTube</h3>
+      <a href="/youtube-video-downloader">Video &amp; MP3<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-shorts-downloader">Shorts<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-thumbnail-downloader">Thumbnails<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-tools">All creator tools<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+    </section>
+    <section class="directory-group">
+      <h3><i class="mv-badge blue"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#facebook"/></svg></i> Facebook</h3>
+      <a href="/facebook-video-downloader">Videos &amp; Reels<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/facebook-story-downloader">Stories<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+    </section>
+    <section class="directory-group">
+      <h3><i class="mv-badge gold"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#layout-grid"/></svg></i> More platforms</h3>
+      <a href="/tiktok-video-downloader">TikTok videos<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/twitter-video-downloader">X / Twitter videos<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/pinterest-video-downloader">Pinterest videos<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+    </section>
+    <section class="directory-group" id="tools-preview">
+      <h3><i class="mv-badge violet"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#search"/></svg></i> Creator research</h3>
+      <a href="/youtube-tag-extractor">Tag extractor<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-metadata-viewer">Metadata viewer<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-keyword-finder">Keyword finder<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-channel-id-finder">Channel ID finder<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+    </section>
+    <section class="directory-group">
+      <h3><i class="mv-badge green"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#wand-sparkles"/></svg></i> Publishing tools</h3>
+      <a href="/youtube-title-generator">Title generator<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-description-generator">Description generator<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-money-calculator">Earnings calculator<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+      <a href="/youtube-link-viewer">Link cleaner<svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-up-right"/></svg></a>
+    </section>
   </div>
 </section>
 
-<!-- ═══════════ SUPPORTED PLATFORMS SECTION (Section 13) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0; background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);" id="platforms">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">Supported Platforms</span>
-      <h2 class="section-main-heading">Download from your favorite platforms</h2>
-      <p class="section-sub-text">One simple workflow across the platforms you already use daily.</p>
-    </div>
-
-    <div class="platform-grid">
-      <!-- Instagram -->
-      <a href="/instagram-reels-downloader" class="platform-card" id="card-ig">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-instagram-logo.gif" width="30" height="30" alt="Instagram"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Instagram</div>
-        <div class="platform-card-types">Reels · Posts · Stories · Highlights</div>
-      </a>
-
-      <!-- YouTube -->
-      <a href="/youtube-video-downloader" class="platform-card" id="card-yt">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="30" height="30" alt="YouTube"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">YouTube</div>
-        <div class="platform-card-types">Videos · Shorts · MP3 Audio</div>
-      </a>
-
-      <!-- TikTok -->
-      <a href="/tiktok-video-downloader" class="platform-card" id="card-tt">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-tiktok-200.gif" width="30" height="30" alt="TikTok"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">TikTok</div>
-        <div class="platform-card-types">Clean MP4 · No Watermark · Audio</div>
-      </a>
-
-      <!-- Facebook -->
-      <a href="/facebook-video-downloader" class="platform-card" id="card-fb">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-facebook.gif" width="30" height="30" alt="Facebook"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Facebook</div>
-        <div class="platform-card-types">Reels · Watch Clips · Full HD 1080p</div>
-      </a>
-
-      <!-- X / Twitter -->
-      <a href="/twitter-video-downloader" class="platform-card" id="card-tw">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-twitter-500.png" width="30" height="30" alt="X / Twitter"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">X / Twitter</div>
-        <div class="platform-card-types">Video Clips · GIFs · High Bitrate</div>
-      </a>
-
-      <!-- Pinterest -->
-      <a href="/pinterest-video-downloader" class="platform-card" id="card-pin">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-pinterest.png" width="30" height="30" alt="Pinterest"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Pinterest</div>
-        <div class="platform-card-types">Video Pins · Story Pins · HD Images</div>
-      </a>
-
-      <!-- Anonymous Story Viewer -->
-      <a href="/instagram-story-downloader" class="platform-card" id="card-story">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-film-reel.svg" width="28" height="28" alt="Anonymous Story Viewer"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Anonymous Viewer</div>
-        <div class="platform-card-types">Instagram Stories · No Account Needed</div>
-      </a>
-
-      <!-- Profile Gathering -->
-      <a href="/profile.html" class="platform-card" id="card-profile">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-camera.svg" width="28" height="28" alt="Profile Explorer"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Profile Explorer</div>
-        <div class="platform-card-types">Public Profile Archive · Grid Media</div>
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════ FEATURED DOWNLOADER (Section 14 Asymmetric) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0;" id="featured">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">Featured Workflows</span>
-      <h2 class="section-main-heading">Tailored media tools for every source</h2>
-      <p class="section-sub-text">Direct high-speed stream preservation without annoying popups or quality loss.</p>
-    </div>
-
-    <div class="featured-editorial-grid">
-      <!-- Large Primary Featured Card -->
-      <div class="featured-card-hero">
-        <div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:var(--space-md);">
-            <span class="badge badge-purple">Spotlight Tool</span>
-            <span class="badge badge-green">Synchronized Audio</span>
-          </div>
-          <h3 style="font-size:clamp(22px, 3.2vw, 32px); font-weight:800; letter-spacing:-0.03em; margin-bottom:12px; color:var(--text-primary);">
-            Instagram Reels Downloader
-          </h3>
-          <p style="font-size:15px; color:var(--text-secondary); line-height:1.65; max-width:480px; margin-bottom:var(--space-xl);">
-            Download publicly accessible Instagram Reels with guaranteed original sound and music. Directly rendered in highest available 1080p MP4.
-          </p>
-        </div>
-        <div>
-          <a href="/instagram-reels-downloader" class="btn btn-primary btn-lg" style="width:fit-content;">
-            <span>Open Reel Downloader</span>
-            <span>→</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Smaller Sub Cards Grid -->
-      <div class="featured-sub-grid">
-        <a href="/youtube-video-downloader" class="featured-sub-card" id="subcard-yt">
-          <div>
-            <div class="featured-sub-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="22" height="22" alt="YouTube"></div>
-            <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">YouTube 4K &amp; MP3</h4>
-            <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Download YouTube videos, Shorts and extract available MP3 audio streams.</p>
-          </div>
-          <div class="featured-sub-action">
-            <span>Launch YouTube Tool</span>
-            <span class="sub-arrow">→</span>
-          </div>
-        </a>
-
-        <a href="/tiktok-video-downloader" class="featured-sub-card" id="subcard-tt">
-          <div>
-            <div class="featured-sub-icon"><img src="/assets/icons/icons8-tiktok-50.gif" width="22" height="22" alt="TikTok"></div>
-            <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">TikTok Clean MP4</h4>
-            <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Extract TikTok videos free of bouncing watermark logos for creator reuse.</p>
-          </div>
-          <div class="featured-sub-action">
-            <span>Launch TikTok Tool</span>
-            <span class="sub-arrow">→</span>
-          </div>
-        </a>
-
-        <a href="/facebook-video-downloader" class="featured-sub-card" id="subcard-fb">
-          <div>
-            <div class="featured-sub-icon"><img src="/assets/icons/icons8-facebook.gif" width="22" height="22" alt="Facebook"></div>
-            <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">Facebook Video HD</h4>
-            <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Save public Facebook videos, Reels and stories in crystal-clear MP4 quality.</p>
-          </div>
-          <div class="featured-sub-action">
-            <span>Launch Facebook Tool</span>
-            <span class="sub-arrow">→</span>
-          </div>
-        </a>
-
-        <a href="/twitter-video-downloader" class="featured-sub-card" id="subcard-tw">
-          <div>
-            <div class="featured-sub-icon"><img src="/assets/icons/icons8-twitter-50.png" width="22" height="22" alt="X / Twitter"></div>
-            <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">X / Twitter Media</h4>
-            <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Grab high bitrate videos and looping animated GIFs directly from tweets.</p>
-          </div>
-          <div class="featured-sub-action">
-            <span>Launch Twitter Tool</span>
-            <span class="sub-arrow">→</span>
-          </div>
-        </a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════ WHY MEDIAVAULT SECTION (Section 15) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0; background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);" id="why">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">Product Principles</span>
-      <h2 class="section-main-heading">Everything you need.<br />Nothing you don't.</h2>
-      <p class="section-sub-text">Built to deliver clean, fast media saving without intrusive adware or clutter.</p>
-    </div>
-
-    <div class="why-grid">
-      <!-- 1. Fast -->
-      <div class="why-card">
-        <div class="why-card-icon"><img src="/assets/icons/3d-fluency-speedometer.png" width="38" height="38" alt="Fast Processing" style="object-fit:contain;"></div>
-        <h3 class="why-card-title">Fast</h3>
-        <p class="why-card-desc">Simple processing and a streamlined workflow designed to download files in seconds.</p>
-      </div>
-
-      <!-- 2. Privacy focused -->
-      <div class="why-card">
-        <div class="why-card-icon"><img src="/assets/icons/icons8-shield.svg" width="36" height="36" alt="Privacy Focused"></div>
-        <h3 class="why-card-title">Privacy focused</h3>
-        <p class="why-card-desc">Designed to minimize unnecessary data collection. We do not store your credentials or tracking history.</p>
-      </div>
-
-      <!-- 3. Mobile ready -->
-      <div class="why-card">
-        <div class="why-card-icon"><img src="/assets/icons/using-laptop-and-phone-multitasking-and-remote-work.png" width="40" height="40" alt="Mobile Ready" style="object-fit:contain; border-radius:6px;"></div>
-        <h3 class="why-card-title">Mobile ready</h3>
-        <p class="why-card-desc">Works beautifully across desktop and mobile browsers — iOS Safari, Android Chrome, and tablets.</p>
-      </div>
-
-      <!-- 4. High quality -->
-      <div class="why-card">
-        <div class="why-card-icon"><img src="/assets/icons/icons8-4k.svg" width="36" height="36" alt="4K High Quality"></div>
-        <h3 class="why-card-title">High quality</h3>
-        <p class="why-card-desc">Choose from the quality and format options actually available — from 1080p/4K HD to studio audio.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════ HOW IT WORKS (Section 16 Horizontal Timeline) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0;" id="how-it-works">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">How It Works</span>
-      <h2 class="section-main-heading">Three steps. Zero hassle.</h2>
-      <p class="section-sub-text">No desktop app install, browser extension, or sign-in mandatory.</p>
-    </div>
-
-    <div class="timeline-desktop">
-      <!-- Step 1 -->
-      <div class="timeline-step">
-        <div class="timeline-step-num">01</div>
-        <h3 class="timeline-step-title">Paste</h3>
-        <p class="timeline-step-desc">Paste your media URL from Instagram, YouTube, TikTok, Facebook, or X into the search bar.</p>
-      </div>
-
-      <!-- Step 2 -->
-      <div class="timeline-step">
-        <div class="timeline-step-num">02</div>
-        <h3 class="timeline-step-title">Preview</h3>
-        <p class="timeline-step-desc">Review the extracted media options, stream preview, and select your preferred quality.</p>
-      </div>
-
-      <!-- Step 3 -->
-      <div class="timeline-step">
-        <div class="timeline-step-num">03</div>
-        <h3 class="timeline-step-title">Save</h3>
-        <p class="timeline-step-desc">Download your selected file directly into your device camera roll or download folder.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════ FREE YOUTUBE CREATOR TOOLS SECTION ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0; background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);" id="tools-preview">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">Creator Toolkit</span>
-      <h2 class="section-main-heading">Free YouTube Creator Tools</h2>
-      <p class="section-sub-text">Free browser-based tools to help creators analyze, optimize, and work with YouTube videos and channels.</p>
-    </div>
-
-    <div class="tools-hub-grid" style="margin-top: 24px;">
-      <!-- 1. YouTube Thumbnail Downloader -->
-      <a href="/youtube-thumbnail-downloader" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🖼️</span>
-          <h3 class="tool-card-title">YouTube Thumbnail Downloader</h3>
-          <p class="tool-card-desc">Download high-resolution 1080p Full HD, 720p, and HQ thumbnail images directly from any YouTube video or Short.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 2. YouTube Tag Extractor -->
-      <a href="/youtube-tag-extractor" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🏷️</span>
-          <h3 class="tool-card-title">YouTube Tag Extractor</h3>
-          <p class="tool-card-desc">Extract hidden video SEO tags and ranking keywords from public YouTube videos to optimize your metadata.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 3. YouTube Metadata Viewer -->
-      <a href="/youtube-metadata-viewer" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">📊</span>
-          <h3 class="tool-card-title">YouTube Metadata Viewer</h3>
-          <p class="tool-card-desc">Inspect complete public video metadata including upload dates, view counts, categories, descriptions, and formats.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 4. YouTube Keyword Finder -->
-      <a href="/youtube-keyword-finder" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🔍</span>
-          <h3 class="tool-card-title">YouTube Keyword Finder</h3>
-          <p class="tool-card-desc">Discover high-intent keyword ideas and real-time search autocomplete suggestions to rank higher in YouTube search.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 5. YouTube Title Generator -->
-      <a href="/youtube-title-generator" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">💡</span>
-          <h3 class="tool-card-title">YouTube Title Generator</h3>
-          <p class="tool-card-desc">Generate engaging, high-CTR video title ideas tailored for tutorials, listicles, reaction clips, and Shorts.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 6. YouTube Description Generator -->
-      <a href="/youtube-description-generator" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">📝</span>
-          <h3 class="tool-card-title">YouTube Description Generator</h3>
-          <p class="tool-card-desc">Create structured video descriptions with chapters, timestamps, social links, disclaimers, and hashtags.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 7. YouTube Money Calculator -->
-      <a href="/youtube-money-calculator" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">💰</span>
-          <h3 class="tool-card-title">YouTube Money Calculator</h3>
-          <p class="tool-card-desc">Estimate potential channel revenue based on expected daily video views, niche CPM rates, and monetization levels.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 8. YouTube Channel ID Finder -->
-      <a href="/youtube-channel-id-finder" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🆔</span>
-          <h3 class="tool-card-title">YouTube Channel ID Finder</h3>
-          <p class="tool-card-desc">Find the official 24-character YouTube Channel ID (UC...) from any channel handle, URL, or video link.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 9. YouTube Link Viewer -->
-      <a href="/youtube-link-viewer" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🔗</span>
-          <h3 class="tool-card-title">YouTube Link Viewer</h3>
-          <p class="tool-card-desc">Clean tracking parameters from YouTube URLs and easily extract direct video IDs, short links, and embed codes.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-    </div>
-
-    <!-- Final CTA -->
-    <div style="text-align:center; margin-top:36px;">
-      <a href="/youtube-tools" class="btn btn-secondary btn-lg" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; border-radius:var(--radius-full);">
-        View All YouTube Tools →
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════ CREATOR SECTION (Section 18) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0;" id="creator-section">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">Creative Workflows</span>
-      <h2 class="section-main-heading">Built for the way creators work.</h2>
-      <p class="section-sub-text">Save and repurpose content seamlessly across multi-platform publishing schedules.</p>
-    </div>
-
-    <div class="creator-grid">
-      <div class="creator-card">
-        <div class="creator-card-icon">🎥</div>
-        <div class="creator-card-label">Video</div>
-      </div>
-      <div class="creator-card">
-        <div class="creator-card-icon">🎧</div>
-        <div class="creator-card-label">Audio</div>
-      </div>
-      <div class="creator-card">
-        <div class="creator-card-icon">🖼️</div>
-        <div class="creator-card-label">Images</div>
-      </div>
-      <div class="creator-card">
-        <div class="creator-card-icon">📝</div>
-        <div class="creator-card-label">Captions</div>
-      </div>
-      <div class="creator-card">
-        <div class="creator-card-icon">📌</div>
-        <div class="creator-card-label">Thumbnails</div>
-      </div>
-      <div class="creator-card">
-        <div class="creator-card-icon">⚙️</div>
-        <div class="creator-card-label">Formats</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════ FAQ SECTION (Section 19 Accordion) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0; background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);" id="faq">
+<section class="mv-secondary" style="padding: var(--space-3xl) 0; background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);" id="faq">
   <div class="container">
     <div class="section-header-block">
       <span class="section-eyebrow">Common Questions</span>
@@ -1114,7 +234,7 @@
 </section>
 
 <!-- ═══════════ LATEST BLOG POSTS (Section 20) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0;" id="blog">
+<section class="mv-secondary" style="padding: var(--space-3xl) 0;" id="blog">
   <div class="container">
     <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:var(--space-xl); flex-wrap:wrap; gap:12px;">
       <div>
@@ -1131,7 +251,7 @@
       <!-- Guide 1: Trending Hero Meta Algorithm -->
       <article class="post-card" style="box-shadow: 0 8px 30px rgba(0,87,217,0.12); border-color: rgba(0,87,217,0.25);">
         <a href="/blog/meta-2026-algorithm-leak-sends-per-reach-instagram-reels" class="post-card-thumb">
-          <img src="/assets/blog/meta-algorithm-leak-2026.jpg" alt="Meta 2026 Algorithm Leak Instagram Reels" loading="lazy" />
+          <img loading="lazy" src="/assets/blog/meta-algorithm-leak-2026.jpg" alt="Meta 2026 Algorithm Leak Instagram Reels" loading="lazy" />
         </a>
         <div class="post-card-body">
           <span class="post-badge" style="background:#e0e7ff; color:#4338ca;">⭐ Breaking News</span>
@@ -1149,7 +269,7 @@
       <!-- Guide 2: AI Video War -->
       <article class="post-card">
         <a href="/blog/sora-2-vs-kling-vs-runway-gen-3-ai-video-war-2026" class="post-card-thumb">
-          <img src="/assets/blog/ai-video-war-2026.jpg" alt="Sora 2 vs Kling vs Runway Gen-3 AI Video" loading="lazy" />
+          <img loading="lazy" src="/assets/blog/ai-video-war-2026.jpg" alt="Sora 2 vs Kling vs Runway Gen-3 AI Video" loading="lazy" />
         </a>
         <div class="post-card-body">
           <span class="post-badge" style="background:#fef3c7; color:#b45309;">AI Technology</span>
@@ -1167,7 +287,7 @@
       <!-- Guide 3: AI Tools 2026 -->
       <article class="post-card">
         <a href="/blog/top-10-ai-tools-every-student-should-know" class="post-card-thumb">
-          <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80" alt="10 Advanced AI Tools You Should Master in 2026" loading="lazy" />
+          <img loading="lazy" src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80" alt="10 Advanced AI Tools You Should Master in 2026" loading="lazy" />
         </a>
         <div class="post-card-body">
           <span class="post-badge" style="background:#ecfdf5; color:#047857;">Productivity</span>
@@ -1186,127 +306,23 @@
 </section>
 
 <!-- ═══════════ MULTI-COLUMN FOOTER (Section 21) ═══════════ -->
-<footer class="footer">
-  <div class="container">
-    <div class="footer-grid">
-      <!-- Left Column: Brand & Tagline -->
-      <div class="footer-brand-col">
-        <a href="/" class="navbar-logo" style="margin-bottom:4px;">
-          <div class="logo-icon"><img src="/assets/icons/icons8-download-from-cloud.svg" width="22" height="22" alt="Logo" style="filter:brightness(0) invert(1);"></div>
-          <span class="logo-text">MediaVault</span>
-        </a>
-        <p class="footer-brand-desc">
-          Simple media tools for the modern web. Fast, privacy-oriented video and audio downloading directly in your browser.
-        </p>
-        <div class="footer-badge">
-          <span>🔒 Privacy-First Platform</span>
-        </div>
-      </div>
-
-      <!-- Column 1: Product -->
-      <div class="footer-col">
-        <h4 class="footer-col-title">Product</h4>
-        <ul class="footer-links-list">
-          <li><a href="/">Home</a></li>
-          <li><a href="/instagram-reels-downloader">Instagram Downloader</a></li>
-          <li><a href="#platforms">Supported Platforms</a></li>
-          <li><a href="/youtube-tools">YouTube Creator Tools</a></li>
-          <li><a href="/blog">Blog &amp; Guides</a></li>
-        </ul>
-      </div>
-
-      <!-- Column 2: Platforms -->
-      <div class="footer-col">
-        <h4 class="footer-col-title">Platforms</h4>
-        <ul class="footer-links-list">
-          <li><a href="/instagram-reels-downloader">Instagram Reels</a></li>
-          <li><a href="/youtube-video-downloader">YouTube Video &amp; MP3</a></li>
-          <li><a href="/tiktok-video-downloader">TikTok (No Watermark)</a></li>
-          <li><a href="/facebook-video-downloader">Facebook Video</a></li>
-          <li><a href="/twitter-video-downloader">X / Twitter</a></li>
-          <li><a href="/pinterest-video-downloader">Pinterest</a></li>
-        </ul>
-      </div>
-
-      <!-- Column 3: Resources -->
-      <div class="footer-col">
-        <h4 class="footer-col-title">Resources</h4>
-        <ul class="footer-links-list">
-          <li><a href="#faq">Frequently Asked Questions</a></li>
-          <li><a href="/about.html">About MediaVault</a></li>
-          <li><a href="/support.html">Contact &amp; Support</a></li>
-          <li><a href="/blog">Editorial &amp; Tech Guides</a></li>
-        </ul>
-      </div>
-
-      <!-- Column 4: Legal -->
-      <div class="footer-col">
-        <h4 class="footer-col-title">Legal &amp; Trust</h4>
-        <ul class="footer-links-list">
-          <li><a href="/privacy.html">Privacy Policy</a></li>
-          <li><a href="/terms.html">Terms of Service</a></li>
-          <li><a href="/dmca.html">DMCA &amp; Copyright</a></li>
-        </ul>
-      </div>
-    </div>
-
-    <!-- Footer Bottom Row -->
-    <div class="footer-bottom">
-      <div class="footer-copyright">
-        &copy; 2026 MediaVault. All rights reserved.
-      </div>
-      <div class="footer-disclaimer">
-        MediaVault is an independent browser utility and is not affiliated with Instagram, Meta, YouTube, Google, TikTok, Twitter/X, or Pinterest. Users are responsible for complying with content copyright laws.
-      </div>
-    </div>
-  </div>
+</main>
+<footer class="mv-footer">
+  <strong>MediaVault</strong>
+  <a href="/about.html">About</a><a href="/support.html">Support</a><a href="/privacy.html">Privacy</a>
+  <a href="/terms.html">Terms</a><a href="/dmca.html">DMCA</a><a href="/blog">Blog</a>
 </footer>
 
 <!-- ═══════════ MOBILE BOTTOM NAVIGATION (Section 24) ═══════════ -->
-<nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
-  <a href="/" class="bottom-nav-item active" id="bnav-home">
-    <span class="bottom-icon">🏠</span>
-    <span>Home</span>
-  </a>
-  <a href="/instagram-reels-downloader" class="bottom-nav-item highlight" id="bnav-download" aria-label="Quick Download">
-    <div class="bottom-icon-wrap">⬇️</div>
-    <span>Download</span>
-  </a>
-  <a href="/youtube-tools" class="bottom-nav-item" id="bnav-tools">
-    <span class="bottom-icon">🛠️</span>
-    <span>Tools</span>
-  </a>
-  <a href="/blog" class="bottom-nav-item" id="bnav-blog">
-    <span class="bottom-icon">📰</span>
-    <span>Blog</span>
-  </a>
-  <a href="/support.html" class="bottom-nav-item" id="bnav-more">
-    <span class="bottom-icon">💬</span>
-    <span>Support</span>
-  </a>
-</nav>
+
 
 <!-- Scripts -->
-<script src="/js/api.js?v=35.0"></script>
-<script src="/js/theme.js?v=35.1"></script>
+<script src="/js/api.js?v=42"></script>
+<script src="/js/theme.js?v=42"></script>
 <script src="/js/auth.js?v=35.0"></script>
-<script src="/js/download.js?v=35.1"></script>
-<script src="/js/home.js?v=35.1"></script>
+<script src="/js/download.js?v=42"></script>
+<script src="/js/home.js?v=42"></script>
 <script src="/js/cookie-consent.js?v=4.0"></script>
-<script>
-  // Scroll reveal observer
-  var revealObserver = new IntersectionObserver(function(entries) {
-    entries.forEach(function(entry) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('visible');
-        revealObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.1 });
 
-  document.querySelectorAll('.reveal-section').forEach(function(sec) {
-    revealObserver.observe(sec);
-  });
-</script>
 </body>
 </html>

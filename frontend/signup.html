@@ -2,15 +2,16 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
+  <link rel="preload" href="/assets/vault/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Sign Up — MediaVault</title>
   <meta name="description" content="Create a free MediaVault account to save history, profiles, and download at maximum speed." />
   <meta name="robots" content="noindex, follow" />
   <meta name="theme-color" content="#0057d9" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>" />
-  <link rel="stylesheet" href="/css/main.css" />
-  <link rel="stylesheet" href="/css/components.css" />
-  <link rel="stylesheet" href="/css/animations.css" />
+  <link rel="icon" href="/assets/vault/logo.svg">
+  <link rel="stylesheet" href="/css/main.css?v=42" />
+  <link rel="stylesheet" href="/css/components.css?v=42" />
+  <link rel="stylesheet" href="/css/animations.css?v=42" />
   <style>
     .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-md); position: relative; overflow: hidden; }
     .auth-card { background: var(--bg-card); border: 1.5px solid var(--border-subtle); border-radius: var(--radius-2xl); padding: var(--space-xl); width: 100%; max-width: 440px; box-shadow: var(--shadow-raised); position: relative; z-index: 1; animation: scaleIn 0.35s ease; }
@@ -20,6 +21,7 @@
     .perks { display: flex; flex-direction: column; gap: 6px; background: var(--bg-secondary); border-radius: var(--radius-md); padding: var(--space-md); margin-bottom: var(--space-md); }
     .perk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-secondary); }
   </style>
+  <link rel="stylesheet" href="/css/vault.css?v=42">
 </head>
 <body>
 <div class="hero-gradient auth-page">
@@ -27,7 +29,7 @@
 
   <div class="auth-card">
     <div class="auth-logo">
-      <div class="logo-wrap">⬇️</div>
+      <a class="mv-wordmark" href="/" aria-label="MediaVault home"><svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#adf6cb"/><path d="M8 11l10 16 10-16M18 8v11" stroke="#103e37" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>MediaVault</a>
       <h2 style="font-size:var(--font-size-xl); margin-bottom:4px">Create Account</h2>
       <p style="font-size:var(--font-size-sm)">Join MediaVault for free</p>
     </div>
@@ -74,10 +76,10 @@
   </div>
 </div>
 
-<script src="/js/api.js?v=13.0"></script>
-<script src="/js/theme.js?v=13.0"></script>
+<script src="/js/api.js?v=42"></script>
+<script src="/js/theme.js?v=42"></script>
 <script src="/js/auth.js?v=13.0"></script>
-<script src="/js/download.js?v=13.0"></script>
+<script src="/js/download.js?v=42"></script>
 <script>
   if (Auth.isLoggedIn()) window.location.href = '/dashboard.html';
 
