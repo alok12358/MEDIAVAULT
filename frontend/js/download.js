@@ -117,6 +117,15 @@ window.instagramProfileUsername = function(value) {
   return /^[a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?$/i.test(name) && !name.includes('..') ? name : '';
 };
 
+// Preserve the Story ID as a string. Instagram IDs can exceed JavaScript's safe integer range.
+window.instagramStoryTarget = function(value) {
+  const input = String(value || '').trim();
+  const link = input.match(/^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/stories\/([a-z0-9._]{1,30})(?:\/(\d{1,30}))?\/?(?:[?#].*)?$/i);
+  const username = window.instagramProfileUsername(link ? link[1] : input).toLowerCase();
+  if (!username || /^(accounts|direct|explore|highlights|p|reel|reels|share|stories|tv)$/i.test(username)) return null;
+  return {username, id:link?.[2] || ''};
+};
+
 window.formatNumber = function(num) {
   if (!num) return '0';
   if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + 'M';

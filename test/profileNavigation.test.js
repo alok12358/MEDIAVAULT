@@ -54,7 +54,7 @@ test('Switching from a profile to a media URL clears the Gather target', () => {
   for (const [url, route] of [
     ['https://instagram.com/p/abc/', '/instagram-video-downloader?url='],
     ['https://instagram.com/reel/abc/', '/instagram-reels-downloader?url='],
-    ['https://instagram.com/stories/sample/123/', '/instagram-story-downloader?u=sample'],
+    ['https://instagram.com/stories/sample/123/', '/instagram-story-downloader?u=sample&id=123'],
     ['https://youtube.com/shorts/abcdefghijk', '/youtube-shorts-downloader?url='],
     ['https://facebook.com/stories/sample/1', '/facebook-story-downloader?url='],
   ]) {
@@ -71,5 +71,20 @@ test('Reject non-profile paths and unrelated hosts as Instagram usernames', () =
   vm.runInNewContext(read('js/download.js'), { window });
   for (const value of ['instagram.com', 'https://instagram.com/explore/', 'instagram.com/reels', 'https://notinstagram.com/name', 'instagram.com/name/posts', 'a'.repeat(31), 'two words']) {
     assert.equal(window.instagramProfileUsername(value), '', value);
+  }
+});
+
+test('Story links preserve large IDs and reject unrelated URLs and Highlights', () => {
+  const window = {};
+  vm.runInNewContext(read('js/download.js'), {window});
+  const parse = window.instagramStoryTarget;
+  const link='https://www.instagram.com/stories/Example.1/3980123456789012345/?igsh=abc';
+  assert.equal(parse(link).id,'3980123456789012345');
+  assert.equal(parse(link).username,'example.1');
+  assert.equal(parse('@name').username,'name');
+  assert.equal(parse('instagram.com/name/').username,'name');
+  assert.equal(homeSearch()(link).submit,'/instagram-story-downloader?u=example.1&id=3980123456789012345');
+  for (const value of ['instagram.com/stories/highlights/123/','instagram.com/p/123/','notinstagram.com/stories/a/1/','instagram.com/stories/alice/1/2/']) {
+    assert.equal(parse(value),null);
   }
 });

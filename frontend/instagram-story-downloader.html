@@ -5,7 +5,7 @@
   <link rel="preload" href="/assets/vault/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Instagram Story Viewer &amp; Downloader | MediaVault</title>
-  <meta name="description" content="Enter a public Instagram username to check for available Stories. Preview photos and video clips and save individual items with permission." />
+  <meta name="description" content="Paste an Instagram Story link, profile URL or username to check active public Stories. Preview photos and videos and save them with permission." />
   <meta name="author" content="MediaVault" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0057d9" />
@@ -17,14 +17,14 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/instagram-story-downloader" />
   <meta property="og:title" content="Instagram Story Viewer &amp; Downloader | MediaVault" />
-  <meta property="og:description" content="Enter a public Instagram username to check for available Stories. Preview photos and video clips and save individual items with permission." />
+  <meta property="og:description" content="Paste an Instagram Story link, profile URL or username to check active public Stories. Preview photos and videos and save them with permission." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Instagram Story Viewer &amp; Downloader | MediaVault" />
-  <meta name="twitter:description" content="Enter a public Instagram username to check for available Stories. Preview photos and video clips and save individual items with permission." />
+  <meta name="twitter:description" content="Paste an Instagram Story link, profile URL or username to check active public Stories. Preview photos and videos and save them with permission." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org -->
@@ -35,7 +35,7 @@
       "@type": "WebApplication",
       "name": "Instagram Story Viewer & Downloader",
       "url": "https://mediavault.social/instagram-story-downloader",
-      "description": "Enter a public Instagram username to check for available Stories. Preview photos and video clips and save individual items with permission.",
+      "description": "Paste an Instagram Story link, profile URL or username to check active public Stories. Preview photos and videos and save them with permission.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "All",
       "offers": {
@@ -100,6 +100,24 @@
     .story-progress-segment { flex:1; background:#45655c; height:3px; border-radius:4px; overflow:hidden; }
     .story-progress-fill { width:0; height:100%; background:#b8f3ca; }
     .story-progress-fill.done { width:100%; }
+    .story-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:14px; }
+    #stories-error { padding:22px 12px; border-radius:15px; margin-top:16px; background:var(--bg-secondary); color:var(--text-primary); }
+    #stories-error p { font-size:14px; line-height:1.6; }
+    #stories-error a,#stories-error button,#story-fullscreen a { padding:10px 14px; border-radius:9px; font-size:14px; font-weight:700; }
+    .story-thumb { position:relative; display:block; width:100%; aspect-ratio:9/14; border:0; padding:0; background:var(--bg-secondary); border-radius:12px; overflow:hidden; cursor:pointer; }
+    .story-thumb span { position:absolute; bottom:8px; left:8px; padding:4px 8px; color:white; background:#092920d9; border-radius:7px; font-size:12px; }
+    .story-save { display:block; margin:8px auto 0; text-align:center; color:var(--primary); font-weight:750; font-size:14px; padding:8px 0; }
+    #sv-prev:disabled { opacity:.45; }
+    .story-card .search-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:8px; }
+    .story-card .search-row input { min-width:0; width:100%; }
+    .story-card .btn-paste { position:static; transform:none; padding:10px; }
+    @media(max-width:650px) {
+      .story-card .search-row { grid-template-columns:minmax(0,1fr) auto; }
+      #get-stories-btn { grid-column:1/-1; width:100%; }
+      .stories-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      #story-fullscreen footer { gap:4px; }
+      #story-fullscreen footer > * { font-size:13px; padding:9px 6px; }
+    }
   </style>
   <link rel="stylesheet" href="/css/vault.css?v=42">
 </head>
@@ -144,7 +162,7 @@
     <header class="page-header" style="text-align:center; margin-bottom:var(--space-xl);">
       <div class="mv-eyebrow"><i class="mv-badge pink"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#instagram"/></svg></i>Instagram</div>
       <h1>Instagram Story viewer</h1>
-      <p>Enter a public Instagram username to check for available Stories. Preview photos and video clips and save individual items with permission.</p>
+      <p>Paste an Instagram Story link, profile URL or username to check active public Stories. Preview photos and videos and save them with permission.</p>
     </header>
 
     <div class="story-card">
@@ -153,31 +171,35 @@
           type="text"
           id="stories-username-input"
           class="input"
-          placeholder="Enter Instagram username (e.g. cristiano or @username)"
+          placeholder="Story link, profile URL or @username"
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"
-          aria-label="Instagram username"
+          aria-label="Instagram username or Story link"
         />
+        <button type="button" class="btn-paste" aria-label="Paste from clipboard">Paste</button>
         <button class="btn btn-primary" id="get-stories-btn">
           <span class="btn-text">View Stories</span>
         </button>
       </div>
-      <p class="search-helper">Only public, unexpired Stories are supported.</p>
+      <p class="search-helper">Public Stories only. Story links open the exact photo or video.</p>
 
-      <div id="stories-loading" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
+      <div id="stories-loading" role="status" class="hidden" style="text-align:center; padding:var(--space-2xl) 0;">
         <div class="spinner" style="margin:0 auto var(--space-md)"></div>
         <p style="font-size:14px; font-weight:700; color:var(--text-primary)">Loading active stories…</p>
       </div>
 
       <div id="stories-error" class="hidden error-state">
-        <div class="error-icon">❌</div>
-        <p id="stories-error-msg">No active stories found or account is private.</p>
+        <p id="stories-error-msg" role="alert"></p>
+        <div class="story-actions">
+          <button type="button" id="story-retry" class="btn btn-secondary">Try again</button>
+          <a id="story-open" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Instagram ↗</a>
+        </div>
       </div>
 
       <div id="stories-result" class="hidden">
         <div id="stories-user-header" style="display:flex; align-items:center; gap:12px; margin-bottom:var(--space-md); padding:10px 14px; background:var(--bg-card); border-radius:var(--radius-lg); border:1px solid var(--border-subtle);">
-          <img id="stories-avatar" class="avatar avatar-sm" alt="Instagram profile picture" onerror="this.style.display='none'" />
+
           <div>
             <div id="stories-profile-username" style="font-weight:700; font-size:14px"></div>
             <div id="stories-count" style="font-size:11px; color:var(--text-muted)"></div>
@@ -193,14 +215,14 @@
     <section class="seo-section">
       <h2 class="seo-heading-h2">How to View &amp; Save Public Instagram Stories</h2>
       <p class="seo-lead-text">
-        Follow these three simple steps to watch and download stories without leaving a trace:
+        Check which photos and videos are available before saving them.
       </p>
 
       <div class="seo-steps-grid">
         <div class="seo-step-card">
           <div class="seo-step-num">1</div>
-          <h3 class="seo-step-title">Enter Username</h3>
-          <p class="seo-step-desc">Type any public Instagram username (with or without the @ symbol) into the search box.</p>
+          <h3 class="seo-step-title">Paste a link or name</h3>
+          <p class="seo-step-desc">Use @username or a public profile link for all available Stories. Paste a full Story link to open one item.</p>
         </div>
 
         <div class="seo-step-card">
@@ -251,7 +273,7 @@
       <details class="seo-details-accordion">
         <summary class="seo-summary-heading">Do I need to log into my own Instagram account?</summary>
         <div class="seo-details-body">
-          No login is required. You only need to type the public username (e.g. zuck or cristiano).
+          MediaVault never needs your Instagram password or cookies. Instagram may require you to sign in on its own site to view some Stories.
         </div>
       </details>
 
@@ -289,12 +311,14 @@
   <div id="story-progress-bar"></div>
   <img id="sv-img" class="hidden" alt="Instagram Story">
   <video id="sv-video" class="hidden" controls playsinline></video>
-  <footer><button id="sv-prev">Previous</button><button id="sv-download">Download</button><button id="sv-next">Next</button></footer>
+  <p id="story-media-error" role="alert" hidden>Media unavailable. Close the viewer and refresh the list.</p>
+  <footer><button id="sv-prev">Previous</button><a id="sv-download" target="story-transfer">Download</a><button id="sv-next">Next</button></footer>
 </dialog>
-<script src="/js/api.js?v=42"></script>
+<iframe title="Story download response" id="story-transfer" name="story-transfer" hidden></iframe>
+<script src="/js/api.js?v=45"></script>
 <script src="/js/theme.js?v=42"></script>
 <script src="/js/auth.js?v=35.0"></script>
-<script src="/js/download.js?v=42"></script>
-<script src="/js/stories.js?v=43"></script>
+<script src="/js/download.js?v=45"></script>
+<script src="/js/stories.js?v=45"></script>
 </body>
 </html>
