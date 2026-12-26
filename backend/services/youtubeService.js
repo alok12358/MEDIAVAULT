@@ -24,6 +24,7 @@ try {
 const ytInfoCache = NodeCache ? new NodeCache({ stdTTL: 900, checkperiod: 120 }) : null;
 const ytStreamCache = require('./youtubeStreamCache');
 const rangeStreamer = require('../utils/rangeStreamer');
+const { planFormats, choosePlan, directLength, isValidGoogleVideoUrl } = require('../utils/youtubeFormats');
 
 function resolveCookiesFile() {
   const cookieDir = path.join(process.platform === 'win32' ? TEMP_DIR : '/tmp', 'yt_cookies');
@@ -82,7 +83,7 @@ if (initialCookies) {
 function getProxyUrl() {
   const proxy = process.env.YOUTUBE_PROXY || process.env.HTTP_PROXY || process.env.HTTPS_PROXY || null;
   if (proxy) return proxy;
-  // On Linux (production Lightsail server), Privoxy routes through Cloudflare WARP to bypass YouTube bot blocking
+  // Keep metadata and transfer requests on the same configured network path.
   if (process.platform === 'linux') {
     return 'http://127.0.0.1:8118';
   }
@@ -113,7 +114,7 @@ function getAxiosProxyConfig(proxyUrl) {
 }
 
 /**
- * Safely fetch HTML content using the active WARP / Privoxy proxy to bypass datacenter IP blocks
+ * Fetch creator metadata using the configured HTTP proxy.
  */
 async function fetchHtmlWithProxy(targetUrl, timeoutMs = 5000) {
   const proxyUrl = getProxyUrl();
@@ -132,29 +133,6 @@ async function fetchHtmlWithProxy(targetUrl, timeoutMs = 5000) {
   return typeof resp.data === 'string' ? resp.data : JSON.stringify(resp.data);
 }
 
-/**
- * Rotate Cloudflare WARP client IP on Linux to bypass YouTube BotGuard rate-limiting
- */
-function rotateWarpIp() {
-  if (process.platform === 'linux') {
-    return new Promise((resolve) => {
-      const { exec } = require('child_process');
-      exec('warp-cli --accept-tos disconnect >/dev/null 2>&1 || true; warp-cli --accept-tos connect >/dev/null 2>&1 || true', { timeout: 3000 }, (err) => {
-        if (err) {
-          console.warn('[YouTube Service] ⚠️ WARP IP rotation warning:', err.message);
-          return resolve(false);
-        }
-        console.log('[YouTube Service] 🔄 Rotated Cloudflare WARP IP to bypass bot detection');
-        resolve(true);
-      });
-    });
-  }
-  return Promise.resolve(false);
-}
-
-/**
- * Return optimal JS runtime args for yt-dlp (Deno preferred for fast signature decoding)
- */
 function getJsRuntimeArgs() {
   if (process.platform === 'linux') {
     if (fs.existsSync('/usr/local/bin/deno')) {
@@ -180,16 +158,6 @@ console.log(`[YouTube Service] Initializing on ${process.platform}. Bin director
 ensureYtDlpReady()
   .then(p => console.log(`[YouTube Service] ✅ yt-dlp ready at: ${p}`))
   .catch(e => console.warn(`[YouTube Service] ⚠️ yt-dlp pre-warm failed: ${e.message} — JS fallback will be used`));
-
-/**
- * Format bytes to readable string (MB/GB)
- */
-function formatBytes(bytes) {
-  if (!bytes || isNaN(bytes)) return null;
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-  if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-  return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
-}
 
 /**
  * Clean and sanitize video title for Windows & standard browsers
@@ -224,15 +192,10 @@ function buildMediaVaultFilename(title, qualityOrFormatId, isAudio, ext) {
     qTag = '320kbps';
   } else {
     const qStr = String(qualityOrFormatId || '').toLowerCase();
-    if (qStr.includes('2160') || qStr.includes('4k')) qTag = '4K';
+    if (qStr.includes('4320') || qStr.includes('8k')) qTag = '8K';
+    else if (qStr.includes('2160') || qStr.includes('4k')) qTag = '4K';
     else if (qStr.includes('1440') || qStr.includes('2k')) qTag = '2K';
-    else if (qStr.includes('1080')) qTag = '1080p';
-    else if (qStr.includes('720')) qTag = '720p';
-    else if (qStr.includes('480')) qTag = '480p';
-    else if (qStr.includes('360')) qTag = '360p';
-    else if (qStr.includes('240')) qTag = '240p';
-    else if (qStr.includes('144')) qTag = '144p';
-    else qTag = 'HD';
+    else qTag = qStr.match(/\d{2,5}p/)?.[0] || 'HD';
   }
 
   return `MediaVault_${clean}_${qTag}.${ext}`;
@@ -262,69 +225,21 @@ function cleanupTempFiles(tempId) {
 async function getInfoViaYtdlCore(url) {
   if (!ytdlCore) return null;
   try {
-    console.log('[YouTube Service] Trying pure JS ytdl-core fallback...');
-    const info = await ytdlCore.getInfo(url);
+    const info = await ytdlCore.getInfo(url, { requestOptions: { signal: AbortSignal.timeout(12000) } });
     const d = info.videoDetails;
-    const formats = info.formats || [];
-
-    const qualities = [];
-    const seen = new Set();
-
-    // Video formats with audio preferred
-    const videoFormats = formats.filter(f => f.hasVideo && (f.qualityLabel || f.height));
-    videoFormats.sort((a, b) => (b.height || 0) - (a.height || 0));
-
-    videoFormats.forEach(f => {
-      const label = f.qualityLabel || `${f.height}p`;
-      if (!seen.has(label) && (f.hasAudio || qualities.length < 3)) {
-        seen.add(label);
-        qualities.push({
-          formatId: String(f.itag),
-          label: label,
-          quality: (f.height || 0) >= 1080 ? `${label} HD` : label,
-          container: f.container || 'mp4',
-          type: 'video',
-          size: f.contentLength ? formatBytes(parseInt(f.contentLength, 10)) : null,
-          ext: 'mp4',
-        });
-      }
-    });
-
-    // Best audio
-    const audioFormats = formats.filter(f => f.hasAudio && !f.hasVideo);
-    if (audioFormats.length > 0) {
-      audioFormats.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
-      qualities.push({
-        formatId: 'mp3_best',
-        label: 'Audio Only',
-        quality: `${audioFormats[0].audioBitrate || 320}kbps MP3`,
-        container: 'mp3',
-        type: 'audio',
-        size: audioFormats[0].contentLength ? formatBytes(parseInt(audioFormats[0].contentLength, 10)) : null,
-        ext: 'mp3',
-      });
-    }
-
     return {
-      success: true,
-      id: d.videoId,
-      title: d.title || 'YouTube Video',
-      description: d.description ? d.description.substring(0, 300) : '',
-      duration: parseInt(d.lengthSeconds, 10) || 0,
-      durationFormatted: formatDuration(parseInt(d.lengthSeconds, 10) || 0),
-      thumbnail: d.thumbnails?.[d.thumbnails.length - 1]?.url || '',
-      channel: d.author?.name || 'YouTube Creator',
-      channelUrl: d.author?.channel_url || '',
-      viewCount: parseInt(d.viewCount, 10) || 0,
-      likeCount: null,
-      uploadDate: d.uploadDate || '',
-      webpageUrl: url,
-      qualities: qualities.slice(0, 8),
+      id:d.videoId, title:d.title, description:d.description, duration:Number(d.lengthSeconds),
+      is_live:d.isLiveContent, thumbnails:d.thumbnails, uploader:d.author?.name,
+      uploader_url:d.author?.channel_url, view_count:Number(d.viewCount), upload_date:d.uploadDate,
+      formats:(info.formats || []).map(f => ({
+        format_id:String(f.itag), width:f.width, height:f.height, fps:f.fps,
+        vcodec:f.hasVideo ? f.videoCodec || 'video' : 'none',
+        acodec:f.hasAudio ? f.audioCodec || 'audio' : 'none',
+        ext:f.container, filesize:Number(f.contentLength), url:f.url, abr:f.audioBitrate,
+        has_drm:!!f.drmFamilies?.length, format_note:f.qualityLabel,
+      })),
     };
-  } catch (err) {
-    console.warn('[YouTube Service] ytdl-core fallback failed:', err.message);
-    return null;
-  }
+  } catch { return null; }
 }
 
 function cleanInputString(input) {
@@ -452,617 +367,216 @@ async function fetchFastOEmbedInfo(url) {
       thumbnail,
       webpageUrl: canonical,
       resolvedUrl: canonical,
-      qualities: [
-        { formatId: '2160p', label: '4K Ultra HD', quality: '4K Ultra HD (2160p Merged)', container: 'mp4', type: 'video', isProgressive: false, isInstant: false, ext: 'mp4' },
-        { formatId: '1440p', label: '1440p 2K', quality: '1440p QHD 2K (Merged)', container: 'mp4', type: 'video', isProgressive: false, isInstant: false, ext: 'mp4' },
-        { formatId: '1080p', label: '1080p Full HD', quality: '1080p Full HD (60FPS Merged)', container: 'mp4', type: 'video', isProgressive: false, isInstant: false, ext: 'mp4' },
-        { formatId: '720p_instant', label: '720p HD (Instant)', quality: '720p HD', container: 'mp4', type: 'video', isProgressive: true, isInstant: true, ext: 'mp4' },
-        { formatId: '480p', label: '480p', quality: '480p Standard (Merged)', container: 'mp4', type: 'video', isProgressive: false, isInstant: false, ext: 'mp4' },
-        { formatId: '360p_instant', label: '360p (Instant)', quality: '360p', container: 'mp4', type: 'video', isProgressive: true, isInstant: true, ext: 'mp4' },
-        { formatId: 'mp3_best', label: 'Audio (MP3)', quality: '320kbps MP3 (HQ Audio Track)', container: 'mp3', type: 'audio', isInstant: true, ext: 'mp3' },
-      ],
     };
-  } catch (_) {
-    return null;
-  }
+  } catch { return null; }
 }
 
-const activeWarmUpTasks = new Map();
-
-/**
- * Non-blocking background stream-cache warm-up.
- * Triggered when fast oEmbed succeeds to pre-extract formats and stream URLs
- * so subsequent download requests hit the stream cache in < 1ms.
- */
-function scheduleStreamCacheWarmUp(url, videoId) {
-  if (!videoId || !ytStreamCache) return;
-
-  const existing720 = ytStreamCache.getStreamInfo(videoId, '720p', 'video');
-  const existing1080 = ytStreamCache.getStreamInfo(videoId, '1080p', 'video');
-  if ((existing720 && isValidStreamEntry(existing720)) || (existing1080 && isValidStreamEntry(existing1080))) {
-    return;
-  }
-
-  if (activeWarmUpTasks.has(videoId)) {
-    return;
-  }
-
-  console.log(`[YouTube StreamCache] 🚀 Non-blocking pre-warm initiated for: ${videoId}`);
-  const task = (async () => {
-    try {
-      await fetchVideoInfoInternal(url);
-      console.log(`[YouTube StreamCache] ✅ Non-blocking pre-warm completed for: ${videoId}`);
-    } catch (err) {
-      console.warn(`[YouTube StreamCache] Non-blocking pre-warm failed for ${videoId}:`, err.message);
-    } finally {
-      activeWarmUpTasks.delete(videoId);
-    }
-  })();
-
-  activeWarmUpTasks.set(videoId, task);
-}
-
-/**
- * Fetches video metadata and available qualities from YouTube
- */
 const infoLookups = new Map();
-const streamLookups = new Map();
 
-// Share only the lookup promise. Every client owns a separate media response.
-function coalesce(pending, key, lookup) {
-  if (!pending.has(key)) {
-    const request = Promise.resolve().then(lookup).finally(() => pending.delete(key));
-    pending.set(key, request);
-  }
-  return pending.get(key);
-}
-
-async function getVideoInfo(rawUrl) {
-  const url = canonicalizeYouTubeUrl(rawUrl);
-  return coalesce(infoLookups, url, () => lookupVideoInfo(url));
-}
-
-async function lookupVideoInfo(rawUrl) {
+// A thumbnail lookup cannot tell us which streams exist. Share one extraction
+// across equivalent watch, short and mobile URLs and reuse it on download.
+async function catalog(rawUrl) {
   const url = canonicalizeYouTubeUrl(rawUrl);
   if (!isSafeUrl(url) || !isYouTubeUrl(url)) {
-    return { success: false, error: 'Invalid or restricted URL format' };
+    return {result:{success:false, code:400, error:'Invalid or restricted YouTube URL'}};
   }
-
-  const videoId = extractVideoId(url);
-  const cacheKey = videoId || url;
-  if (ytInfoCache) {
-    const cached = ytInfoCache.get(cacheKey);
-    if (cached) {
-      console.log(`[YouTube Cache] ⚡ In-Memory Cache HIT (<1ms): "${cached.title}" (${cacheKey})`);
-      scheduleStreamCacheWarmUp(url, videoId);
-      return cached;
-    }
+  const key = 'formats:' + url;
+  const cached = ytInfoCache?.get(key);
+  if (cached) return cached;
+  if (!infoLookups.has(key)) {
+    const request = inspectVideo(url).then(entry => {
+      if (entry.result.success) ytInfoCache?.set(key, entry, 175);
+      return entry;
+    }).finally(() => infoLookups.delete(key));
+    infoLookups.set(key, request);
   }
-
-  // FAST PATH 1: Instant oEmbed lookup (<200ms)
-  const fastInfo = await fetchFastOEmbedInfo(url);
-  if (fastInfo) {
-    console.log(`[YouTube FastPath] ✅ Loaded via oEmbed in <200ms: "${fastInfo.title}"`);
-    if (ytInfoCache) ytInfoCache.set(cacheKey, fastInfo);
-    scheduleStreamCacheWarmUp(url, videoId);
-    return fastInfo;
-  }
-
-  // Pre-resolve standalone binary
-  try {
-    await ensureYtDlpReady();
-  } catch (_) {}
-
-  // Fallback to yt-dlp probe if oEmbed is unavailable
-  const result = await fetchVideoInfoInternal(url);
-  if (result.success) {
-    if (ytInfoCache) ytInfoCache.set(cacheKey, result);
-    return result;
-  }
-
-  return result;
+  return infoLookups.get(key);
 }
 
-function fetchVideoInfoInternal(url, clientAttempt = 0, useCookies = true) {
-  // Ensure yt-dlp binary is ready
-  const ytdlpBin = getYtDlpPathSync();
-  const ffmpegBin = getFfmpegPath();
-  const ffmpegDir = path.dirname(ffmpegBin);
-  const cookiesFile = useCookies ? resolveCookiesFile() : null;
-
-  return new Promise((resolve) => {
-    let resolved = false;
-
-    function safeResolve(data) {
-      if (resolved) return;
-      resolved = true;
-      resolve(data);
-    }
-
-    const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-    const clientProfiles = ['default', 'mweb'];
-    const playerClients = clientProfiles[clientAttempt] || 'default';
-
-    const args = [
-      '--cache-dir', YT_CACHE_DIR,
-      ...getProxyArgs(),
-      '--dump-json',
-      '--no-playlist',
-      '--no-warnings',
-      ...(playerClients !== 'default' ? ['--extractor-args', `youtube:player_client=${playerClients}`] : []),
-      ...getJsRuntimeArgs(),
-      ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
-      ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-      '--socket-timeout', '20',
-      '--',
-      url,
-    ];
-
-    let proc;
-    try {
-      proc = spawn(ytdlpBin, args);
-    } catch (err) {
-      console.warn('[YouTube] Failed to spawn yt-dlp, switching to fallback:', err.message);
-      getInfoViaYtdlCore(url).then(fb => {
-        if (fb) return safeResolve(fb);
-        safeResolve({ success: false, error: 'Could not fetch video. Please check the URL.' });
-      });
-      return;
-    }
-
-    let stdout = '';
-    let stderr = '';
-
-    proc.stdout.on('data', d => { stdout += d.toString(); });
-    proc.stderr.on('data', d => { stderr += d.toString(); });
-
-    proc.on('error', async (err) => {
-      console.warn('[YouTube] yt-dlp spawn error (e.g. ENOENT):', err.message);
-      const fallback = await getInfoViaYtdlCore(url);
-      if (fallback) return safeResolve(fallback);
-      safeResolve({ success: false, error: 'Video extraction service is initializing. Please try again in 10 seconds.' });
-    });
-
-    // Increased timeout: 40s so player JS extraction can finish without early abortion
-    const timeout = setTimeout(async () => {
-      if (proc.exitCode === null) {
-        try { proc.kill('SIGKILL'); } catch (_) {}
-        if (clientAttempt < clientProfiles.length - 1) {
-          console.log(`[YouTube] Timeout with ${playerClients}, retrying next client profile...`);
-          const retryResult = await fetchVideoInfoInternal(url, clientAttempt + 1);
-          return safeResolve(retryResult);
-        }
-        const fallback = await getInfoViaYtdlCore(url);
-        if (fallback) return safeResolve(fallback);
-        safeResolve({ success: false, error: 'Video info fetch timed out. Please try again.' });
-      }
-    }, 40000);
-
-    proc.on('close', async (code) => {
-      clearTimeout(timeout);
-      if (code !== 0 || !stdout.trim()) {
-        console.warn(`[YouTube] yt-dlp (${playerClients}) closed with error, code:`, code, 'stderr:', stderr.trim());
-
-        const errLower = (stderr || '').toLowerCase();
-        const isUnavailable = errLower.includes('unavailable') || errLower.includes('does not exist');
-
-        // If bot detection or sign-in challenge encountered, rotate WARP IP and retry!
-        if (!isUnavailable && (errLower.includes('bot') || errLower.includes('sign in'))) {
-          console.log('[YouTube] Bot challenge encountered. Rotating WARP IP and retrying...');
-          await rotateWarpIp();
-          const retryAfterRotate = await fetchVideoInfoInternal(url, clientAttempt, false);
-          if (retryAfterRotate && retryAfterRotate.success) {
-            return safeResolve(retryAfterRotate);
-          }
-        }
-
-        // Fallback 1: If it failed with cookies, retry WITHOUT cookies!
-        if (useCookies && cookiesFile) {
-          console.log('[YouTube] Run with cookies failed, retrying cleanly without cookies...');
-          const retryNoCookies = await fetchVideoInfoInternal(url, clientAttempt, false);
-          if (retryNoCookies && retryNoCookies.success) {
-            return safeResolve(retryNoCookies);
-          }
-        }
-
-        // Fallback retry with next client profile ONLY IF the video wasn't marked unavailable
-        if (!isUnavailable && clientAttempt < clientProfiles.length - 1) {
-          const nextProfile = clientProfiles[clientAttempt + 1];
-          console.log(`[YouTube] Retrying video extraction with ${nextProfile} client...`);
-          const retryResult = await fetchVideoInfoInternal(url, clientAttempt + 1, false);
-          if (retryResult && retryResult.success) {
-            return safeResolve(retryResult);
-          }
-        }
-
-        // Only try ytdl-core if video wasn't marked unavailable (prevents masking typo URLs)
-        if (!isUnavailable) {
-          const fallback = await getInfoViaYtdlCore(url);
-          if (fallback) return safeResolve(fallback);
-        }
-
-        let userFacingError = 'Could not fetch video info. Please check the URL.';
-        if (errLower.includes('unavailable') || errLower.includes('does not exist')) {
-          userFacingError = 'This YouTube video is unavailable or has been removed by the creator. Please check the link.';
-        } else if (errLower.includes('private')) {
-          userFacingError = 'This YouTube video is private. Only authorized viewers can access it.';
-        } else if (errLower.includes('sign in') || errLower.includes('bot')) {
-          userFacingError = 'YouTube requires sign-in verification for this video. Please try another video.';
-        }
-
-        return safeResolve({
-          success: false,
-          error: userFacingError,
-          rawError: stderr.trim().split('\n')[0] || undefined,
-        });
-      }
-
-      try {
-        const data = JSON.parse(stdout.trim());
-        if (data && data.id && Array.isArray(data.formats)) {
-          warmStreamCacheFromFormats(data.id, data.formats);
-        }
-        const qualities = extractQualities(data.formats || []);
-
-        const result = {
-          success: true,
-          id:          data.id,
-          title:       data.title || 'YouTube Video',
-          description: data.description ? data.description.substring(0, 300) : '',
-          fullDescription: data.description || '',
-          duration:    data.duration || 0,
-          durationFormatted: formatDuration(data.duration),
-          thumbnail:   data.thumbnail || (data.thumbnails && data.thumbnails[0]?.url) || '',
-          channel:     data.uploader || data.channel || 'Unknown Creator',
-          channelId:   data.channel_id || data.uploader_id || null,
-          channelUrl:  data.uploader_url || data.channel_url || '',
-          viewCount:   data.view_count || 0,
-          likeCount:   data.like_count || null,
-          uploadDate:  data.upload_date || '',
-          categories:  Array.isArray(data.categories) ? data.categories : [],
-          tags:        Array.isArray(data.tags) ? data.tags : [],
-          webpageUrl:  data.webpage_url || url,
-          qualities,
-        };
-
-        safeResolve(result);
-      } catch (err) {
-        const fallback = await getInfoViaYtdlCore(url);
-        if (fallback) return safeResolve(fallback);
-        safeResolve({ success: false, error: 'Failed to parse video information.' });
-      }
-    });
-  });
+async function getVideoInfo(url) {
+  return (await catalog(url)).result;
 }
 
-function extractQualities(formats) {
-  const qualities = [];
-  const targetHeights = [2160, 1440, 1080, 720, 480, 360];
-  const seenLabels = new Set();
-
-  for (const targetH of targetHeights) {
-    const label = `${targetH}p`;
-    if (seenLabels.has(label)) continue;
-
-    const dashMatch = (formats || [])
-      .filter(f => f.vcodec !== 'none' && (f.height === targetH || (f.format_note && f.format_note.includes(`${targetH}p`))))
-      .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
-
-    const progressive = (formats || [])
-      .filter(f => f.vcodec !== 'none' && f.acodec !== 'none' && f.height === targetH &&
-        (f.ext === 'mp4' || (f.container && f.container.includes('mp4'))) &&
-        (!f.vcodec || f.vcodec.startsWith('avc1') || f.vcodec.startsWith('h264'))
-      )[0];
-
-    if (dashMatch || progressive) {
-      seenLabels.add(label);
-      // Prefer compatible progressive format (e.g. format 22 for 720p) if present and valid; otherwise use DASH
-      const best = (progressive && (targetH === 720 || targetH === 360)) ? progressive : (dashMatch || progressive);
-      const isProgressiveChoice = best === progressive;
-      const formatId = isProgressiveChoice ? `${best.format_id}` : (dashMatch ? `${best.format_id}+bestaudio` : `${best.format_id}`);
-      const sizeBytes = best.filesize || best.filesize_approx;
-
-      qualities.push({
-        formatId,
-        label,
-        quality: targetH >= 1080 ? `${label} Ultra HD` : `${label} HD`,
-        container: 'mp4',
-        type: 'video',
-        size: formatBytes(sizeBytes),
-        ext: 'mp4',
-        rangeEligible: isRangeEngineEligible(formatId, 'video'),
-      });
-    }
-  }
-
-  // Guarantee standard options (4K, 2K, 1080p, 720p, 480p, 360p) so the user always has all choices:
-  const standardTiers = [
-    { label: '2160p', targetH: 2160, title: '4K Ultra HD (Direct Stream)', isInstant: true },
-    { label: '1440p', targetH: 1440, title: '1440p 2K QHD (Direct Stream)', isInstant: true },
-    { label: '1080p', targetH: 1080, title: '1080p Full HD (Direct Stream)', isInstant: true },
-    { label: '720p',  targetH: 720,  title: '720p HD (Direct Stream)', isInstant: true },
-    { label: '480p',  targetH: 480,  title: '480p SD (Direct Stream)', isInstant: true },
-    { label: '360p',  targetH: 360,  title: '360p Fast (Starts in 1s)', isInstant: true },
+function extractorArgs() {
+  const ffmpeg = getFfmpegPath();
+  const cookies = resolveCookiesFile();
+  return [
+    '--cache-dir', YT_CACHE_DIR, ...getProxyArgs(), '--no-playlist', '--no-warnings',
+    ...getJsRuntimeArgs(),
+    ...(path.isAbsolute(ffmpeg) && fs.existsSync(ffmpeg) ? ['--ffmpeg-location', path.dirname(ffmpeg)] : []),
+    ...(cookies && fs.existsSync(cookies) ? ['--cookies', cookies] : []),
+    '--socket-timeout', '15', '--extractor-retries', '1',
   ];
+}
 
-  for (const tier of standardTiers) {
-    if (!seenLabels.has(tier.label)) {
-      seenLabels.add(tier.label);
-      qualities.push({
-        formatId: tier.label,
-        label: tier.label,
-        quality: tier.title,
-        container: 'mp4',
-        type: 'video',
-        isInstant: true,
-        size: null,
-        ext: 'mp4',
-        rangeEligible: isRangeEngineEligible(tier.label, 'video'),
+function readMetadata(url) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(getYtDlpPathSync(), [...extractorArgs(), '--dump-single-json', '--', url],
+      {stdio:['ignore','pipe','pipe']});
+    let output = '', errors = '', timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      proc.kill('SIGKILL');
+    }, 35000);
+    proc.stdout.setEncoding('utf8').on('data', data => { output += data; });
+    proc.stderr.setEncoding('utf8').on('data', data => { errors = (errors + data).slice(-4096); });
+    proc.on('error', reject);
+    proc.on('close', code => {
+      clearTimeout(timer);
+      if (timedOut) return reject(new Error('timeout'));
+      if (code !== 0) return reject(new Error(errors || 'Lookup failed'));
+      try { resolve(JSON.parse(output)); } catch (error) { reject(error); }
+    });
+  });
+}
+
+async function inspectVideo(url) {
+  const fail = (code, error) => ({result:{success:false, code, error}});
+  let data;
+  try {
+    data = await readMetadata(url);
+  } catch (err) {
+    if (/private|sign.in|consent|members.only|restricted|DRM/i.test(err.message))
+      return fail(403, 'YouTube has restricted access to this video. Try a public video.');
+    if (/unavailable|removed|copyright/i.test(err.message))
+      return fail(404, 'This video is unavailable. Check the link or try another video.');
+    if (/timeout|timed out/i.test(err.message))
+      return fail(504, 'YouTube took too long to respond. Please try again.');
+    if (err.code === 'ENOENT' || err instanceof SyntaxError) data = await getInfoViaYtdlCore(url);
+    if (!data) return fail(502, 'Could not check the available formats. Please try again shortly.');
+  }
+  if (!data || !Array.isArray(data.formats)) return fail(502, 'Could not read available formats.');
+  if (data.is_live || ['is_live','is_upcoming','post_live'].includes(data.live_status))
+    return fail(422, 'This stream is not ready to download. Try again when the recording is available.');
+  if (data.has_drm || ['private','subscriber_only','premium_only','needs_auth'].includes(data.availability))
+    return fail(403, 'This video is restricted.');
+  const id = extractVideoId(url);
+  if (!data.id || (id && data.id !== id)) return fail(502, 'Could not verify this video.');
+  // Clips must retain their time window. A raw CDN URL would return the full video.
+  const plans = planFormats(data.formats || [], {allowDirect: !!id});
+  if (!plans.length) return fail(422, 'No downloadable formats are available for this video.');
+  if (id) cachePlans(id, plans);
+  const result = {
+    success:true, id:data.id, title:data.title || 'YouTube Video',
+    description: (data.description || '').slice(0, 300), fullDescription:data.description || '',
+    duration:data.duration || 0, durationFormatted:formatDuration(data.duration),
+    thumbnail:data.thumbnail || data.thumbnails?.at(-1)?.url || '',
+    channel:data.uploader || data.channel || 'Unknown Creator',
+    channelId:data.channel_id || data.uploader_id || null, channelUrl:data.uploader_url || data.channel_url || '',
+    viewCount:data.view_count || 0, likeCount:data.like_count || null, uploadDate:data.upload_date || '',
+    categories:data.categories || [], tags:data.tags || [], webpageUrl:url, qualities:plans.map(p => p.quality),
+  };
+  // Only the short-lived stream cache holds signed URLs. No URLs in the JSON response.
+  return { result, plans:plans.map(({quality, selector, video}) =>
+    ({quality, selector, videoId:video ? String(video.format_id) : null})) };
+}
+
+function cachePlans(id, plans, aliases = false) {
+  const cached = new Set();
+  for (const {quality:q, video, audio} of plans) {
+    if (!q.rangeEligible) continue;
+    const keys = [];
+    if (!cached.has(q.formatId)) keys.push(q.formatId);
+    cached.add(q.formatId);
+    if (aliases && video) keys.push(video.format_id, video.format_id + '+bestaudio');
+    for (const key of keys) {
+      ytStreamCache.setStreamInfo(id, key, q.type, {
+        videoUrl:video?.url, audioUrl:audio?.url,
+        videoItag:video && String(video.format_id), audioItag:audio && String(audio.format_id),
+        videoClen:directLength(video), audioClen:directLength(audio),
       });
     }
   }
-
-  // Ensure isInstant flag is set on all items (all formats stream directly without waiting)
-  qualities.forEach(q => {
-    q.isInstant = true;
-  });
-
-  // Sort qualities descending by resolution
-  qualities.sort((a, b) => {
-    const hA = parseInt(a.label, 10) || 0;
-    const hB = parseInt(b.label, 10) || 0;
-    return hB - hA;
-  });
-
-  // Audio option
-  qualities.push({
-    formatId:  'mp3_best',
-    label:     'Audio Only',
-    quality:   '320kbps MP3 (HQ Audio Track)',
-    container: 'mp3',
-    type:      'audio',
-    isInstant: true,
-    size:      null,
-    ext:       'mp3',
-  });
-
-  return qualities;
 }
 
-/**
- * Semaphore: limits concurrent disk-buffer downloads on the 1-vCPU server.
- * The live-stream path (streamMediaToResponse) is NOT throttled — only the
- * heavy disk-download + ffmpeg mux fallback path is limited.
- * Max 2 concurrent jobs prevents CPU-credit exhaustion on Lightsail.
- */
+function warmStreamCacheFromFormats(id, formats) {
+  cachePlans(id, planFormats(formats, {includeVariants:true}), true);
+}
+
+// Legacy callers pass metadata without URLs and expect an itag-based identifier.
+function extractQualities(formats) {
+  return planFormats(formats, {metadataOnly:true}).map(({quality, video, audio}) =>
+    video ? {...quality, label:quality.formatId, formatId:String(video.format_id) + (audio ? '+bestaudio' : '')} : quality);
+}
+
+async function resolveDownload(url, formatId, type) {
+  const {result, plans} = await catalog(url);
+  if (!result.success) throw Object.assign(new Error(result.error), {status:result.code});
+  const selected = choosePlan(plans, formatId, type);
+  if (!selected) throw Object.assign(new Error('That quality is unavailable. Refresh the formats and choose another.'), {status:422});
+  const {quality:q} = selected;
+  const stream = q.rangeEligible && ytStreamCache.getStreamInfo(result.id, q.formatId, q.type);
+  return {...selected, stream, title:result.title};
+}
+
+function invalidateVideo(url) {
+  const canonical = canonicalizeYouTubeUrl(url);
+  ytInfoCache?.del('formats:' + canonical);
+  ytStreamCache.invalidate(extractVideoId(canonical));
+}
+
+async function streamMediaToResponse(plan, res, filename) {
+  const {quality, stream} = plan;
+  if (!stream || process.env.YOUTUBE_RANGE_FETCH_ENABLED === 'false') return false;
+  const audioOnly = quality.type === 'audio';
+  if (audioOnly ? !isValidGoogleVideoUrl(stream.audioUrl) : !isValidStreamEntry(stream)) return false;
+  await rangeStreamer.streamWithRangeMux({
+    ...stream, res, filename, audioOnly, progressive:quality.isProgressive,
+    contentType:audioOnly ? 'audio/mpeg' : quality.ext === 'mkv' ? 'video/x-matroska' : 'video/mp4',
+  });
+  return true;
+}
+
+// Non-range manifests and failures before the first byte use the exact same
+// extractor IDs. Never redirect a user to a lower tier or rename other codecs.
 const MAX_DISK_DOWNLOAD_JOBS = 2;
 let activeDiskDownloads = 0;
 
-/**
- * Downloads a video or extracts genuine MP3 audio to a temporary file.
- * Throttled by MAX_DISK_DOWNLOAD_JOBS to prevent CPU starvation on 1-vCPU instances.
- */
-async function downloadToTempFile(rawUrl, formatId = null, type = 'video') {
+async function downloadToTempFile(url, {quality, selector}, signal) {
   if (activeDiskDownloads >= MAX_DISK_DOWNLOAD_JOBS) {
-    throw new Error('Server is processing other downloads. Please try again in a moment.');
+    throw Object.assign(new Error('Server busy. Please retry shortly.'), {status:503});
   }
+  const tempId = crypto.randomBytes(8).toString('hex');
+  const base = path.join(TEMP_DIR, 'mv_' + tempId);
+  const cleanup = () => cleanupTempFiles(tempId);
+  const filePath = base + '.' + quality.ext;
   activeDiskDownloads++;
-  const url = canonicalizeYouTubeUrl(rawUrl);
   try {
-    await ensureYtDlpReady();
-  } catch (_) {}
-
-  try {
-    return await downloadToTempFileInternal(url, formatId, type);
+    const args = [
+      ...extractorArgs(), '--no-progress', '--no-mtime', '--retries', '2',
+      '--fragment-retries', '2', '--abort-on-unavailable-fragments', '--concurrent-fragments', '2',
+      '-o', base + '.%(ext)s', '-f', selector,
+      ...(quality.type === 'audio'
+        ? ['-x','--audio-format','mp3','--audio-quality','320K']
+        : ['--merge-output-format',quality.ext,'--remux-video',quality.ext]),
+      '--', url,
+    ];
+    await new Promise((resolve, reject) => {
+      signal?.throwIfAborted();
+      const group = process.platform !== 'win32';
+      const proc = spawn(getYtDlpPathSync(), args, {stdio:'ignore', detached:group});
+      const stop = () => {
+        if (!proc.pid || proc.exitCode !== null) return;
+        try { group ? process.kill(-proc.pid, 'SIGKILL') : proc.kill('SIGKILL'); } catch {}
+      };
+      const timer = setTimeout(stop, 600000);
+      signal?.addEventListener('abort', stop, {once:true});
+      proc.once('error', reject);
+      proc.once('close', code => {
+        signal?.removeEventListener('abort', stop);
+        clearTimeout(timer);
+        if (code !== 0 || signal?.aborted) return reject(new Error('Could not complete selected format.'));
+        resolve();
+      });
+    });
+    const {size} = await fs.promises.stat(filePath);
+    if (!size) throw new Error('Empty media file.');
+    return {filePath, size, cleanup};
+  } catch (error) {
+    cleanup();
+    throw error;
   } finally {
     activeDiskDownloads--;
-  }
-}
-
-function downloadToTempFileInternal(url, formatId = null, type = 'video', clientAttempt = 0, useCookies = true) {
-  const ytdlpBin = getYtDlpPathSync();
-  const ffmpegBin = getFfmpegPath();
-  const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-  const cookiesFile = useCookies ? resolveCookiesFile() : null;
-
-  return new Promise((resolve, reject) => {
-    const isAudio = type === 'audio' || formatId === 'mp3_best';
-    const ext = isAudio ? 'mp3' : 'mp4';
-
-    // On Linux/production, try android client FIRST — it uses different CDN URLs that
-    // don't require PO tokens, bypassing the CDN rejection that blocks format 22 (720p
-    // progressive) and DASH 720p from the default web client through WARP.
-    // Falls back to default then mweb if android also fails.
-    const clientProfiles = process.platform === 'linux'
-      ? (isAudio ? ['default', 'mweb'] : ['android', 'default', 'mweb'])
-      : ['default', 'mweb'];
-    const selectedProfile = clientProfiles[clientAttempt] || 'default';
-
-    const tempId = crypto.randomBytes(8).toString('hex');
-    const tempTemplate = path.join(TEMP_DIR, `mv_${tempId}.%(ext)s`);
-    const expectedPath = path.join(TEMP_DIR, `mv_${tempId}.${ext}`);
-
-    const formatSelector = buildFormatSelector(formatId, isAudio);
-
-    let args = [
-      '--cache-dir', YT_CACHE_DIR,
-      ...getProxyArgs(),
-      ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
-      '--no-playlist',
-      '--no-warnings',
-      '--no-mtime',
-      '--no-part',
-      ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
-      ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
-      ...getJsRuntimeArgs(),
-      ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-      // WARP/Privoxy delivers at ~19 KB/s. A 720p file (~2.5 MB) needs ~130s to transfer.
-      // Old value of 60s was cutting the download mid-transfer and causing HTTP 500.
-      // 300s gives the proxy enough time for files up to ~5 MB at WARP speed.
-      '--socket-timeout', '300',
-      '--retries', '3',
-      '--fragment-retries', '3',
-      // On Linux/production the WARP proxy (127.0.0.1:8118) is a single shared tunnel.
-      // Opening 8 parallel fragment connections overwhelms it → yt-dlp failure.
-      // 2 fragments keeps the proxy load manageable without sacrificing reliability.
-      '--concurrent-fragments', process.platform === 'linux' ? '2' : '8',
-      '--buffer-size', '1024K',
-      '--downloader-args', 'ffmpeg_i:-probesize 32K -analyzeduration 100000',
-      '-o', tempTemplate,
-    ];
-
-    const is4K = !isAudio && formatId && (String(formatId).includes('2160') || String(formatId).includes('4k') || String(formatId).includes('1440') || String(formatId).includes('2k'));
-    const mergeFormat = is4K ? 'mkv' : 'mp4';
-    if (isAudio) {
-      args.push('-f', formatSelector, '-x', '--audio-format', 'mp3', '--audio-quality', '0');
-    } else {
-      args.push(
-        '-f', formatSelector,
-        '--merge-output-format', mergeFormat,
-        ...(is4K ? [] : ['--postprocessor-args', 'ffmpeg:-movflags +faststart'])
-      );
-    }
-
-    args.push('--', url);
-
-    console.log(`[YouTube] Starting download (${selectedProfile}, cookies: ${!!cookiesFile}): ${url} -> ${expectedPath}`);
-
-    const proxyUrl = process.env.YOUTUBE_PROXY || process.env.HTTP_PROXY || process.env.HTTPS_PROXY || (process.platform === 'linux' ? 'http://127.0.0.1:8118' : null);
-    const spawnEnv = {
-      ...process.env,
-      ...(proxyUrl ? { http_proxy: proxyUrl, https_proxy: proxyUrl, HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl } : {}),
-    };
-
-    let proc;
-    try {
-      proc = spawn(ytdlpBin, args, { env: spawnEnv });
-    } catch (err) {
-      return fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
-    }
-
-    let stderr = '';
-    proc.stderr.on('data', d => { stderr += d.toString(); });
-
-    proc.on('error', (err) => {
-      console.warn('[YouTube] Spawn error, trying ytdlCore fallback:', err.message);
-      fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
-    });
-
-    const maxTimeoutMs = isAudio ? 180000 : 600000; // 10 mins for high-res 4K/1080p video downloads
-    const timeout = setTimeout(() => {
-      if (proc.exitCode === null) {
-        console.warn(`[YouTube] Download process timed out after ${maxTimeoutMs / 1000}s, terminating...`);
-        try { proc.kill('SIGKILL'); } catch (_) {}
-        cleanupTempFiles(tempId);
-        if (isAudio) {
-          fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
-        } else {
-          reject(new Error('Video download timed out. The file may be very large or network speed slow.'));
-        }
-      }
-    }, maxTimeoutMs);
-
-    proc.on('close', async (code) => {
-      clearTimeout(timeout);
-
-      if (code !== 0) {
-        console.warn(`[YouTube] Download failed with code ${code}, stderr:`, stderr.trim());
-
-        const errLower = (stderr || '').toLowerCase();
-        const isUnavailable = errLower.includes('unavailable') || errLower.includes('does not exist');
-
-        if (isUnavailable) {
-          cleanupTempFiles(tempId);
-          return reject(new Error('Video unavailable. This video is unavailable'));
-        }
-
-        // Retry with next client profile while keeping cookies
-        if (clientAttempt < clientProfiles.length - 1) {
-          cleanupTempFiles(tempId);
-          return downloadToTempFileInternal(url, formatId, type, clientAttempt + 1, useCookies).then(resolve).catch(reject);
-        }
-
-        cleanupTempFiles(tempId);
-        return reject(new Error(stderr.trim() || 'Download failed'));
-      }
-
-      let finalFilePath = expectedPath;
-      if (!fs.existsSync(finalFilePath)) {
-        const files = fs.readdirSync(TEMP_DIR).filter(f => f.startsWith(`mv_${tempId}`) && (f.endsWith('.mp4') || f.endsWith('.mp3') || f.endsWith('.mkv') || f.endsWith('.webm')));
-        if (files.length > 0) finalFilePath = path.join(TEMP_DIR, files[0]);
-      }
-
-      if (fs.existsSync(finalFilePath)) {
-        const stats = fs.statSync(finalFilePath);
-        const actualExt = path.extname(finalFilePath).replace('.', '') || ext;
-        if (stats.size > 1000) {
-          return resolve({
-            filePath: finalFilePath,
-            ext: actualExt,
-            size: stats.size,
-            cleanup: () => cleanupTempFiles(tempId),
-          });
-        }
-      }
-
-      // If client attempt failed, retry with next client profile
-      if (clientAttempt < clientProfiles.length - 1) {
-        const nextProfile = clientProfiles[clientAttempt + 1];
-        console.log(`[YouTube Download] Attempt with ${selectedProfile} failed, retrying with ${nextProfile}...`);
-        cleanupTempFiles(tempId);
-        try {
-          const retryRes = await downloadToTempFileInternal(url, formatId, type, clientAttempt + 1);
-          return resolve(retryRes);
-        } catch (_) {}
-      }
-
-      cleanupTempFiles(tempId);
-      if (isAudio) {
-        fallbackDownloadYtdlCore(url, expectedPath, isAudio, resolve, reject, tempId);
-      } else {
-        reject(new Error('Could not process video with the requested resolution. Please try another quality.'));
-      }
-    });
-  });
-}
-
-function fallbackDownloadYtdlCore(url, targetPath, isAudio, resolve, reject, tempId) {
-  if (!ytdlCore) return reject(new Error('Downloader service is unavailable.'));
-  console.log('[YouTube Service] Running pure JS ytdl-core stream fallback...');
-
-  try {
-    const stream = ytdlCore(url, {
-      quality: isAudio ? 'highestaudio' : 'highest',
-      filter: isAudio ? 'audioonly' : 'videoandaudio',
-    });
-
-    const out = fs.createWriteStream(targetPath);
-    stream.pipe(out);
-
-    out.on('finish', () => {
-      if (fs.existsSync(targetPath)) {
-        const stats = fs.statSync(targetPath);
-        return resolve({
-          filePath: targetPath,
-          ext: isAudio ? 'mp3' : 'mp4',
-          size: stats.size,
-          cleanup: () => cleanupTempFiles(tempId),
-        });
-      }
-      reject(new Error('Download stream completed but file was not saved.'));
-    });
-
-    out.on('error', (err) => {
-      cleanupTempFiles(tempId);
-      reject(err);
-    });
-    stream.on('error', (err) => {
-      cleanupTempFiles(tempId);
-      reject(err);
-    });
-  } catch (err) {
-    cleanupTempFiles(tempId);
-    reject(err);
   }
 }
 
@@ -1096,60 +610,13 @@ function isYouTubeUrl(url) {
   return false;
 }
 
+// Compatibility selectors for older integrations. Downloads use verified IDs.
 function buildFormatSelector(formatId, isAudio) {
-  if (isAudio) {
-    return 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/140/251/ba';
-  }
-  const aacAudio = '(140/bestaudio[ext=m4a]/bestaudio)';
-  if (!formatId) {
-    return `bestvideo[height=1080]+${aacAudio}/bestvideo[height<=1080][height>720]+${aacAudio}/bestvideo[height<=1080]+${aacAudio}/22/best`;
-  }
-  const f = String(formatId).toLowerCase();
-
-  // 4K Ultra HD (2160p)
-  if (f.includes('2160') || f.includes('4k')) {
-    return `bestvideo[height=2160]+${aacAudio}/bestvideo[height=2160]+bestaudio/bestvideo[height>1440]+${aacAudio}/bestvideo[height>1440]+bestaudio/best[height=2160]`;
-  }
-
-  // 2K QHD (1440p)
-  if (f.includes('1440') || f.includes('2k')) {
-    return `bestvideo[height=1440]+${aacAudio}/bestvideo[height=1440]+bestaudio/bestvideo[height<=1440][height>1080]+${aacAudio}/best[height=1440]`;
-  }
-
-  // 1080p Full HD
-  if (f.includes('1080')) {
-    return `bestvideo[height=1080][vcodec^=avc1]+${aacAudio}/bestvideo[height=1080]+${aacAudio}/bestvideo[height<=1080][height>720]+${aacAudio}/best[height=1080]`;
-  }
-
-  // 720p HD (Instant & Standard)
-  if (f.includes('720')) {
-    return `22/bestvideo[height=720][vcodec^=avc1]+${aacAudio}/bestvideo[height=720]+${aacAudio}/bestvideo[height<=720][height>480]+${aacAudio}/best[height=720]`;
-  }
-
-  // 480p SD
-  if (f.includes('480')) {
-    return `bestvideo[height=480]+${aacAudio}/bestvideo[height<=480][height>360]+${aacAudio}/best[height=480]`;
-  }
-
-  // 360p Fast / SD
-  if (f.includes('360') || f === '18') {
-    return `18/bestvideo[height=360]+${aacAudio}/best[height<=360]`;
-  }
-
-  // 240p
-  if (f.includes('240')) {
-    return `bestvideo[height=240]+${aacAudio}/best[height<=240]`;
-  }
-
-  // 144p
-  if (f.includes('144')) {
-    return `bestvideo[height=144]+${aacAudio}/best[height<=144]`;
-  }
-
-  if (formatId.includes('+')) {
-    return `${formatId}`;
-  }
-  return `${formatId}+${aacAudio}/${formatId}`;
+  if (isAudio) return 'bestaudio[ext=m4a]/bestaudio/140/251';
+  const height = /^(\d{3,4})p(?:_instant)?$/.exec(formatId)?.[1];
+  if (!height) return null;
+  const direct = height === '720' ? '22/' : height === '360' ? '18/' : '';
+  return `${direct}bestvideo[height=${height}]+bestaudio/best[height=${height}]`;
 }
 
 const SUPPORTED_RANGE_VIDEO_ITAGS = new Set([
@@ -1162,51 +629,11 @@ const SUPPORTED_RANGE_VIDEO_ITAGS = new Set([
   '303',  // 1080p60 HFR
 ]);
 
-const SUPPORTED_RANGE_LABELS = new Set([
-  '720p',
-  '720p_instant',
-  '1080p',
-  '1080p_instant',
-  '720',
-  '1080',
-]);
-
 function isRangeEngineEligible(formatId, type = 'video') {
-  if (type === 'audio') return false;
-  if (!formatId || typeof formatId !== 'string') return false;
-
-  const clean = formatId.trim().toLowerCase();
-  if (!clean || clean === 'mp3_best' || clean === 'audio' || clean === 'default') return false;
-
-  // If clean is a known label
-  if (SUPPORTED_RANGE_LABELS.has(clean)) return true;
-
-  // Parse composite selectors like "136+bestaudio", "137+140", "136"
-  const primarySelector = clean.split('/')[0].trim();
-  const parts = primarySelector.split('+');
-  const videoPart = parts[0].trim();
-
-  if (SUPPORTED_RANGE_VIDEO_ITAGS.has(videoPart)) {
-    return true;
-  }
-
-  if (SUPPORTED_RANGE_LABELS.has(videoPart)) {
-    return true;
-  }
-
-  return false;
-}
-
-function isValidGoogleVideoUrl(urlStr) {
-  if (!urlStr || typeof urlStr !== 'string') return false;
-  try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-    const hostname = parsed.hostname.toLowerCase();
-    return hostname === 'googlevideo.com' || hostname.endsWith('.googlevideo.com');
-  } catch (_) {
-    return false;
-  }
+  if (type !== 'video' || typeof formatId !== 'string') return false;
+  const id = formatId.trim().toLowerCase();
+  return /^(?:144|240|360|480|720|1080|1440|2160|4320)p?(?:_instant)?$/.test(id) ||
+    SUPPORTED_RANGE_VIDEO_ITAGS.has(id.split('+')[0]);
 }
 
 function isValidStreamEntry(entry) {
@@ -1217,695 +644,6 @@ function isValidStreamEntry(entry) {
   return true;
 }
 
-/**
- * Warm stream cache from formats array extracted by yt-dlp --dump-json
- */
-function warmStreamCacheFromFormats(videoId, formats) {
-  if (!ytStreamCache || !videoId || !Array.isArray(formats)) return;
-
-  const audioFormats = formats
-    .filter(f => f && f.url && f.acodec !== 'none' && f.vcodec === 'none')
-    .sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
-  const bestAudio = audioFormats[0] || null;
-
-  // 720p Progressive (format 22)
-  const p720 = formats
-    .filter(f => f && f.url && f.vcodec !== 'none' && f.acodec !== 'none' && (f.height === 720 || String(f.format_id) === '22'))[0];
-
-  // 720p DASH video (prefer AVC1 format 136/298/etc from SUPPORTED_RANGE_VIDEO_ITAGS)
-  const v720 = formats
-    .filter(f => f && f.url && f.vcodec !== 'none' && f.acodec === 'none' && (f.height === 720 || (f.format_note && f.format_note.includes('720p'))) && (SUPPORTED_RANGE_VIDEO_ITAGS.has(String(f.format_id)) || String(f.format_id) === '136'))
-    .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0] || formats
-    .filter(f => f && f.url && f.vcodec !== 'none' && f.acodec === 'none' && (f.height === 720 || (f.format_note && f.format_note.includes('720p'))))
-    .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
-
-  // Cache all DASH formats that pair with bestAudio
-  if (bestAudio) {
-    const audioClen = bestAudio.filesize || parseInt(bestAudio.url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const audioEntry = {
-      videoUrl: null,
-      audioUrl: bestAudio.url,
-      videoItag: null,
-      audioItag: String(bestAudio.format_id),
-      videoClen: null,
-      audioClen: audioClen || null,
-    };
-    ytStreamCache.setStreamInfo(videoId, 'mp3_best', 'audio', audioEntry);
-    ytStreamCache.setStreamInfo(videoId, 'audio', 'audio', audioEntry);
-    ytStreamCache.setStreamInfo(videoId, String(bestAudio.format_id), 'audio', audioEntry);
-
-    for (const f of formats) {
-      if (!f || !f.url || f.vcodec === 'none' || f.acodec !== 'none') continue;
-      const itagStr = String(f.format_id);
-      if (SUPPORTED_RANGE_VIDEO_ITAGS.has(itagStr)) {
-        const videoClen = f.filesize || parseInt(f.url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-        const entry = {
-          videoUrl: f.url,
-          audioUrl: bestAudio.url,
-          videoItag: itagStr,
-          audioItag: String(bestAudio.format_id),
-          videoClen: videoClen || null,
-          audioClen: audioClen || null,
-        };
-        ytStreamCache.setStreamInfo(videoId, `${itagStr}+bestaudio`, 'video', entry);
-        ytStreamCache.setStreamInfo(videoId, `${itagStr}+${bestAudio.format_id}`, 'video', entry);
-        ytStreamCache.setStreamInfo(videoId, itagStr, 'video', entry);
-      }
-    }
-  }
-
-  if (v720 && bestAudio) {
-    const videoClen = v720.filesize || parseInt(v720.url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const audioClen = bestAudio.filesize || parseInt(bestAudio.url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const entry720 = {
-      videoUrl: v720.url,
-      audioUrl: bestAudio.url,
-      videoItag: String(v720.format_id),
-      audioItag: String(bestAudio.format_id),
-      videoClen: videoClen || null,
-      audioClen: audioClen || null,
-    };
-    ytStreamCache.setStreamInfo(videoId, '720p', 'video', entry720);
-    ytStreamCache.setStreamInfo(videoId, '720p_instant', 'video', entry720);
-    ytStreamCache.setStreamInfo(videoId, `${v720.format_id}+bestaudio`, 'video', entry720);
-    ytStreamCache.setStreamInfo(videoId, `${v720.format_id}+140`, 'video', entry720);
-    ytStreamCache.setStreamInfo(videoId, String(v720.format_id), 'video', entry720);
-  }
-
-  // If progressive format 22 exists, prefer it as 720p stream per Fix 6
-  if (p720) {
-    const videoClen = p720.filesize || parseInt(p720.url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const entryProg720 = {
-      videoUrl: p720.url,
-      audioUrl: null,
-      videoItag: String(p720.format_id),
-      audioItag: null,
-      videoClen: videoClen || null,
-      audioClen: null,
-    };
-    ytStreamCache.setStreamInfo(videoId, '22', 'video', entryProg720);
-    ytStreamCache.setStreamInfo(videoId, '720p_prog', 'video', entryProg720);
-    ytStreamCache.setStreamInfo(videoId, '720p', 'video', entryProg720);
-    ytStreamCache.setStreamInfo(videoId, '720p_instant', 'video', entryProg720);
-  }
-
-  // 1080p DASH video
-  const v1080 = formats
-    .filter(f => f && f.url && f.vcodec !== 'none' && (f.height === 1080 || (f.format_note && f.format_note.includes('1080p'))) && (String(f.format_id) === '137' || f.vcodec?.startsWith('avc1') || f.vcodec?.startsWith('h264')) && (f.filesize || f.url?.includes('clen=')))
-    .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0] || formats
-    .filter(f => f && f.url && f.vcodec !== 'none' && (f.height === 1080 || (f.format_note && f.format_note.includes('1080p'))))
-    .sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
-
-  if (v1080 && bestAudio) {
-    const videoClen = v1080.filesize || parseInt(v1080.url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const audioClen = bestAudio.filesize || parseInt(bestAudio.url.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
-    const entry1080 = {
-      videoUrl: v1080.url,
-      audioUrl: bestAudio.url,
-      videoItag: String(v1080.format_id),
-      audioItag: String(bestAudio.format_id),
-      videoClen: videoClen || null,
-      audioClen: audioClen || null,
-    };
-    ytStreamCache.setStreamInfo(videoId, '1080p', 'video', entry1080);
-    ytStreamCache.setStreamInfo(videoId, '1080p_instant', 'video', entry1080);
-    ytStreamCache.setStreamInfo(videoId, `${v1080.format_id}+bestaudio`, 'video', entry1080);
-    ytStreamCache.setStreamInfo(videoId, `${v1080.format_id}+140`, 'video', entry1080);
-    ytStreamCache.setStreamInfo(videoId, String(v1080.format_id), 'video', entry1080);
-  }
-
-  // 360p progressive (format 18)
-  const p360 = formats
-    .filter(f => f && f.url && f.vcodec !== 'none' && f.acodec !== 'none' && f.height === 360)[0];
-  if (p360) {
-    const entry360 = {
-      videoUrl: p360.url,
-      audioUrl: null,
-      videoItag: String(p360.format_id),
-      videoClen: p360.filesize || null,
-    };
-    ytStreamCache.setStreamInfo(videoId, '360p_instant', 'video', entry360);
-    ytStreamCache.setStreamInfo(videoId, '360p', 'video', entry360);
-    ytStreamCache.setStreamInfo(videoId, '18', 'video', entry360);
-  }
-}
-
-/**
- * Resolve direct video & audio stream URLs for a video format
- * First checks ytStreamCache; if miss, uses fast yt-dlp -g
- */
-async function resolveStreamUrls(url, formatId, type = 'video') {
-  const key = JSON.stringify([url, formatId, type]);
-  return coalesce(streamLookups, key, () => lookupStreamUrls(url, formatId, type));
-}
-
-async function lookupStreamUrls(url, formatId, type) {
-  const videoId = extractVideoId(url);
-  if (!videoId) return null;
-  const isAudio = type === 'audio' || formatId === 'mp3_best';
-
-  // 1. Check cache first with candidate keys
-  if (ytStreamCache) {
-    const candidateKeys = [formatId];
-    if (formatId) {
-      const cleanFmt = String(formatId).trim().toLowerCase();
-      const primary = cleanFmt.split('/')[0].trim();
-      const videoPart = primary.split('+')[0].trim();
-
-      if (videoPart) {
-        candidateKeys.push(`${videoPart}+bestaudio`);
-        candidateKeys.push(videoPart);
-        candidateKeys.push(`${videoPart}+140`);
-      }
-
-      if (['22', '136', '298', '302'].includes(videoPart) || cleanFmt.includes('720')) {
-        candidateKeys.push('720p', '720p_instant', '22', '720p_prog', '136+bestaudio', '298+bestaudio', '136', '298');
-      } else if (['137', '299', '303'].includes(videoPart) || cleanFmt.includes('1080')) {
-        candidateKeys.push('1080p', '1080p_instant', '137+bestaudio', '299+bestaudio', '137', '299');
-      } else if (['18'].includes(videoPart) || cleanFmt.includes('360')) {
-        candidateKeys.push('360p_instant', '360p', '18');
-      }
-    }
-
-    if (isAudio || type === 'audio') {
-      candidateKeys.push('mp3_best', 'audio', '140', '251');
-    }
-
-    for (const key of candidateKeys) {
-      if (!key) continue;
-      const cached = ytStreamCache.getStreamInfo(videoId, key, type);
-      if (cached && isValidStreamEntry(cached)) {
-        console.log(`[YouTube StreamCache] ⚡ Cache HIT for ${videoId}:${key} (requested: ${formatId})`);
-        return cached;
-      }
-    }
-
-    // If an in-flight background warm-up is already running for this video, await it briefly
-    if (activeWarmUpTasks && activeWarmUpTasks.has(videoId)) {
-      try {
-        console.log(`[YouTube StreamCache] ⏳ In-flight pre-warm detected for ${videoId}, waiting for completion...`);
-        await Promise.race([
-          activeWarmUpTasks.get(videoId),
-          new Promise(r => setTimeout(r, 4000))
-        ]);
-        for (const key of candidateKeys) {
-          if (!key) continue;
-          const cached = ytStreamCache.getStreamInfo(videoId, key, type);
-          if (cached && isValidStreamEntry(cached)) {
-            console.log(`[YouTube StreamCache] ⚡ Cache HIT after pre-warm for ${videoId}:${key} (requested: ${formatId})`);
-            return cached;
-          }
-        }
-      } catch (_) {}
-    }
-  }
-
-  // 2. Resolve via fast yt-dlp -g
-  const ytdlpBin = getYtDlpPathSync();
-  const formatSelector = buildFormatSelector(formatId, isAudio);
-
-  return new Promise((resolve) => {
-    const args = [
-      '--cache-dir', YT_CACHE_DIR,
-      ...getProxyArgs(),
-      '--no-playlist',
-      '--no-warnings',
-      '-f', formatSelector,
-      '-g',
-      '--',
-      url,
-    ];
-
-    console.log(`[YouTube Stream] Resolving direct stream URLs via yt-dlp -g: ${formatSelector}`);
-    const proc = spawn(ytdlpBin, args);
-    let stdout = '';
-    let stderr = '';
-
-    const timeout = setTimeout(() => {
-      try { proc.kill('SIGKILL'); } catch (_) {}
-      resolve(null);
-    }, 20000);
-
-    proc.stdout.on('data', d => { stdout += d.toString(); });
-    proc.stderr.on('data', d => { stderr += d.toString(); });
-
-    proc.on('close', (code) => {
-      clearTimeout(timeout);
-      if (code !== 0 || !stdout.trim()) {
-        console.warn(`[YouTube Stream] yt-dlp -g failed (code ${code}):`, stderr.slice(-200));
-        return resolve(null);
-      }
-
-      const lines = stdout.trim().split('\n').map(l => l.trim()).filter(Boolean);
-      let videoUrl = null;
-      let audioUrl = null;
-
-      if (isAudio) {
-        audioUrl = lines[0] || null;
-      } else if (lines.length >= 2) {
-        videoUrl = lines[0];
-        audioUrl = lines[1];
-      } else if (lines.length === 1) {
-        videoUrl = lines[0];
-      }
-
-      if (!videoUrl && !audioUrl) return resolve(null);
-
-      const entry = {
-        videoId,
-        formatId,
-        type,
-        videoUrl,
-        audioUrl,
-        isDASH: !!(videoUrl && audioUrl),
-      };
-
-      if (ytStreamCache && isValidStreamEntry(entry)) {
-        ytStreamCache.setStreamInfo(videoId, formatId, type, entry);
-      }
-      resolve(entry);
-    });
-
-    proc.on('error', () => {
-      clearTimeout(timeout);
-      resolve(null);
-    });
-  });
-}
-
-/**
- * Tyrrrz/YoutubeDownloader inspired Zero-Wait streaming pipeline:
- * Streams merged MP4 or transcoded MP3 directly from stdout to the HTTP response.
- * Browser download begins immediately without waiting for server disk downloads.
- */
-async function streamMediaToResponse(url, formatId = null, type = 'video', res, filename, options = {}) {
-  try {
-    await ensureYtDlpReady();
-  } catch (_) {}
-
-  const isAudio = type === 'audio' || formatId === 'mp3_best';
-  const isRangeFetchDisabled = process.env.YOUTUBE_RANGE_FETCH_ENABLED === 'false';
-  const isEligibleFormat = isRangeEngineEligible(formatId, type);
-  const isRangeFetchEnabled = !isRangeFetchDisabled && isEligibleFormat;
-  // Only opt 360p into the range path when an exact progressive URL is already cached.
-  const cachedSmall = !isRangeFetchDisabled && !isAudio && ['360p', '360p_instant', '18'].includes(formatId)
-    && ytStreamCache.getStreamInfo(extractVideoId(url), formatId, 'video');
-  const shouldRunRangeEngine = isRangeFetchEnabled || (cachedSmall && isValidStreamEntry(cachedSmall));
-
-  // High-performance Range Fetcher for 720p / 1080p DASH & progressive formats
-  if (shouldRunRangeEngine && rangeStreamer) {
-    try {
-      console.log(`[YouTube Range Engine] ⚡ Launching Range-Streamer for ${formatId || 'default'} (${filename})...`);
-      const streamInfo = cachedSmall || await resolveStreamUrls(url, formatId, type);
-      if (res.destroyed) return;
-      if (streamInfo && isValidStreamEntry(streamInfo)) {
-        const result = await rangeStreamer.streamWithRangeMux({
-          videoUrl: streamInfo.videoUrl,
-          // Only itags 18 and 22 are complete MP4 files with their own audio.
-          progressive: !streamInfo.audioUrl && ['18', '22'].includes(
-            new URL(streamInfo.videoUrl).searchParams.get('itag') || String(streamInfo.videoItag)
-          ),
-          audioUrl: streamInfo.audioUrl || null,
-          videoClen: streamInfo.videoClen || null,
-          audioClen: streamInfo.audioClen || null,
-          res,
-          filename,
-          contentType: 'video/mp4',
-        });
-        return result;
-      }
-    } catch (rangeErr) {
-      console.warn(`[YouTube Range Engine] Range-streamer failed, falling back to standard pipeline:`, rangeErr.message);
-      if (res.destroyed) return;
-      if (res.headersSent) {
-        res.destroy();
-        throw rangeErr;
-      }
-    }
-  }
-
-  if (res.destroyed) return;
-  return streamMediaToResponseInternal(url, formatId, type, res, filename);
-}
-
-function streamMediaToResponseInternal(url, formatId = null, type = 'video', res, filename, clientAttempt = 0, useCookies = true) {
-  const isAudio = type === 'audio' || formatId === 'mp3_best';
-  const is4K = !isAudio && formatId && (String(formatId).includes('2160') || String(formatId).includes('4k') || String(formatId).includes('1440') || String(formatId).includes('2k'));
-  const contentType = isAudio ? 'audio/mpeg' : (is4K ? 'video/x-matroska' : 'video/mp4');
-
-  const ytdlpBin = getYtDlpPathSync();
-  const ffmpegBin = getFfmpegPath();
-  const ffmpegDir = (path.isAbsolute(ffmpegBin) && fs.existsSync(ffmpegBin)) ? path.dirname(ffmpegBin) : null;
-  const cookiesFile = useCookies ? resolveCookiesFile() : null;
-
-  // On Linux/production, try android client FIRST for video — it uses different CDN URLs that
-  // don't require PO tokens, bypassing the CDN rejection that blocks format 22 (720p
-  // progressive) and DASH 720p from the default web client through WARP.
-  // For audio, use default web client first because Android client excludes DASH audio (SABR).
-  // Falls back to default then mweb if android also fails.
-  const clientProfiles = process.platform === 'linux'
-    ? (isAudio ? ['default', 'mweb'] : ['android', 'default', 'mweb'])
-    : ['default', 'mweb'];
-  const selectedProfile = clientProfiles[clientAttempt] || 'default';
-
-  const formatSelector = buildFormatSelector(formatId, isAudio);
-
-  const args = [
-    '--cache-dir', YT_CACHE_DIR,
-    ...getProxyArgs(),
-    ...getJsRuntimeArgs(),
-    ...(ffmpegDir ? ['--ffmpeg-location', ffmpegDir] : []),
-    '--no-playlist',
-    '--no-warnings',
-    '--no-mtime',
-    '--no-part',
-    ...(process.platform === 'win32' ? ['--windows-filenames'] : []),
-    ...(selectedProfile !== 'default' ? ['--extractor-args', `youtube:player_client=${selectedProfile}`] : []),
-    ...(cookiesFile && fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-    // WARP/Privoxy delivers at ~19 KB/s. A 720p file (~2.5 MB) needs ~130s to transfer.
-    // Old value of 45s was cutting the download mid-transfer and causing HTTP 500.
-    // 300s gives the proxy enough time for files up to ~5 MB at WARP speed.
-    '--socket-timeout', '300',
-    '--retries', '3',
-    '--fragment-retries', '3',
-    // On Linux/production the WARP proxy (127.0.0.1:8118) is a single shared tunnel.
-    // Opening 8 parallel fragment connections overwhelms it → yt-dlp failure.
-    // 2 fragments keeps the proxy load manageable without sacrificing reliability.
-    '--concurrent-fragments', process.platform === 'linux' ? '2' : '8',
-    '--buffer-size', '64K',
-  ];
-
-  if (isAudio) {
-    args.push('-f', formatSelector, '-o', '-');
-  } else if (is4K) {
-    args.push('-f', formatSelector, '--merge-output-format', 'mkv', '-o', '-');
-  } else {
-    args.push(
-      '-f', formatSelector,
-      '--merge-output-format', 'mp4',
-      '--postprocessor-args', 'ffmpeg:-movflags frag_keyframe+empty_moov+default_base_moof',
-      '-o', '-'
-    );
-  }
-
-  args.push('--', url);
-
-  console.log(`[YouTube Stream] ⚡ Launching live stream (${selectedProfile}, cookies: ${!!cookiesFile}): ${url} -> [stdout] (${formatSelector})`);
-
-  return new Promise((resolve, reject) => {
-    let proc = null;
-    let ffmpegProc = null;
-    const activeProxy = getProxyUrl();
-    const spawnEnv = {
-      ...process.env,
-      ...(activeProxy ? {
-        http_proxy: activeProxy,
-        https_proxy: activeProxy,
-        HTTP_PROXY: activeProxy,
-        HTTPS_PROXY: activeProxy,
-        ALL_PROXY: activeProxy,
-        all_proxy: activeProxy,
-      } : {}),
-    };
-    const isWindows = process.platform === 'win32';
-
-    // Check if pre-warmed Google Video audio URL exists for instantaneous FFmpeg streaming (<500ms TTFB)
-    let directAudioUrl = null;
-    if (isAudio && ytStreamCache) {
-      const videoId = extractVideoId(url);
-      const cached = videoId ? (ytStreamCache.getStreamInfo(videoId, formatId, 'audio') || ytStreamCache.getStreamInfo(videoId, 'mp3_best', 'audio') || ytStreamCache.getStreamInfo(videoId, 'audio', 'audio')) : null;
-      if (cached && cached.audioUrl && isValidGoogleVideoUrl(cached.audioUrl) && !ytStreamCache.isExpired(cached)) {
-        directAudioUrl = cached.audioUrl;
-      }
-    }
-
-    if (!directAudioUrl) {
-      try {
-        proc = spawn(ytdlpBin, args, {
-          env: spawnEnv,
-          detached: !isWindows,
-        });
-      } catch (err) {
-        return reject(err);
-      }
-    }
-
-    const killProc = () => {
-      if (proc && proc.exitCode === null) {
-        try {
-          if (!isWindows && proc.pid) {
-            process.kill(-proc.pid, 'SIGKILL');
-          } else {
-            proc.kill('SIGKILL');
-          }
-        } catch (_) {
-          try { proc.kill('SIGKILL'); } catch (_) {}
-        }
-      }
-      if (ffmpegProc && ffmpegProc.exitCode === null) {
-        try { ffmpegProc.kill('SIGKILL'); } catch (_) {}
-      }
-    };
-
-    let headersSent = false;
-    let bytesSent = 0;
-    let stderr = '';
-    let finished = false;
-
-    function sendHeadersOnce() {
-      if (headersSent || res.headersSent) return;
-      headersSent = true;
-      const encodedFilename = encodeURIComponent(filename).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-      const asciiFilename = filename.replace(/[^a-zA-Z0-9_.-]/g, '_').replace(/_+/g, '_');
-      try {
-        res.writeHead(200, {
-          'Content-Type': contentType,
-          'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
-          'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
-          'X-Accel-Buffering': 'no',
-          'Cache-Control': 'no-cache, no-transform',
-        });
-      } catch (_) {
-        try {
-          res.writeHead(200, {
-            'Content-Type': contentType,
-            'Content-Disposition': `attachment; filename="youtube_${Date.now()}.${isAudio ? 'mp3' : 'mp4'}"`,
-            'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
-          });
-        } catch (_) {}
-      }
-      if (typeof res.flushHeaders === 'function') {
-        res.flushHeaders();
-      }
-    }
-
-    const finishStream = (err = null) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timeout);
-      res.removeListener('close', onCloseHandler);
-      if (err) {
-        killProc();
-        return reject(err);
-      }
-      if (headersSent && bytesSent > 0) {
-        res.end();
-        return resolve({ streamed: true, bytesSent });
-      }
-      killProc();
-      reject(new Error(stderr.trim().split('\n').slice(-2).join(' ') || 'Process ended without outputting media bytes'));
-    };
-
-    if (isAudio) {
-      // Pipe raw audio into FFmpeg transcoder to produce genuine MPEG Layer III MP3 at 320kbps
-      // -probesize 32K and -analyzeduration 100K eliminate the default 5MB probing delay,
-      // starting MP3 encoding and client header dispatch in <500ms.
-      const ffmpegArgs = [
-        '-loglevel', 'error',
-        ...(directAudioUrl && activeProxy ? ['-http_proxy', activeProxy] : []),
-        '-probesize', '32768',
-        '-analyzeduration', '100000',
-        '-i', directAudioUrl ? directAudioUrl : 'pipe:0',
-        '-vn',
-        '-c:a', 'libmp3lame',
-        '-b:a', '320k',
-        '-id3v2_version', '3',
-        '-f', 'mp3',
-        'pipe:1',
-      ];
-      try {
-        ffmpegProc = spawn(ffmpegBin, ffmpegArgs);
-      } catch (fErr) {
-        killProc();
-        return reject(fErr);
-      }
-
-      if (!directAudioUrl && proc) {
-        ffmpegProc.stdin.on('error', () => {});
-        proc.stdout.on('error', () => {});
-        proc.stdout.pipe(ffmpegProc.stdin);
-        proc.stdout.on('end', () => {
-          try { ffmpegProc.stdin.end(); } catch (_) {}
-        });
-      }
-
-      ffmpegProc.stderr.on('data', (d) => {
-        stderr += d.toString();
-      });
-
-      ffmpegProc.stdout.on('data', (chunk) => {
-        sendHeadersOnce();
-        bytesSent += chunk.length;
-        const canContinue = res.write(chunk);
-        if (!canContinue && ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.pause === 'function') {
-          ffmpegProc.stdout.pause();
-          res.once('drain', () => {
-            if (ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.resume === 'function') {
-              ffmpegProc.stdout.resume();
-            }
-          });
-        }
-      });
-
-      ffmpegProc.on('error', (err) => {
-        console.warn('[YouTube Stream] FFmpeg spawn error:', err.message);
-        if (!headersSent) finishStream(err);
-      });
-
-      ffmpegProc.on('close', (fCode) => {
-        console.log(`[YouTube Stream] FFmpeg MP3 process completed (code: ${fCode}, bytesSent: ${bytesSent})`);
-        if (headersSent && bytesSent > 0) {
-          finishStream();
-        } else if (!headersSent) {
-          finishStream(new Error(stderr.trim().split('\n').slice(-2).join(' ') || 'FFmpeg MP3 transcode failed'));
-        }
-      });
-    } else {
-      // High performance live video streaming: pipe chunks directly into res as soon as yt-dlp produces them
-      proc.stdout.on('data', (chunk) => {
-        sendHeadersOnce();
-        bytesSent += chunk.length;
-        const canContinue = res.write(chunk);
-        if (!canContinue && proc && proc.stdout && typeof proc.stdout.pause === 'function') {
-          proc.stdout.pause();
-          res.once('drain', () => {
-            if (proc && proc.stdout && typeof proc.stdout.resume === 'function') {
-              proc.stdout.resume();
-            }
-          });
-        }
-      });
-    }
-
-    if (proc) {
-      proc.stderr.on('data', (d) => {
-        stderr += d.toString();
-      });
-    }
-
-    // Cleanup process immediately if user aborts or browser closes download
-    const onCloseHandler = () => {
-      if ((proc && proc.exitCode === null) || (ffmpegProc && ffmpegProc.exitCode === null)) {
-        console.log('[YouTube Stream] Connection closed by client, terminating process group.');
-        killProc();
-      }
-    };
-    res.on('close', onCloseHandler);
-
-    const timeout = setTimeout(() => {
-      if (bytesSent === 0 && ((proc && proc.exitCode === null) || (ffmpegProc && ffmpegProc.exitCode === null))) {
-        console.warn('[YouTube Stream] Timeout waiting for first data chunk.');
-        killProc();
-        finishStream(new Error('Streaming timed out before data could be transferred.'));
-      }
-    }, 120000);
-
-    if (proc) {
-      proc.on('error', (err) => {
-        clearTimeout(timeout);
-        res.removeListener('close', onCloseHandler);
-        console.warn('[YouTube Stream] Spawn error:', err.message);
-        if (!headersSent) finishStream(err);
-      });
-
-      proc.on('close', async (code) => {
-        console.log(`[YouTube Stream] Process completed (code: ${code}, bytesSent: ${bytesSent})`);
-
-        if (code !== 0 && !headersSent) {
-          killProc();
-          clearTimeout(timeout);
-          res.removeListener('close', onCloseHandler);
-          const errLower = (stderr || '').toLowerCase();
-          if (errLower.includes('bot') || errLower.includes('sign in')) {
-            console.log('[YouTube Stream] Bot challenge encountered during stream. Rotating WARP IP and retrying...');
-            await rotateWarpIp();
-            try {
-              const retryRotated = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
-              return resolve(retryRotated);
-            } catch (_) {}
-          }
-
-          // If cookies caused an issue, retry once without cookies
-          if (useCookies && cookiesFile) {
-            console.log('[YouTube Stream] Stream failed with cookies, retrying without cookies...');
-            try {
-              const noCookieRes = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt, false);
-              return resolve(noCookieRes);
-            } catch (_) {}
-          }
-
-          // Retry with next client profile if not sent yet
-          if (clientAttempt < clientProfiles.length - 1) {
-            console.log(`[YouTube Stream] Retrying stream with client profile: ${clientProfiles[clientAttempt + 1]}`);
-            try {
-              const retryRes = await streamMediaToResponseInternal(url, formatId, type, res, filename, clientAttempt + 1, useCookies);
-              return resolve(retryRes);
-            } catch (_) {}
-          }
-
-          const errSnippet = stderr.trim().split('\n').slice(-2).join(' ') || 'Download stream process failed';
-          return reject(new Error(errSnippet));
-        }
-
-        if (!isAudio) {
-          finishStream();
-        }
-      });
-    }
-  });
-}
-
-function fallbackStreamYtdlCore(url, isAudio, res, filename) {
-  if (!ytdlCore) return false;
-  try {
-    console.log('[YouTube Stream] Attempting ytdlCore live stream fallback...');
-    const stream = ytdlCore(url, {
-      quality: isAudio ? 'highestaudio' : 'highest',
-      filter: isAudio ? 'audioonly' : 'videoandaudio',
-    });
-
-    const contentType = isAudio ? 'audio/mpeg' : 'video/mp4';
-    const encodedFilename = encodeURIComponent(filename);
-    const asciiFilename = filename.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
-
-    res.writeHead(200, {
-      'Content-Type': contentType,
-      'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
-      'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
-      'X-Accel-Buffering': 'no',
-    });
-
-    stream.pipe(res);
-    return true;
-  } catch (err) {
-    console.warn('[YouTube Stream] ytdlCore stream fallback error:', err.message);
-    return false;
-  }
-}
-
-/**
- * Enhanced full metadata resolver (untruncated description, verified tags, channelId, upload date)
- */
 async function getFullVideoMetadata(rawUrl) {
   const url = canonicalizeYouTubeUrl(rawUrl);
   if (!isSafeUrl(url) || !isYouTubeUrl(url)) {
@@ -1958,7 +696,7 @@ async function getFullVideoMetadata(rawUrl) {
   }
 
   // Fast Path 2 / Fallback: Run yt-dlp extraction
-  const dlResult = await fetchVideoInfoInternal(url);
+  const dlResult = await getVideoInfo(url);
   if (dlResult && dlResult.success) {
     if (ytInfoCache) ytInfoCache.set(cacheKey, dlResult, 900);
     return dlResult;
@@ -2115,7 +853,8 @@ module.exports = {
   resolveChannelId,
   downloadToTempFile,
   streamMediaToResponse,
-  fallbackStreamYtdlCore,
+  resolveDownload,
+  invalidateVideo,
   buildFormatSelector,
   buildMediaVaultFilename,
   isYouTubeUrl,
@@ -2123,7 +862,6 @@ module.exports = {
   canonicalizeYouTubeUrl,
   cleanInputString,
   sanitizeFilename,
-  resolveStreamUrls,
   ytStreamCache,
   rangeStreamer,
   resolveCookiesFile,
@@ -2133,5 +871,4 @@ module.exports = {
   isValidStreamEntry,
   extractQualities,
   warmStreamCacheFromFormats,
-  rotateWarpIp,
 };

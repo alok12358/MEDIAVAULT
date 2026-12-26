@@ -20,6 +20,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const kindButtons = Array.from(document.querySelectorAll?.('[data-kind]') || []);
   const formatPanel = document.getElementById('mv-formats');
   const imagePanel = document.getElementById('mv-images');
+  const transfer = document.getElementById('yt-transfer');
+  const downloadError = document.getElementById('yt-transfer-error');
+  transfer?.addEventListener('load', () => {
+    // Attachments go to the native browser manager. Only an error document loads here.
+    const doc = transfer.contentDocument;
+    if (!doc || doc.URL === 'about:blank' || !downloadError) return;
+    let message = 'Download failed. Refresh the formats and try again.';
+    try { message = JSON.parse(doc.body.textContent).error || message; } catch {}
+    downloadError.textContent = message;
+    downloadError.hidden = false;
+    lastClick = {url:'', time:0};
+  });
+  const checkPreview = document.getElementById('yt-check-preview');
+  let lastClick = {url:'', time:0};
   let playerOpen      = false;
 
   /* ── Auto-fill from URL param ── */
@@ -35,7 +49,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if (getBtn) {
     getBtn.addEventListener('click', () => doFetch());
   }
+  document.getElementById('yt-retry')?.addEventListener('click', doFetch);
   if (urlInput) {
+    urlInput.addEventListener('input', () => {
+      if (normalizeUrl(urlInput.value) === (pendingUrl || currentVideo?.webpageUrl)) return;
+      ++requestId;
+      pendingUrl = null;
+      currentVideo = null;
+      selectedQuality = null;
+      dlBtn?.removeAttribute('href');
+      setState('idle');
+      if (window.location.search) history.replaceState({}, '', window.location.pathname);
+    });
     urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') doFetch(); });
     urlInput.addEventListener('paste', () => setTimeout(() => {
       if (isYouTubeUrl(urlInput.value) && normalizeUrl(urlInput.value) !== currentVideo?.webpageUrl) doFetch();
@@ -71,8 +96,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pendingUrl === url) return;
     pendingUrl = url;
     const id = ++requestId;
+    if (checkPreview) {
+      const videoId = extractVideoId(url);
+      checkPreview.hidden = true;
+      checkPreview.onload = () => { if (id === requestId && videoId) checkPreview.hidden = false; };
+      if (videoId) checkPreview.src = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+    }
     setState('loading');
-    closePlayer();
     selectedQuality = null;
     currentVideo = null;
     if (dlBtn) {
@@ -86,6 +116,9 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await API.getYouTubeInfo(url);
       if (id !== requestId) return;
+      if (!Array.isArray(data.qualities) || !data.qualities.length) {
+        throw new Error('This video has no available download formats.');
+      }
       currentVideo = {
         id:             data.id || extractVideoId(url),
         title:          data.title || 'YouTube Video',
@@ -122,15 +155,17 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ── Thumbnail ── */
     const thumb = document.getElementById('yt-thumb');
     if (thumb) {
-      if (video.thumbnail) {
-        thumb.src = video.thumbnail;
-        thumb.onerror = () => {
-          thumb.onerror = null;
-          if (videoId) thumb.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
-        };
-      } else if (videoId) {
-        thumb.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
-      }
+      const sources = [...new Set([
+        video.thumbnail, videoId && `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        videoId && `/api/youtube/thumbnail?videoId=${encodeURIComponent(videoId)}&quality=hqdefault`,
+      ].filter(Boolean))];
+      const next = () => {
+        const src = sources.shift();
+        thumb.hidden = !src;
+        if (src) thumb.src = src;
+      };
+      thumb.onerror = next;
+      next();
     }
 
     /* ── Duration badge ── */
@@ -309,12 +344,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const options = Array.from(grid.children);
     const audio = kind === 'audio';
     document.getElementById('format-caption').textContent = audio ? 'Audio format' : 'Video quality';
-    document.getElementById('format-hint').textContent = audio
-      ? 'MP3 conversion can take a little longer.' : 'Quality depends on the original video. Smaller files usually save faster.';
     for (const option of options) option.hidden = option.getAttribute('data-format') !== kind;
     const visible = options.filter(option => !option.hidden);
     const selected = visible.find(option => option.getAttribute('data-selected') === 'yes');
-    (selected || visible.find(option => /720/.test(option.textContent)) || visible[0])?.click();
+    const preferred = visible.find(option => option.getAttribute('data-preferred') === 'yes');
+    (selected || preferred || visible[0])?.click();
   }
   kindButtons.forEach(button => button.addEventListener('click', () => switchKind(button.dataset.kind)));
 
@@ -329,18 +363,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Prefer a smaller HD file by default. Keep all quality choices accessible.
-    const defaultSelectIdx = qualities.findIndex(q => q.type !== 'audio' && /720/.test(q.label));
+    const videos = qualities.filter(q => q.type !== 'audio');
+    const tier = q => q.height || parseInt(q.label, 10) || Infinity;
+    videos.sort((a,b) => tier(b) - tier(a));
+    const preferred = videos.find(q => tier(q) <= 720) || videos.at(-1) || qualities[0];
+    const defaultSelectIdx = qualities.indexOf(preferred);
 
     qualities.forEach((q, idx) => {
       const isAudio = q.type === 'audio';
       const btn = document.createElement('button');
       btn.className = 'quality-btn';
+      if (idx === defaultSelectIdx) btn.setAttribute('data-preferred', 'yes');
       btn.setAttribute('data-format', isAudio ? 'audio' : 'video');
       btn.setAttribute('aria-pressed', 'false');
       const name = document.createElement('strong');
       name.textContent = isAudio ? 'MP3' : (q.label || 'Video').replace(/\s*\(Instant\)/gi, '');
       const detail = document.createElement('small');
-      detail.textContent = isAudio ? 'Audio only' : q.size ? '~' + q.size : /4K|1440|2160/.test(q.label) ? 'MKV' : 'MP4';
+      detail.textContent = isAudio ? 'Audio only' : [
+        extension(q).toUpperCase(), q.size && '~' + q.size,
+      ].filter(Boolean).join(' · ');
       btn.append(name, detail);
       btn.addEventListener('click', () => selectQuality(btn, q, grid));
       grid.appendChild(btn);
@@ -350,6 +391,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (targetBtn && !kindButtons.length) {
       targetBtn.click();
     }
+  }
+
+  function extension(q) {
+    if (q.type === 'audio' || q.formatId === 'mp3_best') return 'mp3';
+    return q.ext || (/1440|2160|4320|2k|4k|8k/i.test(q.formatId) ? 'mkv' : 'mp4');
   }
 
   function selectQuality(btn, q, grid) {
@@ -364,12 +410,20 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedQuality = q;
 
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
-    const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
-    const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
+    const ext = extension(q);
     const rawTitle = currentVideo?.title || 'YouTube_Video';
     const filename = buildMediaVaultFilename(rawTitle, q.label || q.formatId, isAudio, ext);
 
-    const isRangeEligibleVideo = isFormatRangeEligible(q);
+    const hint = document.getElementById('format-hint');
+    if (hint) {
+      const dimensions = q.width && q.pixelHeight ? q.width + ' × ' + q.pixelHeight : '';
+      const details = [dimensions, q.fps && Math.round(q.fps) + ' fps', ext.toUpperCase()].filter(Boolean).join(' · ');
+      const note = q.hasAudio === false ? 'This source has no audio.' :
+        q.isProgressive ? 'Video and sound are already combined.' :
+        ext === 'mkv' ? 'Use an MKV player such as VLC.' : 'Video and sound will be combined.';
+      hint.textContent = isAudio ? 'MP3 conversion may take a moment. Sound quality depends on the source.'
+        : details + ' — ' + note;
+    }
 
     const targetUrl = currentVideo?.webpageUrl || urlInput?.value.trim() || '';
     const qs = new URLSearchParams({
@@ -377,14 +431,15 @@ document.addEventListener('DOMContentLoaded', () => {
       type: isAudio ? 'audio' : 'video',
       title: rawTitle,
       ...(q.formatId ? { formatId: q.formatId } : {}),
-      ...(isRangeEligibleVideo ? { rangeFetch: '1' } : {}),
     });
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
 
     if (dlBtn) {
       dlBtn.setAttribute('aria-disabled', 'false');
       dlBtn.href = downloadUrl;
-      dlBtn.setAttribute('download', filename);
+      if (downloadError) downloadError.hidden = true;
+      if (transfer) dlBtn.target = transfer.name;
+      else dlBtn.setAttribute('download', filename);
       dlBtn.style.pointerEvents = 'auto';
       dlBtn.style.opacity = '1';
       dlBtn.textContent = isAudio ? 'Download MP3' : 'Download ' + btn.querySelector('strong').textContent;
@@ -397,36 +452,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (labelEl) labelEl.textContent = `${cleanLabel} (${filename})`;
   }
 
-  /* ════════════════════════════════════════════════════════════
-     RANGE ENGINE CLIENT ELIGIBILITY HELPER
-  ════════════════════════════════════════════════════════════ */
-  const SUPPORTED_RANGE_CLIENT_ITAGS = new Set(['22', '136', '137', '298', '299', '302', '303']);
-  const SUPPORTED_RANGE_CLIENT_LABELS = new Set(['720p', '1080p', '720p_instant', '1080p_instant', '720', '1080']);
-
-  function isFormatRangeEligible(q) {
-    if (!q || typeof q !== 'object') return false;
-    const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
-    if (isAudio) return false;
-
-    // 1. Direct backend confirmation if available
-    if (q.rangeEligible === true) return true;
-    if (q.rangeEligible === false) return false;
-
-    // 2. Safe client-side format parsing fallback
-    const fmt = String(q.formatId || '').trim().toLowerCase();
-    if (!fmt || fmt === 'mp3_best' || fmt === 'audio' || fmt === 'default') return false;
-    if (SUPPORTED_RANGE_CLIENT_LABELS.has(fmt)) return true;
-
-    const primarySelector = fmt.split('/')[0].trim();
-    const parts = primarySelector.split('+');
-    const videoPart = parts[0].trim();
-
-    return SUPPORTED_RANGE_CLIENT_ITAGS.has(videoPart) || SUPPORTED_RANGE_CLIENT_LABELS.has(videoPart);
-  }
-
-  /* ════════════════════════════════════════════════════════════
-     INSTANT ZERO-BLOCKING DIRECT DOWNLOAD HANDLER
-  ════════════════════════════════════════════════════════════ */
   function buildMediaVaultFilename(rawTitle, qualityLabel, isAudio, ext) {
     let clean = (rawTitle || (isAudio ? 'Audio' : 'Video'))
       .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
@@ -444,15 +469,10 @@ document.addEventListener('DOMContentLoaded', () => {
       qTag = '320kbps';
     } else {
       const qStr = String(qualityLabel || '').toLowerCase();
-      if (qStr.includes('2160') || qStr.includes('4k')) qTag = '4K';
+      if (qStr.includes('4320') || qStr.includes('8k')) qTag = '8K';
+      else if (qStr.includes('2160') || qStr.includes('4k')) qTag = '4K';
       else if (qStr.includes('1440') || qStr.includes('2k')) qTag = '2K';
-      else if (qStr.includes('1080')) qTag = '1080p';
-      else if (qStr.includes('720')) qTag = '720p';
-      else if (qStr.includes('480')) qTag = '480p';
-      else if (qStr.includes('360')) qTag = '360p';
-      else if (qStr.includes('240')) qTag = '240p';
-      else if (qStr.includes('144')) qTag = '144p';
-      else qTag = 'HD';
+      else qTag = qStr.match(/\d{2,5}p/)?.[0] || 'HD';
     }
 
     return `MediaVault_${clean}_${qTag}.${ext}`;
@@ -465,8 +485,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
-    const is4K = !isAudio && q.formatId && (String(q.formatId).includes('2160') || String(q.formatId).includes('4k') || String(q.formatId).includes('1440') || String(q.formatId).includes('2k'));
-    const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
+    const ext = extension(q);
     const rawTitle = currentVideo.title || 'YouTube_Video';
     const filename = buildMediaVaultFilename(rawTitle, q.label || q.formatId, isAudio, ext);
 
@@ -494,10 +513,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Both desktop and mobile: allow native anchor navigation directly (do NOT preventDefault!).
-      // The <a> tag already has href and download attribute set by selectQuality().
-      // This reliably invokes the native browser download manager without navigating away from the page
-      // or aborting in-flight transfers.
+      // Leave large files with the browser download manager. Debounce repeated taps.
+      const now = Date.now();
+      if (lastClick.url === dlBtn.href && now - lastClick.time < 1800) {
+        e.preventDefault();
+        return;
+      }
+      if (downloadError) downloadError.hidden = true;
+      lastClick = {url:dlBtn.href, time:now};
       recordDownload(selectedQuality);
     });
   }
@@ -597,8 +620,20 @@ document.addEventListener('DOMContentLoaded', () => {
   function isYouTubeUrl(url) {
     if (!url || typeof url !== 'string') return false;
     const clean = cleanInputString(url);
+    try {
+      const raw = clean.startsWith('//') ? 'https:' + clean : (clean.startsWith('http') ? clean : 'https://' + clean);
+      const parsed = new URL(raw);
+      const host = parsed.hostname.toLowerCase();
+      const isYtHost = host === 'youtube.com' || host.endsWith('.youtube.com') ||
+                       host === 'youtu.be' || host.endsWith('.youtu.be') ||
+                       host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com');
+      if (!isYtHost) return false;
+    } catch (_) {
+      const ytDomainPattern = /(?:^|[^a-zA-Z0-9.-])(?:[a-zA-Z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)(?:[:/]|$)/i;
+      if (!ytDomainPattern.test(clean)) return false;
+    }
     if (extractVideoId(clean)) return true;
-    if (/(?:youtube\.com|youtu\.be)\/clip\/[\w-]+/i.test(clean)) return true;
+    if (/(?:^|[^a-zA-Z0-9.-])(?:(?:[a-zA-Z0-9-]+\.)*(?:youtube\.com|youtu\.be))\/clip\/[\w-]+/i.test(clean)) return true;
     return false;
   }
 
@@ -611,6 +646,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const raw = clean.startsWith('//') ? 'https:' + clean : (clean.startsWith('http') ? clean : 'https://' + clean);
       const parsed = new URL(raw);
       const host = parsed.hostname.toLowerCase();
+      const isYtHost = host === 'youtu.be' || host.endsWith('.youtu.be') ||
+                       host === 'youtube.com' || host.endsWith('.youtube.com') ||
+                       host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com');
 
       if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
         const id = parsed.pathname.replace(/^\/+/, '').split('/')[0].split(/[?#]/)[0];
@@ -648,16 +686,21 @@ document.addEventListener('DOMContentLoaded', () => {
           if (m) return m[1];
         }
       }
+
+      // If it is a valid URL with a hostname that is NOT a YouTube domain, do not extract
+      if (!isYtHost && parsed.hostname) {
+        return null;
+      }
     } catch (_) {}
 
     // 2. Regex fallback (handles share text, dirty inputs, missing protocols)
-    const shortMatch = clean.match(/youtu\.be\/([\w-]{11})/i);
+    const shortMatch = clean.match(/(?:^|[^a-zA-Z0-9.-])youtu\.be\/([\w-]{11})/i);
     if (shortMatch) return shortMatch[1];
 
-    const standardMatch = clean.match(/(?:youtube\.com|youtube-nocookie\.com)\/(?:(?:watch\?[^#\s"']*?[?&]v=|watch\?v=|shorts\/|live\/|embed\/|v\/))([\w-]{11})/i);
+    const standardMatch = clean.match(/(?:^|[^a-zA-Z0-9.-])(?:(?:[a-zA-Z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com))\/(?:(?:watch\?[^#\s"']*?[?&]v=|watch\?v=|shorts\/|live\/|embed\/|v\/))([\w-]{11})/i);
     if (standardMatch) return standardMatch[1];
 
-    if (/(?:youtube\.com|youtu\.be)/i.test(clean)) {
+    if (/(?:^|[^a-zA-Z0-9.-])(?:(?:[a-zA-Z0-9-]+\.)*(?:youtube\.com|youtu\.be))/i.test(clean)) {
       const anyV = clean.match(/[?&]v=([\w-]{11})/i);
       if (anyV) return anyV[1];
       const anyPath = clean.match(/(?:shorts|live|embed|v)\/([\w-]{11})/i);
