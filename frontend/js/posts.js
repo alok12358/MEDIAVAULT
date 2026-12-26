@@ -106,9 +106,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Thumbs
       if (slidesData.length > 1) {
-        const thumb = document.createElement('div');
+        const thumb = document.createElement('button');
+        thumb.type = 'button';
+        thumb.setAttribute('aria-label', 'Show slide ' + (idx + 1));
         thumb.className = `carousel-thumb-item ${idx === 0 ? 'active' : ''}`;
-        thumb.innerHTML = `<img src="${s.imageUrl || post.imageUrl}" alt="Thumb ${idx + 1}" />`;
+        thumb.innerHTML = `<img src="${s.imageUrl || s.thumbnailUrl || post.imageUrl || '/assets/vault/cover.svg'}" alt="Thumb ${idx + 1}" />`;
         thumb.addEventListener('click', () => goToSlide(idx));
         thumbsContainer.appendChild(thumb);
       }
@@ -128,7 +130,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('post-username').textContent = post.username ? `@${post.username}` : 'Instagram Post';
     document.getElementById('post-fullname').textContent = post.userFullName || 'Public Media';
     document.getElementById('post-caption').textContent  = post.caption || '';
-    document.getElementById('post-stats').textContent    = `❤️ ${post.likeCount || 0} • 💬 ${post.commentCount || 0}`;
+    document.getElementById('post-stats').textContent = [
+      post.likeCount != null ? formatNumber(post.likeCount) + ' likes' : '',
+      post.commentCount != null ? formatNumber(post.commentCount) + ' comments' : ''
+    ].filter(Boolean).join(' · ');
 
     const avatar = document.getElementById('post-avatar');
     if (post.userProfilePic) {
@@ -142,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function goToSlide(idx) {
     if (idx < 0) idx = slidesData.length - 1;
     if (idx >= slidesData.length) idx = 0;
+    slidesContainer.querySelector('.active video')?.pause();
     activeIndex = idx;
 
     // Toggle slide classes
@@ -165,41 +171,25 @@ document.addEventListener('DOMContentLoaded', () => {
   prevBtn.addEventListener('click', () => goToSlide(activeIndex - 1));
   nextBtn.addEventListener('click', () => goToSlide(activeIndex + 1));
 
-  // Single download
-  dlCurrentBtn.addEventListener('click', () => {
-    const current = slidesData[activeIndex];
-    if (!current) return;
-
-    const ext = current.type === 'video' ? 'mp4' : 'jpg';
-    const filename = `instagram_${currentPost.username || 'post'}_slide_${activeIndex + 1}.${ext}`;
-    
-    if (window.DownloadManager) {
-      window.DownloadManager.download(current.downloadUrl || current.videoUrl || current.imageUrl, filename);
-    } else {
+  function saveSlide(slide, index) {
+    if (!slide) return;
+    const ext = slide.type === 'video' ? 'mp4' : 'jpg';
+    const name = `instagram_${currentPost.username || 'post'}_slide_${index + 1}.${ext}`;
+    const source = slide.downloadUrl || slide.videoUrl || slide.imageUrl;
+    if (source?.startsWith('/api/')) {
       const a = document.createElement('a');
-      a.href = current.downloadUrl || current.videoUrl || current.imageUrl;
-      a.download = filename;
+      a.href = source;
+      a.download = name;
       document.body.appendChild(a);
       a.click();
-      document.body.removeChild(a);
+      a.remove();
+    } else {
+      DownloadManager.download(source, name);
     }
-  });
-
-  // Download all
+  }
+  dlCurrentBtn.addEventListener('click', () => saveSlide(slidesData[activeIndex], activeIndex));
   dlAllBtn.addEventListener('click', () => {
-    if (window.showToast) window.showToast(`Starting download of ${slidesData.length} items... 🚀`, 'download', 4000);
-    slidesData.forEach((s, idx) => {
-      setTimeout(() => {
-        const ext = s.type === 'video' ? 'mp4' : 'jpg';
-        const filename = `instagram_${currentPost.username || 'post'}_${idx + 1}.${ext}`;
-        const a = document.createElement('a');
-        a.href = s.downloadUrl || s.videoUrl || s.imageUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      }, idx * 600);
-    });
+    slidesData.forEach((slide, i) => setTimeout(() => saveSlide(slide, i), i * 600));
   });
 
   function setState(state) {

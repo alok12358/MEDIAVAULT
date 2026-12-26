@@ -231,3 +231,9 @@ body .pp-chip,body .sp-tag { background:var(--bg-card); color:var(--primary); bo
 body .page .tool-card-icon { display:grid; place-items:center; width:42px; height:42px; background:var(--primary-light); color:var(--primary); border-radius:12px; }
 body .page .tool-card-icon svg { width:22px; height:22px; }
 body .page .tool-hub-card:hover { border-color:var(--primary-border); transform:translateY(-2px); }
+
+.mv-help { max-width:76ch; margin:32px auto 26px; text-align:left; line-height:1.65; }
+.studio-guide .mv-help { margin-left:0; }
+.mv-help h2,.mv-help h3 { font-size:18px; margin:22px 0 6px; color:var(--text-primary); }
+.mv-help p { font-size:15px; margin:0 0 10px; color:var(--text-secondary); }
+.mv-help a { text-decoration:underline; text-underline-offset:.18em; }

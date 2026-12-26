@@ -71,12 +71,12 @@ async function loadCategories() {
     const chipsWrap = document.getElementById('category-chips');
     if (chipsWrap) {
       const allActive = !currentCategory ? 'active' : '';
-      let html = `<a href="#all" class="cat-chip ${allActive}" data-category="" onclick="window.selectCategory(event, '')">🔥 All Stories</a>`;
+      let html = `<a href="/blog" class="cat-chip ${allActive}" data-category="" onclick="window.selectCategory(event, '')">🔥 All Stories</a>`;
 
-      data.categories.forEach(cat => {
+      data.categories.filter(cat => cat.postCount > 0).forEach(cat => {
         const isActive = currentCategory === cat.slug ? 'active' : '';
         html += `
-          <a href="#${cat.slug}" class="cat-chip ${isActive}" data-category="${cat.slug}" onclick="window.selectCategory(event, '${cat.slug}')">
+          <a href="/blog/category/${encodeURIComponent(cat.slug)}" class="cat-chip ${isActive}" data-category="${cat.slug}" onclick="window.selectCategory(event, '${cat.slug}')">
             ${cat.icon || '📁'} ${cat.name}
           </a>
         `;
@@ -88,10 +88,10 @@ async function loadCategories() {
     const sideList = document.getElementById('sidebar-categories');
     if (sideList) {
       let sideHtml = '';
-      data.categories.forEach(cat => {
+      data.categories.filter(cat => cat.postCount > 0).forEach(cat => {
         sideHtml += `
           <li>
-            <a href="javascript:void(0)" class="widget-cat-item" onclick="window.selectCategory(null, '${cat.slug}')">
+            <a href="/blog/category/${encodeURIComponent(cat.slug)}" class="widget-cat-item" onclick="window.selectCategory(event, '${cat.slug}')">
               <span>${cat.icon || '📁'} ${cat.name}</span>
               <span class="count">${cat.postCount || 0}</span>
             </a>
@@ -369,7 +369,7 @@ function updateBreadcrumbsAndTitle(categorySlug) {
     if (feedTitle) {
       feedTitle.textContent = `${cleanName} Guides & Articles`;
     }
-    document.title = `${cleanName} Guides & Tutorials — MediaVault Blog`;
+
   } else {
     if (breadcrumbsList) {
       breadcrumbsList.innerHTML = `
@@ -381,7 +381,7 @@ function updateBreadcrumbsAndTitle(categorySlug) {
     if (feedTitle) {
       feedTitle.textContent = currentSearch ? `Search Results for "${currentSearch}"` : 'Latest Articles';
     }
-    document.title = 'MediaVault Blog — Social Media Tips, Video Guides & Growth Strategies';
+
   }
 }
 
@@ -390,24 +390,8 @@ function updateBreadcrumbsAndTitle(categorySlug) {
  */
 window.selectCategory = function(e, categorySlug) {
   if (e && e.preventDefault) e.preventDefault();
-  currentCategory = categorySlug || '';
-  currentPage = 1;
-
-  // Clean URL update via pushState
-  const newUrl = currentCategory ? `/blog/category/${encodeURIComponent(currentCategory)}` : '/blog';
-  if (window.location.pathname !== newUrl) {
-    window.history.pushState({ category: currentCategory }, '', newUrl);
-  }
-
-  // Update chip active states
-  const chips = document.querySelectorAll('.cat-chip');
-  chips.forEach(chip => {
-    chip.classList.toggle('active', (chip.getAttribute('data-category') || '') === currentCategory);
-  });
-
-  updateBreadcrumbsAndTitle(currentCategory);
-  loadFeaturedPost();
-  loadPosts();
+  // Load the server-rendered category so the heading, metadata and URL change together.
+  window.location.assign(categorySlug ? '/blog/category/' + encodeURIComponent(categorySlug) : '/blog');
 };
 
 window.addEventListener('popstate', () => {
@@ -562,4 +546,3 @@ window.handleNewsletterSubscribe = async function() {
     btn.style.boxShadow = '0 4px 18px rgba(0,0,0,0.25)';
   });
 })();
-

@@ -21,8 +21,5 @@ Disallow: /signup
 Disallow: /signup.html
 Disallow: /temp_downloads/
 
-# Sitemaps & Feeds
+# Includes tools, categories and published articles
 Sitemap: https://mediavault.social/sitemap.xml
-Sitemap: https://mediavault.social/sitemap-blog.xml
-Sitemap: https://mediavault.social/sitemap-index.xml
-Sitemap: https://mediavault.social/rss.xml

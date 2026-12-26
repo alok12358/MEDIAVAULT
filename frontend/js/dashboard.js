@@ -20,7 +20,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Load overview
-  await loadOverview();
+  loadOverview();
+  const recent = document.getElementById('overview-recent-list');
+  const items = DownloadManager.getLocalHistory().slice(0, 3);
+  if (!items.length) recent.textContent = 'No recent downloads in this browser.';
+  for (const item of items) {
+    const row = document.createElement('p');
+    row.textContent = (item.filename || item.title || item.type || 'Media') + ' · ' + formatDate(item.downloadedAt);
+    row.style.overflowWrap = 'anywhere';
+    recent.appendChild(row);
+  }
 
   async function loadOverview() {
     try {
