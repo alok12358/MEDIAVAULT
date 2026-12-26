@@ -289,14 +289,6 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (tabName === 'stories') {
         const data = await API.getStories(username);
         if (version !== viewerVersion) return;
-        if (data.isPrivate || data.isRestricted) {
-          showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
-          return;
-        }
-        if (data.requiresLogin) {
-          showTabInfoState('stories', data.message || 'Stories require an Instagram login session.');
-          return;
-        }
         renderStories(data.stories || [], data.message);
       } else if (tabName === 'highlights') {
         const data = await API.getHighlights(username);
@@ -313,6 +305,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (err) {
       if (version !== viewerVersion) return;
+      if (tabName === 'stories') {
+        loadedTabs.delete(tabName);
+        renderStories([], err.message || 'Stories are temporarily unavailable.');
+        return;
+      }
       const emptyEl = document.getElementById(`${tabName}-empty`);
       if (emptyEl) emptyEl.classList.remove('hidden');
     }
@@ -392,21 +389,34 @@ document.addEventListener('DOMContentLoaded', () => {
     grid.innerHTML = '';
     if (!stories.length) {
       empty.classList.remove('hidden');
-      if (message) {
-        empty.innerHTML = `<div style="text-align:center;padding:24px;"><div style="font-size:36px;margin-bottom:8px">📖</div><div style="font-size:13px;color:var(--text-muted);line-height:1.6">${message}</div><div style="margin-top:12px"><a href="/instagram-story-downloader?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open Stories Page ↗</a></div></div>`;
-      }
+      const link = document.createElement('a');
+      link.href = '/instagram-story-downloader?u=' + encodeURIComponent(currentProfile?.username || '');
+      link.className = 'btn btn-secondary btn-sm';
+      link.textContent = 'Open Story viewer';
+      const note = document.createElement('p');
+      note.textContent = message || 'No active Stories were found.';
+      empty.replaceChildren(note,link);
       return;
     }
     empty.classList.add('hidden');
     stories.forEach((story, i) => {
       const div = document.createElement('div');
       div.style.cssText = 'cursor:pointer;text-align:center;flex-shrink:0;width:100px';
-      div.innerHTML = `
-        <div class="highlight-ring" style="width:80px;height:80px;margin:0 auto 8px">
-          <img src="${story.thumbnailUrl || story.url}" alt="Story ${i + 1}" class="highlight-cover" onerror="this.src=''" loading="lazy" />
-        </div>
-        <div style="font-size:11px;color:var(--text-muted)">${story.isVideo ? '🎥' : '📷'} Story ${i + 1}</div>
-      `;
+      const cover = document.createElement('img');
+      cover.alt = story.isVideo ? 'Video' : 'Photo';
+      cover.className = 'highlight-cover';
+      cover.loading = 'lazy';
+      if (story.thumbnailUrl) cover.src = story.thumbnailUrl;
+      else cover.hidden = true;
+      const ring = document.createElement('div');
+      ring.className = 'highlight-ring';
+      ring.style.cssText = 'width:80px;height:80px;margin:0 auto 8px';
+      ring.appendChild(cover);
+      if (!story.thumbnailUrl) ring.textContent = '▶';
+      div.append(ring, 'Story ' + (i + 1));
+      div.tabIndex = 0;
+      div.setAttribute('role','link');
+      div.addEventListener('keydown', event => { if (event.key === 'Enter') div.click(); });
       div.addEventListener('click', () => openStoryViewer(stories, i));
       grid.appendChild(div);
     });
@@ -484,8 +494,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModalFn(); });
 
   function openStoryViewer(stories, startIndex) {
-    const username = usernameInput.value.trim().replace(/^@/, '');
-    window.location.href = `/instagram-story-downloader?u=${username}&idx=${startIndex}`;
+    const username = currentProfile?.username || usernameInput.value.trim().replace(/^@/, '');
+    const params = new URLSearchParams({u:username, focus:stories[startIndex].id});
+    window.location.href = '/instagram-story-downloader?' + params;
   }
 
   // Viewer state helpers

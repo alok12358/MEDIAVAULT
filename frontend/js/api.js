@@ -74,7 +74,8 @@ const API = {
   /**
    * Get stories for a profile
    */
-  getStories: (username) => apiFetch(`/stories/${encodeURIComponent(username)}`),
+  getStories: (username, id = '', signal) =>
+    apiFetch(`/stories/${encodeURIComponent(username)}` + (id ? '?id=' + encodeURIComponent(id) : ''), {signal}),
 
   /**
    * Get highlights list

@@ -136,16 +136,16 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const story = lower.match(/instagram\.com\/stories\/([a-z0-9._]+)(?:\/|$)/);
+    const story = instagramStoryTarget(rawVal);
     const route = /youtube\.com\/shorts\//.test(lower) ? 'youtube-shorts-downloader'
       : /instagram\.com\/p\//.test(lower) ? 'instagram-video-downloader'
       : /facebook\.com\/stories\//.test(lower) ? 'facebook-story-downloader' : null;
-    if (story?.[1] === 'highlights') {
+    if (/^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/stories\/highlights(?:\/|$)/.test(lower)) {
       window.location.href = '/instagram-highlights-downloader';
       return;
     }
     if (story) {
-      window.location.href = '/instagram-story-downloader?u=' + encodeURIComponent(story[1]);
+      window.location.href = '/instagram-story-downloader?u=' + encodeURIComponent(story.username) + (story.id ? '&id=' + story.id : '');
       return;
     }
     if (route) {

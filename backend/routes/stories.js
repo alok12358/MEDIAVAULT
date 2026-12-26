@@ -1,62 +1,79 @@
 const express = require('express');
-const router = express.Router();
-const freeScraper = require('../services/freeInstagramScraper');
+const axios = require('axios');
+const { pipeline } = require('node:stream/promises');
+const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
 const instagramAPI = require('../services/instagramAPI');
-const { cacheMiddleware } = require('../middleware/cache');
-const { anonLimiter } = require('../middleware/rateLimit');
+const { createCatalog, publicResponse, validHandle, validId, mediaUrl } = require('../services/storyCatalog');
 
-/**
- * GET /api/stories/:username
- * Returns active stories with 100% Free Scraper (anonymous viewer)
- */
-router.get('/:username', anonLimiter, async (req, res) => {
-  const { username } = req.params;
-  const cleanUsername = username.replace(/^@/, '').trim();
+const router = express.Router();
+const lookup = createCatalog(instagramAPI.getStories);
 
-  // Method 1: Free Scraper
+router.param('username', (req,res,next,value) => {
+  res.set('Cache-Control','private, no-store');
+  const name = value.trim().replace(/^@/,'').toLowerCase();
+  if (!validHandle(name)) return res.status(400).json({error:'Enter a valid Instagram username.'});
+  req.storyUser = name;
+  next();
+});
+
+router.get('/:username',anonLimiter,async (req,res) => {
+  const { id } = req.query;
+  if (id !== undefined && !validId(id)) return res.status(400).json({error:'Invalid Instagram Story ID.'});
+  const value = await lookup(req.storyUser);
+  const data = publicResponse(req.storyUser,value,id);
+  if (['unavailable','unconfigured','busy'].includes(data.status)) {
+    return res.status(503).json({...data,error:data.message});
+  }
+  res.json(data);
+});
+
+// Serve the exact media selected from the public catalog, never a client-provided URL.
+router.get('/:username/media/:id', (req,res,next) =>
+  (req.query.download === '1' ? downloadLimiter : anonLimiter)(req,res,next), async (req,res) => {
+  const {id} = req.params;
+  if (!validId(id)) return res.sendStatus(400);
+  const range = req.headers.range;
+  if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) return res.sendStatus(416);
+  const value = await lookup(req.storyUser);
+  if (res.destroyed) return;
+  const item = value.stories.find(s => s.id === id);
+  const preview = req.query.preview === '1';
+  const url = item && mediaUrl(preview ? item.thumbnailUrl : item.url);
+  if (!url) return res.status(410).json({error:'This Story is no longer available. Refresh the list.'});
+  const controller = new AbortController();
+  res.once('close', () => controller.abort());
   try {
-    const freeRes = await freeScraper.scrapeStories(cleanUsername);
-    if (freeRes.success) {
-      // Pass through ALL fields including requiresLogin, message, isPrivate, isRestricted
-      return res.json({
-        success: true,
-        stories: freeRes.stories || [],
-        count: (freeRes.stories || []).length,
-        requiresLogin: freeRes.requiresLogin || false,
-        isPrivate: freeRes.isPrivate || false,
-        isRestricted: freeRes.isRestricted || false,
-        message: freeRes.message || ''
-      });
+    const source = await axios.get(url,{
+      signal:controller.signal, responseType:'stream', maxRedirects:0, timeout:15000,
+      headers:{'Accept-Encoding':'identity', ...(range ? {Range:range} : {})},
+      validateStatus:status => status === 200 || status === 206 || status === 416,
+    });
+    const type = source.headers['content-type']?.split(';')[0].trim().toLowerCase();
+    const ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif','video/mp4':'mp4'}[type];
+    if (source.status === 416) {
+      source.data.destroy();
+      if (source.headers['content-range']) res.set('Content-Range',source.headers['content-range']);
+      return res.sendStatus(416);
     }
-  } catch (err) {
-    console.warn('[Stories] Free scraper failed:', err.message);
+    if (!ext || (item.isVideo && !preview) !== (ext === 'mp4') ||
+        (source.status === 206 && !source.headers['content-range'])) {
+      source.data.destroy();
+      return res.status(502).json({error:'The Story file could not be verified.'});
+    }
+    res.status(source.status).set('Content-Type',type);
+    for (const header of ['accept-ranges','content-range','content-length']) {
+      if (source.headers[header]) res.set(header,source.headers[header]);
+    }
+    if (req.query.download === '1') {
+      res.set('Content-Disposition',`attachment; filename="${req.storyUser}_story_${id}.${ext}"`);
+    }
+    await pipeline(source.data,res);
+  } catch (error) {
+    error.response?.data?.destroy?.();
+    if (res.destroyed) return;
+    if (res.headersSent) return res.destroy();
+    return res.status(502).json({error:'The Story file is unavailable. Refresh the list.'});
   }
-
-  // Method 2: Fallback to instagramAPI
-  const result = await instagramAPI.getStories(cleanUsername);
-
-  if (!result.success) {
-    return res.status(result.code || 500).json({ error: result.error });
-  }
-
-  const items = Array.isArray(result.data) ? result.data
-              : (result.data?.items || result.data?.reels || []);
-
-  const stories = items.map((item) => ({
-    id:           String(item.id || item.pk),
-    type:         item.media_type === 2 ? 'video' : 'image',
-    url:          item.video_versions?.[0]?.url
-                  || item.image_versions2?.candidates?.[0]?.url
-                  || item.display_url || '',
-    thumbnailUrl: item.image_versions2?.candidates?.[0]?.url
-                  || item.display_url || '',
-    timestamp:    item.taken_at || item.device_timestamp,
-    expiresAt:    item.expiring_at,
-    duration:     item.video_duration || null,
-    isVideo:      item.media_type === 2,
-  }));
-
-  res.json({ success: true, stories, count: stories.length });
 });
 
 module.exports = router;

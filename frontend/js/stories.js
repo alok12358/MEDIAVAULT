@@ -1,257 +1,213 @@
-/* stories.js — Story viewer with fullscreen slideshow */
+// Public Instagram Stories. Only catalog-backed, same-origin media URLs are used.
 document.addEventListener('DOMContentLoaded', () => {
-  const usernameInput = document.getElementById('story-username-input') || document.getElementById('stories-username-input');
-  const loadBtn       = document.getElementById('load-stories-btn') || document.getElementById('get-stories-btn');
-  const loadingDiv    = document.getElementById('stories-loading');
-  const wrapDiv       = document.getElementById('stories-wrap') || document.getElementById('stories-result');
-  const storiesList   = document.getElementById('stories-list') || document.getElementById('stories-container');
-  const storiesCount  = document.getElementById('stories-count');
-  const errorDiv      = document.getElementById('stories-error');
-  const errorMsg      = document.getElementById('stories-error-msg');
-  const initialDiv    = document.getElementById('stories-initial');
+  const el = id => document.getElementById(id);
+  const input = el('stories-username-input');
+  const submit = el('get-stories-btn');
+  const viewer = el('story-fullscreen');
+  const list = el('stories-container');
+  const image = el('sv-img');
+  const video = el('sv-video');
+  const save = el('sv-download');
+  const retry = el('story-retry');
+  const open = el('story-open');
+  let stories = [], current = 0, username = '', timer, request, renderId = 0;
+  if (!input || !submit || !viewer) return;
 
-  // Fullscreen
-  const fullscreen    = document.getElementById('story-fullscreen');
-  const progressBar   = document.getElementById('story-progress-bar');
-  const svUsername    = document.getElementById('sv-username');
-  const svTime        = document.getElementById('sv-time');
-  const svImg         = document.getElementById('sv-img');
-  const svVideo       = document.getElementById('sv-video');
-  const svPrev        = document.getElementById('sv-prev');
-  const svNext        = document.getElementById('sv-next');
-  const svClose       = document.getElementById('sv-close');
-  const svDownload    = document.getElementById('sv-download');
-
-  let stories = [];
-  let currentIndex = 0;
-  let progressTimer = null;
-  let currentUsername = '';
-
-  // ─── Load from URL ──────────────────────────────────────────
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('u') && usernameInput) {
-    usernameInput.value = params.get('u');
-    loadStories(params.get('u'));
+  function state(name) {
+    for (const role of ['result','loading','error']) el('stories-' + role).classList.toggle('hidden',role !== name);
+    submit.disabled = name === 'loading';
+    submit.classList.toggle('loading',submit.disabled);
+    input.setAttribute('aria-busy',String(submit.disabled));
   }
 
-  if (loadBtn) {
-    loadBtn.addEventListener('click', () => {
-      if (!usernameInput) return;
-      const val = usernameInput.value.trim().replace(/^@/, '');
-      if (!val) return;
-      currentUsername = val;
-      history.replaceState({}, '', `${window.location.pathname}?u=${encodeURIComponent(val)}`);
-      loadStories(val);
-    });
+  function message(text, target, canRetry) {
+    el('stories-error-msg').textContent = text;
+    retry.hidden = !canRetry;
+    open.hidden = !target;
+    if (target) open.href = 'https://www.instagram.com/stories/' + target.username + '/' + (target.id ? target.id + '/' : '');
+    state('error');
   }
 
-  if (usernameInput) {
-    usernameInput.addEventListener('keydown', e => { if (e.key === 'Enter' && loadBtn) loadBtn.click(); });
-  }
-
-  async function loadStories(username) {
-    currentUsername = username;
-    setState('loading');
+  async function lookup(target, focus, idx) {
+    request?.abort();
+    resetViewer();
+    list.replaceChildren();
+    stories = [];
+    if (!target) return message('Enter an Instagram username, profile URL or a link like instagram.com/stories/name/123/.',null,false);
+    const {username:name, id} = target;
+    const params = new URLSearchParams({u:name});
+    if (id) params.set('id',id);
+    history.replaceState({},'',location.pathname + '?' + params);
+    username = name;
+    const active = new AbortController();
+    request = active;
+    state('loading');
     try {
-      const data = await API.getStories(username);
-      stories = data.stories || [];
-
-      if (data.requiresLogin) {
-        setState('error');
-        errorMsg.textContent = data.isPrivate ? 'Stories from private accounts are unavailable.' :
-          'Instagram has restricted access to these Stories. Try another public account or open the Story on Instagram.';
-        return;
-      }
-
+      const response = await API.getStories(name,id,active.signal);
+      if (active.signal.aborted) return;
+      stories = (response.stories || []).filter(s => /^\d+$/.test(s.id) &&
+        s.url === `/api/stories/${name}/media/${s.id}` && (!id || id === s.id));
       if (!stories.length) {
-        setState('error');
-        errorMsg.textContent = data.message || 'No active stories found for this profile. They may be private or have no stories right now.';
-        return;
+        return message(response.message || 'No active public Stories found.',target,
+          !response.isPrivate && !response.isRestricted);
       }
-
-      document.getElementById('stories-profile-username').textContent = '@' + username;
-      document.getElementById('stories-avatar').hidden = true;
-      renderStoriesGrid(stories, username);
-      setState('content');
-      if (storiesCount) storiesCount.textContent = `${stories.length} ${stories.length === 1 ? 'story' : 'stories'} found`;
-
-      // Auto-open if idx param
-      const idxParam = params.get('idx');
-      if (idxParam !== null) {
-        openStory(stories, parseInt(idxParam) || 0, username);
-      }
-
+      el('stories-profile-username').textContent = '@' + name;
+      el('stories-count').textContent = stories.length + (stories.length === 1 ? ' Story' : ' Stories');
+      renderCards();
+      state('result');
+      const index = id || focus ? stories.findIndex(s => s.id === (id || focus)) : idx;
+      if (Number.isInteger(index) && stories[index]) show(index);
     } catch (err) {
-      setState('error');
-      if (errorMsg) errorMsg.textContent = err.message || 'Failed to load stories.';
+      if (!active.signal.aborted) message(err.message || 'Could not check this account. Please retry.',target,true);
     }
   }
 
-  function renderStoriesGrid(stories, username) {
-    if (!storiesList) return;
-    storiesList.innerHTML = '';
-    stories.forEach((story, i) => {
-      const card = document.createElement('div');
-      card.className = 'story-card animate-fadeInUp';
-      card.style.animationDelay = `${i * 0.04}s`;
-      card.setAttribute('role', 'button');
-      card.setAttribute('tabindex', '0');
-      card.setAttribute('aria-label', `Story ${i+1}: ${story.isVideo ? 'video' : 'image'}`);
-
-      card.innerHTML = `
-        <div class="story-thumb">
-          <img src="${story.thumbnailUrl || story.url || ''}" alt="Story ${i+1}"
-            loading="lazy"
-            onerror="this.style.display='none'"
-            style="transition:transform var(--transition-slow)"
-          />
-          <div class="story-thumb-badge">${story.isVideo ? '🎥' : '📷'}</div>
-        </div>
-        <div class="story-card-footer">
-          <div style="font-size:11px;color:var(--text-muted)">Story ${i+1} of ${stories.length}</div>
-          <div style="display:flex;gap:6px">
-            <button class="btn btn-primary btn-sm" style="flex:1;font-size:11px" data-view="${i}">▶ View</button>
-            <button class="btn btn-ghost btn-sm" style="font-size:11px" aria-label="Download story ${i+1}" data-dl="${i}">⬇️</button>
-          </div>
-        </div>
-      `;
-
-      card.querySelector('[data-view]').addEventListener('click', (e) => {
-        e.stopPropagation();
-        openStory(stories, i, username);
-      });
-      card.querySelector('[data-dl]').addEventListener('click', (e) => {
-        e.stopPropagation();
-        DownloadManager.download(story.url, `${username}_story_${i+1}.${story.isVideo ? 'mp4' : 'jpg'}`, { type: 'story', username });
-      });
-
-      card.addEventListener('click', () => openStory(stories, i, username));
-      card.addEventListener('keydown', (e) => { if (e.target === card && e.key === 'Enter') openStory(stories, i, username); });
-      storiesList.appendChild(card);
-    });
+  function start() {
+    const target = instagramStoryTarget(input.value);
+    if (target && !target.id) input.value = '@' + target.username;
+    lookup(target);
   }
+  submit.addEventListener('click',start);
+  retry.addEventListener('click',start);
+  input.addEventListener('keydown',event => { if (event.key === 'Enter' && !submit.disabled) start(); });
+  input.addEventListener('input',() => {
+    request?.abort();
+    stories = [];
+    list.replaceChildren();
+    state('initial');
+    if (location.search) history.replaceState({},'',location.pathname);
+  });
 
-  // ─── Fullscreen Story Viewer ─────────────────────────────────
-  function openStory(storyList, index, username) {
-    stories = storyList;
-    currentIndex = index;
-    currentUsername = username;
-
-    if (!fullscreen.open) fullscreen.showModal();
-    svUsername.textContent = `@${username}`;
-
-    fullscreen.classList.add('open');
-    document.body.style.overflow = 'hidden';
-    renderCurrentStory();
-  }
-
-  function renderCurrentStory() {
-    clearProgress();
-    const story = stories[currentIndex];
-    if (!story) return closeStoryViewer();
-
-    svTime.textContent = story.timestamp ? `🕐 ${formatDate(story.timestamp)}` : '';
-
-    renderProgressBars();
-    // Media
-    svImg.classList.add('hidden');
-    svVideo.classList.add('hidden');
-
-    if (story.isVideo && story.url) {
-      svVideo.src = story.url;
-      svVideo.load();
-      svVideo.play().catch(() => {});
-      svVideo.classList.remove('hidden');
-      svDownload.onclick = () => DownloadManager.download(story.url, `${currentUsername}_story_${currentIndex+1}.${story.isVideo ? 'mp4' : 'jpg'}`, { type: 'story', username: currentUsername });
-      svVideo.ontimeupdate = () => {
-        const bar = progressBar.querySelectorAll('.story-progress-fill')[currentIndex];
-        if (bar && svVideo.duration) bar.style.width = (100 * svVideo.currentTime / svVideo.duration) + '%';
-      };
-      svVideo.onended = () => svNext.click();
-    } else {
-      svImg.src = story.url || story.thumbnailUrl;
-      svImg.classList.remove('hidden');
-      svDownload.onclick = () => DownloadManager.download(story.url, `${currentUsername}_story_${currentIndex+1}.${story.isVideo ? 'mp4' : 'jpg'}`, { type: 'story', username: currentUsername });
-      startProgress(5);
-    }
-  }
-
-  function renderProgressBars() {
-    progressBar.innerHTML = '';
-    stories.forEach((_, i) => {
-      const seg = document.createElement('div');
-      seg.className = 'story-progress-segment';
-      const fill = document.createElement('div');
-      fill.className = 'story-progress-fill';
-      if (i < currentIndex) fill.classList.add('done');
-      seg.appendChild(fill);
-      progressBar.appendChild(seg);
-    });
-  }
-
-  function startProgress(duration) {
-    const fills = progressBar.querySelectorAll('.story-progress-fill');
-    const fill  = fills[currentIndex];
-    if (!fill) return;
-
-    fill.style.transition = 'none';
-    fill.style.width = '0%';
-    requestAnimationFrame(() => {
-      fill.style.transition = `width ${duration}s linear`;
-      fill.style.width = '100%';
-    });
-
-    progressTimer = setTimeout(() => {
-      if (currentIndex < stories.length - 1) {
-        currentIndex++;
-        renderCurrentStory();
-      } else {
-        closeStoryViewer();
+  function renderCards() {
+    for (const [index,story] of stories.entries()) {
+      const card = document.createElement('article');
+      card.className = 'story-card';
+      const view = document.createElement('button');
+      view.type = 'button';
+      view.className = 'story-thumb';
+      view.setAttribute('aria-label','View Story ' + (index + 1));
+      const badge = document.createElement('span');
+      badge.textContent = (story.isVideo ? '▶ Video' : 'Photo') + ' · ' + (index + 1);
+      if (story.thumbnailUrl) {
+        const thumb = document.createElement('img');
+        thumb.loading = 'lazy';
+        thumb.alt = '';
+        thumb.onerror = () => { thumb.hidden = true; };
+        thumb.src = story.url + '?preview=1';
+        view.append(thumb);
       }
-    }, duration * 1000);
+      view.append(badge);
+      view.addEventListener('click',() => show(index));
+      const download = document.createElement('a');
+      download.className = 'story-save';
+      download.textContent = 'Download ↓';
+      download.href = story.url + '?download=1';
+      download.target = 'story-transfer';
+      download.setAttribute('aria-label','Download Story ' + (index + 1));
+      card.append(view,download);
+      list.append(card);
+    }
   }
 
-  function clearProgress() {
-    if (progressTimer) { clearTimeout(progressTimer); progressTimer = null; }
-    svVideo.pause();
-    svVideo.ontimeupdate = svVideo.onended = null;
-    svVideo.removeAttribute('src');
-    svVideo.load();
+  function clearMedia() {
+    renderId++;
+    clearTimeout(timer);
+    image.onload = image.onerror = null;
+    video.ontimeupdate = video.onended = video.onerror = null;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    image.removeAttribute('src');
+    image.classList.add('hidden');
+    video.classList.add('hidden');
+    save.removeAttribute('href');
   }
 
-  function closeStoryViewer() {
-    clearProgress();
-    fullscreen.close();
-    fullscreen.classList.remove('open');
+  function resetViewer() {
+    if (!viewer.open) return;
+    clearMedia();
+    viewer.close();
     document.body.style.overflow = '';
   }
 
-  fullscreen.addEventListener('cancel', closeStoryViewer);
-  if (svPrev) svPrev.addEventListener('click', () => {
-    if (currentIndex > 0) { currentIndex--; renderCurrentStory(); }
+  function show(index) {
+    const story = stories[index];
+    if (!story) return resetViewer();
+    clearMedia();
+    const version = renderId;
+    current = index;
+    if (!viewer.open) viewer.showModal();
+    document.body.style.overflow = 'hidden';
+    el('sv-username').textContent = '@' + username;
+    el('sv-time').textContent = story.timestamp ? formatDate(story.timestamp) : '';
+    el('sv-prev').disabled = current === 0;
+    el('sv-next').textContent = current === stories.length - 1 ? 'Done' : 'Next';
+    const bar = el('story-progress-bar');
+    bar.replaceChildren();
+    let active;
+    stories.forEach((_,i) => {
+      const segment = document.createElement('div');
+      segment.className = 'story-progress-segment';
+      const fill = document.createElement('div');
+      fill.className = 'story-progress-fill' + (i < index ? ' done' : '');
+      if (i === index) active = fill;
+      segment.append(fill);
+      bar.append(segment);
+    });
+    const notice = el('story-media-error');
+    notice.hidden = true;
+    save.href = story.url + '?download=1';
+    const fail = () => {
+      if (version !== renderId) return;
+      clearTimeout(timer);
+      notice.hidden = false;
+    };
+    const next = () => { if (version === renderId) show(index + 1); };
+    if (story.isVideo) {
+      video.classList.remove('hidden');
+      video.onerror = fail;
+      video.ontimeupdate = () => { if (video.duration) active.style.width = (100*video.currentTime/video.duration) + '%'; };
+      video.onended = next;
+      video.src = story.url;
+      video.play().catch(() => {}); // Mobile users can start playback with the native controls.
+    } else {
+      image.classList.remove('hidden');
+      image.onerror = fail;
+      image.onload = () => {
+        if (version !== renderId) return;
+        active.style.transition = 'width 6s linear';
+        active.style.width = '100%';
+        timer = setTimeout(next,6000);
+      };
+      image.src = story.url;
+    }
+  }
+
+  el('story-transfer').addEventListener('load',event => {
+    const doc = event.currentTarget.contentDocument;
+    if (!doc || doc.URL === 'about:blank') return;
+    if (viewer.open) el('story-media-error').hidden = false;
+    else showToast('Download failed. Refresh the Stories and try again.','error');
   });
-  if (svNext) svNext.addEventListener('click', () => {
-    if (currentIndex < stories.length - 1) { currentIndex++; renderCurrentStory(); }
-    else closeStoryViewer();
-  });
-  if (svClose) svClose.addEventListener('click', closeStoryViewer);
-  document.addEventListener('keydown', (e) => {
-    if (!fullscreen || !fullscreen.classList.contains('open')) return;
-    if (e.key === 'ArrowLeft')  { if (currentIndex > 0) { currentIndex--; renderCurrentStory(); } }
-    if (e.key === 'ArrowRight') { if (currentIndex < stories.length-1) { currentIndex++; renderCurrentStory(); } else closeStoryViewer(); }
-    if (e.key === 'Escape')     closeStoryViewer();
+  el('sv-prev').addEventListener('click',() => { if (current > 0) show(current-1); });
+  el('sv-next').addEventListener('click',() => show(current+1));
+  el('sv-close').addEventListener('click',resetViewer);
+  viewer.addEventListener('cancel',event => {event.preventDefault(); resetViewer();});
+  viewer.addEventListener('keydown',event => {
+    if (event.target === video) return;
+    if (event.key === 'ArrowLeft') el('sv-prev').click();
+    if (event.key === 'ArrowRight') el('sv-next').click();
   });
 
-  function setState(state) {
-    if (loadingDiv) loadingDiv.classList.toggle('hidden', state !== 'loading');
-    if (wrapDiv)    wrapDiv.classList.toggle('hidden', state !== 'content');
-    if (errorDiv)   errorDiv.classList.toggle('hidden', state !== 'error');
-    if (initialDiv) initialDiv.classList.toggle('hidden', state !== 'initial');
-    if (loadBtn) {
-      loadBtn.classList.toggle('loading', state === 'loading');
-      loadBtn.disabled = state === 'loading';
-    }
-    if (state === 'loading' && initialDiv) initialDiv.classList.add('hidden');
+  state('initial');
+  const params = new URLSearchParams(location.search);
+  const raw = params.get('u') || params.get('url');
+  if (raw) {
+    const target = instagramStoryTarget(raw);
+    const id = params.get('id');
+    if (id && (!/^\d{1,30}$/.test(id) || !target)) return message('Invalid Story link.',null,false);
+    if (id) target.id = id;
+    input.value = target?.id ? `https://www.instagram.com/stories/${target.username}/${target.id}/` : raw;
+    lookup(target,params.get('focus'),params.has('idx') ? Number(params.get('idx')) : null);
   }
-  setState('initial');
 });

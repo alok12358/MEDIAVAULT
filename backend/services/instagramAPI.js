@@ -276,11 +276,40 @@ async function getReelTitle(url, type = 'reel') {
 }
 
 async function getStories(username) {
-  const userId = await resolveUserId(username);
-  if (!userId) {
-    return { success: false, error: 'Could not resolve user ID for this username.', code: 404 };
+  // Use the subscribed public data source only. Visitor logins and server browser
+  // sessions must never be used to publish private or Close Friends content.
+  const {blocked, validHandle, validId} = require('./storyCatalog');
+  const fail = reason => ({success:false, reason});
+  if (!validHandle(username)) return fail('missing');
+  if (!config.RAPIDAPI_KEY || /^your_/i.test(config.RAPIDAPI_KEY)) return fail('unconfigured');
+  const api = API_POOL.find(entry => entry.endpoints.stories);
+  const read = async (feature, value) => {
+    const endpoint = api.endpoints[feature];
+    const response = await axios.get(`https://${api.host}/${endpoint.path}`, {
+      params:endpoint.params(value), maxRedirects:0, timeout:7500, maxContentLength:5*1024*1024,
+      headers:{'x-rapidapi-key':config.RAPIDAPI_KEY, 'x-rapidapi-host':api.host},
+      responseType:'text',
+    });
+    // Instagram IDs exceed Number.MAX_SAFE_INTEGER. Keep their original digits.
+    return typeof response.data === 'string' ?
+      JSON.parse(response.data.replace(/("(?:id|pk|media_id|user_id)"\s*:\s*)(\d{16,})(?=\s*[,}])/g,'$1"$2"')) : response.data;
+  };
+  try {
+    const info = await read('profile',username);
+    const profile = info?.user_data || info?.User || info?.user || info?.data?.user || info?.data || info;
+    const reason = blocked(info) || blocked(profile);
+    if (reason) return fail(reason);
+    const userId = String(profile?.pk || profile?.id || profile?.user_id || '');
+    if (!validId(userId) || profile.username?.toLowerCase() !== username.toLowerCase() ||
+        ![false,0,'0','false'].includes(profile.is_private ?? profile.isPrivate)) return fail('unavailable');
+    return {success:true, data:await read('stories',userId)};
+  } catch (error) {
+    const status = error.response?.status;
+    if (status === 404) return fail('missing');
+    if (status === 429) return fail('busy');
+    if (status === 401 || status === 403) return fail('unconfigured');
+    return fail('unavailable');
   }
-  return withFallback('stories', username, userId);
 }
 
 async function getHighlights(username) {
