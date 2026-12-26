@@ -224,7 +224,7 @@ async function probeContentLength(url, proxy = null) {
  * Uses consistent chunk size (default 2 MB) to prevent overwhelming slow proxies like WARP.
  * A 1-chunk sliding window lookahead keeps network saturation continuous with strictly bounded memory (~4 MB).
  */
-async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abortSignal, label = 'STREAM') {
+async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abortSignal, label = 'STREAM', onFirstChunk) {
   let offset = 0;
   let chunkIndex = 0;
 
@@ -233,7 +233,9 @@ async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abo
   const effectiveChunkSize = chunkSize || DEFAULT_CHUNK_SIZE;
 
   function getChunkRange(currentOffset) {
-    const end = Math.min(currentOffset + effectiveChunkSize - 1, totalSize - 1);
+    // Start playback or the browser transfer without waiting on a full 2 MiB.
+    const size = currentOffset ? effectiveChunkSize : Math.min(effectiveChunkSize, 256 * 1024);
+    const end = Math.min(currentOffset + size - 1, totalSize - 1);
     return { end, size: end - currentOffset + 1 };
   }
 
@@ -293,6 +295,10 @@ async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abo
       const { data, error } = await pending.shift();
       if (abortSignal.aborted) return;
       if (error) throw error;
+      if (onFirstChunk) {
+        onFirstChunk();
+        onFirstChunk = null;
+      }
       if (!socket.write(data) && !abortSignal.aborted) {
         await new Promise(resolve => {
           function resume() {
@@ -344,7 +350,7 @@ function streamWithRangeMux(opts) {
       return reject(new Error('Missing required parameters for streamWithRangeMux'));
     }
 
-    const proxy = getActiveProxy();
+    const proxy = opts.proxy === undefined ? getActiveProxy() : opts.proxy;
     const abortController = new AbortController();
     let isCleanedUp = false;
     let ffmpegProc = null;
@@ -354,10 +360,10 @@ function streamWithRangeMux(opts) {
     let firstByteTimer = null;
 
     // 1. Resolve content lengths
-    const vClen = opts.videoClen || parseInt(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10);
+    const vClen = Number(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || opts.videoClen);
     const aClen = audioUrl ? (opts.audioClen || parseInt(audioUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10)) : null;
 
-    if (!vClen || (audioUrl && !aClen)) {
+    if (!Number.isSafeInteger(vClen) || vClen <= 0 || (audioUrl && !aClen)) {
       return reject(new Error('Could not parse clen for video or audio stream'));
     }
 
@@ -384,6 +390,7 @@ function streamWithRangeMux(opts) {
     // Client abort handler
     const onClientClose = () => {
       cleanup();
+      if (!res.writableEnded) resolve({ cancelled: true });
     };
     res.on('close', onClientClose);
 
@@ -414,6 +421,23 @@ function streamWithRangeMux(opts) {
     }
 
     try {
+      // A complete MP4 needs neither the local HTTP bridge nor an FFmpeg child.
+      // Delay headers until the first validated range so the fallback can still run.
+      if (opts.progressive && !audioUrl) {
+        firstByteTimer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Progressive first-byte timeout'));
+        }, firstByteTimeoutMs);
+        await streamRangeToSocket(videoUrl, vClen, res, chunkSize, proxy, abortController.signal, 'MP4', () => {
+          clearTimeout(firstByteTimer);
+          res.setHeader('Content-Length', vClen);
+          sendClientHeadersOnce();
+        });
+        cleanup();
+        res.removeListener('close', onClientClose);
+        return resolve({ bytesSent: res.writableEnded ? vClen : 0 });
+      }
+
       // 2. Setup ephemeral HTTP server on localhost
       ephemeralServer = http.createServer(async (req, clientRes) => {
         try {
@@ -527,7 +551,7 @@ function streamWithRangeMux(opts) {
     } catch (setupErr) {
       cleanup();
       res.removeListener('close', onClientClose);
-      if (!headersSentToClient && !res.headersSent) reject(setupErr);
+      reject(setupErr);
     }
   });
 }

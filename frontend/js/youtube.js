@@ -17,6 +17,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let currentVideo    = null;
   let selectedQuality = null;
+  const kindButtons = Array.from(document.querySelectorAll?.('[data-kind]') || []);
+  const formatPanel = document.getElementById('mv-formats');
+  const imagePanel = document.getElementById('mv-images');
   let playerOpen      = false;
 
   /* ── Auto-fill from URL param ── */
@@ -76,6 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dlBtn.style.pointerEvents = 'none';
       dlBtn.style.opacity = '0.6';
       dlBtn.removeAttribute('href');
+      dlBtn.setAttribute('aria-disabled', 'true');
       dlBtn.textContent = 'Choose a format';
     }
 
@@ -131,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ── Duration badge ── */
     const badge = document.getElementById('yt-duration-badge');
-    if (badge) badge.textContent = video.durationFmt || '';
+    if (badge) badge.textContent = video.durationFmt === 'Full Video' ? '' : video.durationFmt;
 
     /* ── Live Player setup ── */
     setupPlayer(videoId, video.isLive);
@@ -170,6 +174,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ── Quality Grid ── */
     buildQualityGrid(video.qualities || [], video);
+    for (const button of kindButtons) {
+      const kind = button.dataset.kind;
+      button.disabled = kind !== 'image' && !video.qualities.some(q => (q.type === 'audio' ? 'audio' : 'video') === kind);
+    }
+    if (kindButtons.length) switchKind(kindButtons.find(b => !b.disabled).dataset.kind);
 
     /* ── History ── */
     loadHistory();
@@ -291,6 +300,24 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ════════════════════════════════════════════════════════════
      QUALITY GRID
   ════════════════════════════════════════════════════════════ */
+  function switchKind(kind) {
+    for (const button of kindButtons) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
+    formatPanel.hidden = kind === 'image';
+    imagePanel.hidden = kind !== 'image';
+    if (kind === 'image') return;
+    const grid = document.getElementById('quality-grid');
+    const options = Array.from(grid.children);
+    const audio = kind === 'audio';
+    document.getElementById('format-caption').textContent = audio ? 'Audio format' : 'Video quality';
+    document.getElementById('format-hint').textContent = audio
+      ? 'MP3 conversion can take a little longer.' : 'Quality depends on the original video. Smaller files usually save faster.';
+    for (const option of options) option.hidden = option.getAttribute('data-format') !== kind;
+    const visible = options.filter(option => !option.hidden);
+    const selected = visible.find(option => option.getAttribute('data-selected') === 'yes');
+    (selected || visible.find(option => /720/.test(option.textContent)) || visible[0])?.click();
+  }
+  kindButtons.forEach(button => button.addEventListener('click', () => switchKind(button.dataset.kind)));
+
   function buildQualityGrid(qualities, video) {
     const grid = document.getElementById('quality-grid');
     if (!grid) return;
@@ -308,18 +335,19 @@ document.addEventListener('DOMContentLoaded', () => {
       const isAudio = q.type === 'audio';
       const btn = document.createElement('button');
       btn.className = 'quality-btn';
+      btn.setAttribute('data-format', isAudio ? 'audio' : 'video');
       btn.setAttribute('aria-pressed', 'false');
       const name = document.createElement('strong');
       name.textContent = isAudio ? 'MP3' : (q.label || 'Video').replace(/\s*\(Instant\)/gi, '');
       const detail = document.createElement('small');
-      detail.textContent = isAudio ? 'Audio only' : (q.size ? '~' + q.size : 'Video + audio');
+      detail.textContent = isAudio ? 'Audio only' : q.size ? '~' + q.size : /4K|1440|2160/.test(q.label) ? 'MKV' : 'MP4';
       btn.append(name, detail);
       btn.addEventListener('click', () => selectQuality(btn, q, grid));
       grid.appendChild(btn);
     });
 
     const targetBtn = grid.querySelectorAll('.quality-btn')[defaultSelectIdx] || grid.querySelector('.quality-btn');
-    if (targetBtn) {
+    if (targetBtn && !kindButtons.length) {
       targetBtn.click();
     }
   }
@@ -328,6 +356,11 @@ document.addEventListener('DOMContentLoaded', () => {
     grid.querySelectorAll('.quality-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     for (const option of grid.children) option.setAttribute('aria-pressed', String(option === btn));
+    if (kindButtons.length) {
+      for (const option of grid.children) {
+        if (!option.hidden) option.setAttribute('data-selected', option === btn ? 'yes' : 'no');
+      }
+    }
     selectedQuality = q;
 
     const isAudio = q.type === 'audio' || q.formatId === 'mp3_best';
@@ -349,6 +382,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const downloadUrl = `/api/youtube/download?${qs.toString()}`;
 
     if (dlBtn) {
+      dlBtn.setAttribute('aria-disabled', 'false');
       dlBtn.href = downloadUrl;
       dlBtn.setAttribute('download', filename);
       dlBtn.style.pointerEvents = 'auto';
@@ -541,6 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function setState(state) {
     if (loadingDiv) loadingDiv.classList.toggle('hidden', state !== 'loading');
     if (errorDiv)   errorDiv.classList.toggle('hidden',   state !== 'error');
+    document.querySelector?.('.studio')?.classList.toggle('has-result', state === 'result');
     if (resultDiv)  resultDiv.classList.toggle('hidden',  state !== 'result');
     if (getBtn) {
       getBtn.classList.toggle('loading', state === 'loading');

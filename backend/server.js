@@ -738,10 +738,13 @@ app.use((req, res, next) => {
 
 app.use(express.static(path.join(__dirname, '..', 'frontend'), {
   setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.css')) {
+    if (filePath.endsWith('.html')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     } else {
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      // Versioned assets can be reused across tools without another round trip.
+      const versioned = /[?&]v=[0-9.]+(?:&|$)/.test(res.req.originalUrl);
+      const lifetime = versioned ? 86400 : /\.(js|css)$/.test(filePath) ? 0 : 3600;
+      res.setHeader('Cache-Control', 'public, max-age=' + lifetime + ', must-revalidate');
     }
   },
 }));

@@ -4,19 +4,30 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   const searchInput = document.getElementById('main-search-input');
-  const quickInput  = document.getElementById('quick-reel-input');
-  if (!searchInput && !quickInput) return; // Exit if not on home page
+  if (!searchInput) return; // Exit if not on home page
 
-  const tabs        = document.querySelectorAll('.hero-tab, .tab-btn');
   const searchBtn   = document.getElementById('main-search-btn');
   const searchLabel = searchBtn?.querySelector('span');
   const gatherLink  = document.querySelector('.profile-gather-link');
   const recentWrap  = document.getElementById('recent-searches');
-  const quickBtn    = document.getElementById('quick-reel-btn');
-  const quickResult = document.getElementById('quick-result');
-  const quickContent= document.getElementById('quick-result-content');
 
   let searchMode = 'reel';
+
+  const filter = document.getElementById('tool-filter');
+  filter?.addEventListener('input', () => {
+    const words = filter.value.trim().toLowerCase().split(/\s+/);
+    let count = 0;
+    for (const group of document.querySelectorAll('.directory-group')) {
+      let found = false;
+      for (const link of group.querySelectorAll('a')) {
+        const text = [group.querySelector('h3').textContent, link.textContent, link.pathname].join(' ').toLowerCase();
+        link.hidden = !words.every(word => text.includes(word));
+        if (!link.hidden) { found = true; count++; }
+      }
+      group.hidden = !found;
+    }
+    document.getElementById('tool-empty').hidden = count !== 0;
+  });
 
   // ─── Tab Switching ──────────────────────────────────────────
   const placeholders = {
@@ -32,26 +43,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function switchTab(mode) {
     const norm = (mode === 'reels' || mode === 'reel') ? 'reel' : mode;
-    tabs.forEach(t => {
-      const tMode = (t.dataset.mode === 'reels' || t.dataset.mode === 'reel') ? 'reel' : t.dataset.mode;
-      const isTarget = (tMode === norm);
-      t.classList.toggle('active', isTarget);
-      t.setAttribute('aria-selected', String(isTarget));
-    });
     searchMode = norm;
     if (searchLabel) searchLabel.textContent = norm === 'profile' ? 'View Profile' : 'Download';
     if (searchInput) {
       searchInput.placeholder = placeholders[searchMode] || 'Paste media URL...';
     }
   }
-
-  tabs.forEach(tab => {
-    tab.addEventListener('click', (e) => {
-      e.preventDefault();
-      switchTab(tab.dataset.mode);
-      if (searchInput) searchInput.focus();
-    });
-  });
 
   // ─── Smart URL Auto-Detection ───────────────────────────────
   function cleanInput(value) {
@@ -65,7 +62,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (gatherLink) {
       gatherLink.href = '/profile.html?mode=gather' + (username ? '&u=' + encodeURIComponent(username) : '');
     }
-    if (!v) return;
+    if (!v) {
+      searchMode = 'reel';
+      searchInput.placeholder = 'Paste a link or @username';
+      if (searchLabel) searchLabel.textContent = 'Download';
+      return;
+    }
     if (v.startsWith('@') || (username && v.includes('/'))) {
       switchTab('profile');
     } else if (v.includes('youtube.com') || v.includes('youtu.be')) {
@@ -128,9 +130,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Resolve profile links before generic media URLs, including /peter/ and /reel_fan/.
     const username = instagramProfileUsername(rawVal);
-    if (username && (searchMode === 'profile' || rawVal.startsWith('@') || rawVal.includes('/'))) {
+    if (username) {
       RecentSearches.add(username);
       window.location.href = `/profile.html?u=${encodeURIComponent(username)}`;
+      return;
+    }
+
+    const story = lower.match(/instagram\.com\/stories\/([a-z0-9._]+)(?:\/|$)/);
+    const route = /youtube\.com\/shorts\//.test(lower) ? 'youtube-shorts-downloader'
+      : /instagram\.com\/p\//.test(lower) ? 'instagram-video-downloader'
+      : /facebook\.com\/stories\//.test(lower) ? 'facebook-story-downloader' : null;
+    if (story?.[1] === 'highlights') {
+      window.location.href = '/instagram-highlights-downloader';
+      return;
+    }
+    if (story) {
+      window.location.href = '/instagram-story-downloader?u=' + encodeURIComponent(story[1]);
+      return;
+    }
+    if (route) {
+      window.location.href = '/' + route + '?url=' + encodeURIComponent(val);
       return;
     }
 
@@ -193,58 +212,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ─── Quick Reel Downloader (Safely Guarded) ──────────────────
-  if (quickBtn && quickInput) {
-    quickBtn.addEventListener('click', async () => {
-      const url = quickInput.value.trim();
-      if (!url || !url.includes('instagram.com')) {
-        if (typeof showToast === 'function') showToast('Please paste a valid Instagram Reel URL', 'error');
-        return;
-      }
-
-      quickBtn.classList.add('loading');
-      quickBtn.disabled = true;
-
-      try {
-        const data = await API.getReelByUrl(url);
-        const reel = data.reel;
-
-        if (quickContent) {
-          quickContent.innerHTML = `
-            <div style="position:relative; background:#000; border-radius:var(--radius-md) var(--radius-md) 0 0; overflow:hidden; aspect-ratio:9/16; max-height:300px">
-              <img src="${reel.thumbnailUrl || ''}" alt="Reel thumbnail"
-                style="width:100%;height:100%;object-fit:cover; opacity:0.8"
-                onerror="this.style.display='none'"
-              />
-              <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.8),transparent);display:flex;align-items:flex-end;padding:12px">
-                <div>
-                  <div style="font-size:12px;font-weight:600;color:white">@${reel.username || 'unknown'}</div>
-                  <div style="font-size:11px;color:rgba(255,255,255,0.7)">${reel.duration ? formatDuration(reel.duration) : ''}</div>
-                </div>
-              </div>
-              <div style="position:absolute;top:8px;right:8px" class="media-card-badge">🎬 Reel</div>
-            </div>
-            <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn btn-primary btn-sm w-full" id="quick-dl-btn" style="flex:1" onclick="
-                DownloadManager.download('${reel.videoUrl}', 'mediavault_reel_${reel.id}', {type:'reel',username:'${reel.username}'})
-              ">⬇️ Download HD</button>
-              <a href="/instagram-reels-downloader?url=${encodeURIComponent(url)}" class="btn btn-secondary btn-sm" style="flex:1">Full View</a>
-            </div>
-          `;
-        }
-        if (quickResult) quickResult.classList.remove('hidden');
-
-      } catch (err) {
-        if (typeof showToast === 'function') showToast(err.message, 'error');
-      } finally {
-        quickBtn.classList.remove('loading');
-        quickBtn.disabled = false;
-      }
-    });
-
-    quickInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') quickBtn.click(); });
-  }
-
   // ─── FAQ Accordion Interactions ──────────────────────────────
   document.querySelectorAll('.faq-accordion-header').forEach(header => {
     header.addEventListener('click', () => {
@@ -266,46 +233,5 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // ─── Particles ───────────────────────────────────────────────
-  function createParticles() {
-    const container = document.getElementById('particles');
-    if (!container) return;
-    for (let i = 0; i < 12; i++) {
-      const p = document.createElement('div');
-      p.className = 'particle';
-      const size = Math.random() * 6 + 3;
-      p.style.cssText = `
-        width:${size}px; height:${size}px;
-        left:${Math.random() * 100}%;
-        top:${Math.random() * 100}%;
-        animation-delay:${Math.random() * 4}s;
-        animation-duration:${3 + Math.random() * 4}s;
-        opacity:${0.05 + Math.random() * 0.1};
-        background:${Math.random() > 0.5 ? 'var(--accent-purple)' : 'var(--accent-pink)'};
-      `;
-      container.appendChild(p);
-    }
-  }
-
-  // ─── Init ────────────────────────────────────────────────────
-  createParticles();
   renderRecentSearches();
-  if (searchInput) searchInput.focus();
-
-  // Animate feature cards on scroll
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.style.opacity = '1';
-        entry.target.style.transform = 'translateY(0)';
-      }
-    });
-  }, { threshold: 0.1 });
-
-  document.querySelectorAll('.feature-card, .step-card').forEach(card => {
-    card.style.opacity = '0';
-    card.style.transform = 'translateY(20px)';
-    card.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
-    observer.observe(card);
-  });
 });

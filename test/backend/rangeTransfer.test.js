@@ -59,3 +59,38 @@ test('Facebook offers direct progressive files once and keeps a merge option for
   assert.ok(!links[1].isDirect);
   assert.ok(!facebookVideoLinks([{...file,protocol:'m3u8_native'}], 'example')[0].isDirect);
 });
+
+test('the first range is small and direct MP4 streams start only after validation', async t => {
+  const { streamWithRangeMux } = require('../../backend/utils/rangeStreamer');
+  const source = Buffer.alloc(3 * 1024 * 1024 + 31);
+  for (let i = 0; i < source.length; ++i) source[i] = i % 251;
+  const ranges = [];
+  const server = http.createServer((req, res) => {
+    const [start, end] = req.headers.range.slice(6).split('-').map(Number);
+    ranges.push([start, end]);
+    res.writeHead(206, {'Content-Range': 'bytes ' + start + '-' + end + '/' + source.length});
+    res.end(source.subarray(start, end + 1));
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const chunks = [], headers = {};
+  const output = new Writable({write(chunk, _, done) {
+    assert.equal(headers['Content-Length'], source.length);
+    chunks.push(chunk);
+    done();
+  }});
+  output.setHeader = (key,value) => { headers[key] = value; };
+  output.writeHead = (code, fields) => {
+    assert.equal(code, 200);
+    Object.assign(headers, fields);
+  };
+  const result = await streamWithRangeMux({
+    videoUrl:'http://127.0.0.1:' + server.address().port, videoClen:source.length, progressive:true,
+    res:output, filename:'sample.mp4', proxy:null
+  });
+  assert.equal(result.bytesSent, source.length);
+  assert.ok(ranges.some(([a,b]) => a === 0 && b === 262143));
+  assert.equal(headers['Content-Type'], 'video/mp4');
+  assert.deepEqual(Buffer.concat(chunks), source);
+});
