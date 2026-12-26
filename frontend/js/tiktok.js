@@ -62,10 +62,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('tt-author-handle').textContent = video.uploaderHandle || 'TikTok Creator';
     document.getElementById('tt-caption').textContent = video.title || video.description || '';
 
-    document.getElementById('tt-likes').textContent = formatNumber(video.likeCount);
-    document.getElementById('tt-comments').textContent = formatNumber(video.commentCount);
-    document.getElementById('tt-shares').textContent = formatNumber(video.shareCount);
-
     const optionsEl = document.getElementById('tt-dl-options');
     optionsEl.innerHTML = '';
 

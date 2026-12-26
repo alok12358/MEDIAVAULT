@@ -81,7 +81,7 @@ async function loadPostDetails() {
  */
 function renderPost(post, relatedPosts) {
   // Dynamic SEO Meta Tags, Canonical Link & Schema.org JSON-LD
-  updatePostSeoAndSchema(post);
+  if (!document.getElementById('post-schema-jsonld')) updatePostSeoAndSchema(post);
 
   // Breadcrumbs
   const crumbCategory = document.getElementById('crumb-category');
@@ -134,7 +134,7 @@ function renderPost(post, relatedPosts) {
   // Cover Image
   const coverEl = document.getElementById('post-cover');
   if (coverEl) {
-    coverEl.src = post.coverImage;
+    if (post.coverImage) coverEl.src = post.coverImage;
     coverEl.alt = post.title;
   }
 
@@ -711,4 +711,3 @@ function escHtml(str) {
   if (!str) return '';
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-

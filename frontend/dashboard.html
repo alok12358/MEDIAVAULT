@@ -107,7 +107,7 @@
             </div>
           </div>
           <div class="card card-body">
-            <h3 style="font-size:16px; margin-bottom:var(--space-md)">Recent Activity</h3>
+            <h3 style="font-size:16px; margin-bottom:var(--space-md)">Recent downloads in this browser</h3>
             <div id="overview-recent-list"></div>
           </div>
         </div>
@@ -117,7 +117,9 @@
           <div class="flex-between" style="margin-bottom:var(--space-md)">
             <h3>Account Download History</h3>
           </div>
-          <div id="account-history-list"></div>
+          <p id="history-empty" class="hidden">No downloads in your account yet.</p>
+          <p id="history-loading" style="display:none" role="status">Loading…</p>
+          <div id="history-list"></div>
         </div>
 
         <!-- Saved Profiles Panel -->
@@ -125,15 +127,18 @@
           <div class="flex-between" style="margin-bottom:var(--space-md)">
             <h3>Saved Profiles</h3>
           </div>
-          <div id="saved-profiles-grid" class="grid-3"></div>
+          <p id="saved-empty" class="hidden">No saved profiles yet.</p>
+          <p id="saved-loading" style="display:none" role="status">Loading…</p>
+          <div id="saved-grid" class="grid-3"></div>
         </div>
 
         <!-- Local History Panel -->
         <div class="dash-panel" id="panel-local">
           <div class="flex-between" style="margin-bottom:var(--space-md)">
             <h3>Browser Local History</h3>
-            <button class="btn btn-ghost btn-sm" id="clear-local-history-btn">Clear Local</button>
+            <button class="btn btn-ghost btn-sm" id="clear-local-btn">Clear Local</button>
           </div>
+          <p id="local-empty" class="hidden">No downloads in this browser yet.</p>
           <div id="local-history-list"></div>
         </div>
       </div>
@@ -155,6 +160,6 @@
 <!-- ═══════════ MOBILE BOTTOM NAVIGATION ═══════════ -->
 
 
-<script src="/js/dashboard.js?v=30.0"></script>
+<script src="/js/dashboard.js?v=43"></script>
 </body>
 </html>

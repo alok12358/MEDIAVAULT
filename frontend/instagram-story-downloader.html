@@ -87,6 +87,19 @@
       gap: 16px;
       margin-top: 18px;
     }
+    .stories-grid .story-card { min-width:0; width:100%; padding:10px !important; }
+    .story-thumb img { width:100%; aspect-ratio:9/14; object-fit:cover; border-radius:12px; }
+    .story-thumb-badge { display:none; }
+    .story-card-footer > div { margin-top:6px; }
+    #story-fullscreen { width:min(94vw,450px); padding:16px; border:none; border-radius:18px; margin:auto; background:#102b27; color:white; }
+    #story-fullscreen::backdrop { background:#071815cf; }
+    #story-fullscreen header,#story-fullscreen footer,#story-progress-bar { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-block:8px; }
+    #story-fullscreen button { padding:10px; border-radius:9px; background:#204540; color:white; border:none; cursor:pointer; }
+    #story-fullscreen #sv-download { background:#b8f3ca; color:#102b27; font-weight:700; }
+    #sv-img,#sv-video { width:100%; max-height:62vh; background:black; object-fit:contain; }
+    .story-progress-segment { flex:1; background:#45655c; height:3px; border-radius:4px; overflow:hidden; }
+    .story-progress-fill { width:0; height:100%; background:#b8f3ca; }
+    .story-progress-fill.done { width:100%; }
   </style>
   <link rel="stylesheet" href="/css/vault.css?v=42">
 </head>
@@ -164,7 +177,7 @@
 
       <div id="stories-result" class="hidden">
         <div id="stories-user-header" style="display:flex; align-items:center; gap:12px; margin-bottom:var(--space-md); padding:10px 14px; background:var(--bg-card); border-radius:var(--radius-lg); border:1px solid var(--border-subtle);">
-          <img id="stories-avatar" class="avatar avatar-sm" src="" alt="" onerror="this.style.display='none'" />
+          <img id="stories-avatar" class="avatar avatar-sm" alt="Instagram profile picture" onerror="this.style.display='none'" />
           <div>
             <div id="stories-profile-username" style="font-weight:700; font-size:14px"></div>
             <div id="stories-count" style="font-size:11px; color:var(--text-muted)"></div>
@@ -178,7 +191,7 @@
 
   <div class="seo-content-wrap">
     <section class="seo-section">
-      <h2 class="seo-heading-h2">How to View &amp; Save Instagram Stories Anonymously</h2>
+      <h2 class="seo-heading-h2">How to View &amp; Save Public Instagram Stories</h2>
       <p class="seo-lead-text">
         Follow these three simple steps to watch and download stories without leaving a trace:
       </p>
@@ -193,13 +206,13 @@
         <div class="seo-step-card">
           <div class="seo-step-num">2</div>
           <h3 class="seo-step-title">Fetch Active Stories</h3>
-          <p class="seo-step-desc">Click <strong>View Stories</strong> to anonymously load all currently published 24-hour stories.</p>
+          <p class="seo-step-desc">Click <strong>View Stories</strong> to check for photos and clips that are still public.</p>
         </div>
 
         <div class="seo-step-card">
           <div class="seo-step-num">3</div>
           <h3 class="seo-step-title">Download Photos &amp; Video</h3>
-          <p class="seo-step-desc">Click on any story card to save the full-resolution photo or MP4 video clip to your device.</p>
+          <p class="seo-step-desc">Choose View to preview an item. Use Download to save a photo or video you have permission to keep.</p>
         </div>
       </div>
     </section>
@@ -208,16 +221,16 @@
       <h2 class="seo-heading-h2">Why Use MediaVault for Instagram Stories</h2>
       <div class="seo-features-grid">
         <div class="seo-feature-box">
-          <h3>👁️ 100% Anonymous Viewing</h3>
-          <p>Watch stories silently. The profile owner will never see your username or visit in their story statistics.</p>
+          <h3>Story preview</h3>
+          <p>Check each item before saving. Use Previous and Next to move between photos and videos.</p>
         </div>
         <div class="seo-feature-box">
-          <h3>✨ Original HD Quality</h3>
-          <p>Downloads high-resolution 1080x1920 vertical video and photo stories without blurry compression.</p>
+          <h3>Photo and video quality</h3>
+          <p>The file size and resolution depend on the version Instagram makes available.</p>
         </div>
         <div class="seo-feature-box">
-          <h3>🔒 No Account Login Needed</h3>
-          <p>You do not need an Instagram account. Simply enter the public username to view current stories.</p>
+          <h3>Public profiles</h3>
+          <p>Some public accounts restrict Story access. Check the original profile if no items appear.</p>
         </div>
         <div class="seo-feature-box">
           <h3>📱 Universal Device Support</h3>
@@ -231,7 +244,7 @@
       <details class="seo-details-accordion" open>
         <summary class="seo-summary-heading">Can the Instagram user see that I viewed or downloaded their story?</summary>
         <div class="seo-details-body">
-          No! MediaVault fetches stories anonymously through public endpoints. Your name or profile will NEVER appear on the user's story viewer list.
+          Instagram controls what appears in the viewer list. MediaVault cannot guarantee anonymous viewing.
         </div>
       </details>
 
@@ -271,10 +284,17 @@
   <a href="/terms.html">Terms</a><a href="/dmca.html">DMCA</a><a href="/blog">Blog</a>
 </footer>
 
+<dialog id="story-fullscreen" aria-labelledby="sv-username">
+  <header><strong id="sv-username"></strong><small id="sv-time"></small><button id="sv-close" aria-label="Close story" autofocus>✕</button></header>
+  <div id="story-progress-bar"></div>
+  <img id="sv-img" class="hidden" alt="Instagram Story">
+  <video id="sv-video" class="hidden" controls playsinline></video>
+  <footer><button id="sv-prev">Previous</button><button id="sv-download">Download</button><button id="sv-next">Next</button></footer>
+</dialog>
 <script src="/js/api.js?v=42"></script>
 <script src="/js/theme.js?v=42"></script>
 <script src="/js/auth.js?v=35.0"></script>
 <script src="/js/download.js?v=42"></script>
-<script src="/js/stories.js?v=35.0"></script>
+<script src="/js/stories.js?v=43"></script>
 </body>
 </html>

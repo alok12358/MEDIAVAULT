@@ -13,7 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // Fullscreen
   const fullscreen    = document.getElementById('story-fullscreen');
   const progressBar   = document.getElementById('story-progress-bar');
-  const svAvatar      = document.getElementById('sv-avatar');
   const svUsername    = document.getElementById('sv-username');
   const svTime        = document.getElementById('sv-time');
   const svImg         = document.getElementById('sv-img');
@@ -57,64 +56,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await API.getStories(username);
       stories = data.stories || [];
 
-      // Handle requiresLogin state
       if (data.requiresLogin) {
         setState('error');
-        errorMsg.innerHTML = `
-          <div style="text-align:center;padding:12px 0">
-            <div style="font-size:42px;margin-bottom:12px">🔐</div>
-            <div style="font-weight:700;font-size:17px;margin-bottom:8px;color:var(--text-primary)">
-              ${data.isPrivate ? 'Private Profile Stories' : 'Instagram Session Required'}
-            </div>
-            <div style="color:var(--text-muted);font-size:13px;line-height:1.6;max-width:440px;margin:0 auto">
-              ${data.message || 'Stories require an Instagram login session.'}
-            </div>
-            <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-              <button id="openIgLoginBtn" class="btn btn-primary btn-sm" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">
-                <span>🌐</span> Open Instagram in Chrome to Login
-              </button>
-              <button id="reloadStoriesBtn" class="btn btn-secondary btn-sm" style="font-size:12px;display:inline-flex;align-items:center;gap:6px">
-                <span>🔄</span> Reload Stories
-              </button>
-              <a href="https://www.instagram.com/stories/${username}/" target="_blank" rel="noopener" 
-                 class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
-            </div>
-            <div id="loginStatusFeedback" style="margin-top:10px;font-size:12px;color:var(--brand-primary)"></div>
-          </div>
-        `;
-
-        const openBtn = errorMsg.querySelector('#openIgLoginBtn');
-        const reloadBtn = errorMsg.querySelector('#reloadStoriesBtn');
-        const statusFeedback = errorMsg.querySelector('#loginStatusFeedback');
-
-        if (openBtn) {
-          openBtn.addEventListener('click', async () => {
-            openBtn.disabled = true;
-            openBtn.innerHTML = '<span>⏳</span> Opening Chrome...';
-            try {
-              const res = await fetch('/api/auth/open-instagram-login', { method: 'POST' });
-              const j = await res.json();
-              if (j.success) {
-                statusFeedback.textContent = '✅ Instagram opened in Chrome! Log in there, then click Reload Stories.';
-                openBtn.innerHTML = '<span>✓</span> Opened in Chrome';
-              } else {
-                statusFeedback.textContent = 'Please open your Chrome and log into instagram.com manually.';
-                openBtn.disabled = false;
-                openBtn.innerHTML = '<span>🌐</span> Open Instagram in Chrome';
-              }
-            } catch (_) {
-              statusFeedback.textContent = 'Please log into instagram.com in Chrome, then reload.';
-              openBtn.disabled = false;
-            }
-          });
-        }
-
-        if (reloadBtn) {
-          reloadBtn.addEventListener('click', () => {
-            loadStories(username);
-          });
-        }
-
+        errorMsg.textContent = data.isPrivate ? 'Stories from private accounts are unavailable.' :
+          'Instagram has restricted access to these Stories. Try another public account or open the Story on Instagram.';
         return;
       }
 
@@ -124,9 +69,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      document.getElementById('stories-profile-username').textContent = '@' + username;
+      document.getElementById('stories-avatar').hidden = true;
       renderStoriesGrid(stories, username);
       setState('content');
-      if (storiesCount) storiesCount.textContent = `${stories.length} story${stories.length === 1 ? '' : 's'} found — Anonymous viewing`;
+      if (storiesCount) storiesCount.textContent = `${stories.length} ${stories.length === 1 ? 'story' : 'stories'} found`;
 
       // Auto-open if idx param
       const idxParam = params.get('idx');
@@ -164,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div style="font-size:11px;color:var(--text-muted)">Story ${i+1} of ${stories.length}</div>
           <div style="display:flex;gap:6px">
             <button class="btn btn-primary btn-sm" style="flex:1;font-size:11px" data-view="${i}">▶ View</button>
-            <button class="btn btn-ghost btn-sm" style="font-size:11px" data-dl="${i}">⬇️</button>
+            <button class="btn btn-ghost btn-sm" style="font-size:11px" aria-label="Download story ${i+1}" data-dl="${i}">⬇️</button>
           </div>
         </div>
       `;
@@ -175,10 +122,11 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       card.querySelector('[data-dl]').addEventListener('click', (e) => {
         e.stopPropagation();
-        DownloadManager.download(story.url, `${username}_story_${i+1}`, { type: 'story', username });
+        DownloadManager.download(story.url, `${username}_story_${i+1}.${story.isVideo ? 'mp4' : 'jpg'}`, { type: 'story', username });
       });
 
-      card.addEventListener('keydown', (e) => { if (e.key === 'Enter') openStory(stories, i, username); });
+      card.addEventListener('click', () => openStory(stories, i, username));
+      card.addEventListener('keydown', (e) => { if (e.target === card && e.key === 'Enter') openStory(stories, i, username); });
       storiesList.appendChild(card);
     });
   }
@@ -189,8 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
     currentIndex = index;
     currentUsername = username;
 
-    // Try to get profile pic
-    svAvatar.src = '';
+    if (!fullscreen.open) fullscreen.showModal();
     svUsername.textContent = `@${username}`;
 
     fullscreen.classList.add('open');
@@ -205,6 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     svTime.textContent = story.timestamp ? `🕐 ${formatDate(story.timestamp)}` : '';
 
+    renderProgressBars();
     // Media
     svImg.classList.add('hidden');
     svVideo.classList.add('hidden');
@@ -214,16 +162,18 @@ document.addEventListener('DOMContentLoaded', () => {
       svVideo.load();
       svVideo.play().catch(() => {});
       svVideo.classList.remove('hidden');
-      svDownload.onclick = () => DownloadManager.download(story.url, `${currentUsername}_story_${currentIndex+1}`, { type: 'story', username: currentUsername });
-      svVideo.addEventListener('loadedmetadata', () => startProgress(story.duration || svVideo.duration || 5), { once: true });
+      svDownload.onclick = () => DownloadManager.download(story.url, `${currentUsername}_story_${currentIndex+1}.${story.isVideo ? 'mp4' : 'jpg'}`, { type: 'story', username: currentUsername });
+      svVideo.ontimeupdate = () => {
+        const bar = progressBar.querySelectorAll('.story-progress-fill')[currentIndex];
+        if (bar && svVideo.duration) bar.style.width = (100 * svVideo.currentTime / svVideo.duration) + '%';
+      };
+      svVideo.onended = () => svNext.click();
     } else {
       svImg.src = story.url || story.thumbnailUrl;
       svImg.classList.remove('hidden');
-      svDownload.onclick = () => DownloadManager.download(story.url, `${currentUsername}_story_${currentIndex+1}`, { type: 'story', username: currentUsername });
+      svDownload.onclick = () => DownloadManager.download(story.url, `${currentUsername}_story_${currentIndex+1}.${story.isVideo ? 'mp4' : 'jpg'}`, { type: 'story', username: currentUsername });
       startProgress(5);
     }
-
-    renderProgressBars();
   }
 
   function renderProgressBars() {
@@ -264,15 +214,19 @@ document.addEventListener('DOMContentLoaded', () => {
   function clearProgress() {
     if (progressTimer) { clearTimeout(progressTimer); progressTimer = null; }
     svVideo.pause();
-    svVideo.src = '';
+    svVideo.ontimeupdate = svVideo.onended = null;
+    svVideo.removeAttribute('src');
+    svVideo.load();
   }
 
   function closeStoryViewer() {
     clearProgress();
+    fullscreen.close();
     fullscreen.classList.remove('open');
     document.body.style.overflow = '';
   }
 
+  fullscreen.addEventListener('cancel', closeStoryViewer);
   if (svPrev) svPrev.addEventListener('click', () => {
     if (currentIndex > 0) { currentIndex--; renderCurrentStory(); }
   });
