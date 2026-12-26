@@ -1,19 +1,5 @@
-/**
- * MediaVault — High-Performance Range Streamer & DASH Muxer
- * 
- * Bypasses YouTube's CDN throttling on high-resolution DASH streams (720p/1080p)
- * by fetching media using bounded HTTP Range requests over Privoxy/WARP, then
- * muxing video + audio on-the-fly via FFmpeg into a fragmented MP4 stream.
- * 
- * Features:
- * - In-process ephemeral HTTP bridge on 127.0.0.1:0
- * - Bounded memory usage (at most 2 chunks / 4 MB in flight per stream)
- * - Strict backpressure handling (socket.write & drain)
- * - Zero full-file disk buffering
- * - Automatic cancellation & process cleanup on client disconnect
- * - Clean error propagation to trigger fallback if needed
- */
-
+// Bounded HTTP range reads with ordered writes and backpressure.
+const { once } = require('node:events');
 const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
@@ -30,10 +16,15 @@ function getActiveProxy() {
          (process.platform === 'linux' ? 'http://127.0.0.1:8118' : null);
 }
 
-/**
- * Fetch a single range chunk using curl for maximum proxy compatibility and speed
- */
-function fetchRangeChunkCurl(url, start, end, proxy = null, abortSignal = null) {
+function validateRange(status, header, start, end, total) {
+  // Some origins return 200 when the request covers the entire resource.
+  if (status === 200 && start === 0 && end + 1 === total && !header) return;
+  const range = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(header || '');
+  if (status !== 206 || !range || +range[1] !== start || +range[2] !== end ||
+      (total && +range[3] !== total)) throw new Error('Unexpected Content-Range');
+}
+
+function fetchRangeChunkCurl(url, start, end, proxy = null, abortSignal = null, total) {
   return new Promise((resolve, reject) => {
     if (abortSignal && abortSignal.aborted) {
       return reject(new Error('Aborted'));
@@ -42,14 +33,15 @@ function fetchRangeChunkCurl(url, start, end, proxy = null, abortSignal = null) 
     const args = [
       ...(proxy ? ['-x', proxy] : []),
       '-r', `${start}-${end}`,
-      '-s',
+      '-s', '--dump-header', '-', '--suppress-connect-headers',
       '--max-time', String(Math.round(CHUNK_TIMEOUT_MS / 1000)),
       '--fail', '--max-filesize', String(end - start + 1),
       url,
     ];
 
     let killed = false;
-    const proc = spawn('curl', args, { maxBuffer: 10 * 1024 * 1024 });
+    const proc = spawn('curl', args, {stdio:['ignore','pipe','ignore']});
+    let received = 0;
     const chunks = [];
 
     const onAbort = () => {
@@ -64,6 +56,8 @@ function fetchRangeChunkCurl(url, start, end, proxy = null, abortSignal = null) 
     }
 
     proc.stdout.on('data', (chunk) => {
+      received += chunk.length;
+      if (received > (end - start + 1) + 32768) return onAbort();
       chunks.push(chunk);
     });
 
@@ -78,7 +72,14 @@ function fetchRangeChunkCurl(url, start, end, proxy = null, abortSignal = null) 
         return reject(new Error(`curl range fetch failed with exit code ${code}`));
       }
       const data = Buffer.concat(chunks);
-      resolve(data);
+      const split = data.indexOf('\r\n\r\n');
+      if (split < 0 || split > 32768) return reject(new Error('Missing response headers'));
+      const headers = data.toString('latin1', 0, split);
+      const status = Number(/^HTTP\/\S+ (\d+)/.exec(headers)?.[1]);
+      const range = /^content-range:\s*([^\r\n]+)/im.exec(headers)?.[1];
+      try { validateRange(status, range, start, end, total); }
+      catch (error) { return reject(error); }
+      resolve(data.subarray(split + 4));
     });
 
     proc.on('error', (err) => {
@@ -102,7 +103,7 @@ const httpsKeepAliveAgent = new https.Agent({
  * Fetch a single range chunk using Node https with persistent keep-alive.
  * Reuses the existing TLS socket to bypass process spawn and TLS handshake delays.
  */
-function fetchRangeChunkNode(url, start, end, abortSignal = null) {
+function fetchRangeChunkNode(url, start, end, abortSignal, total) {
   return new Promise((resolve, reject) => {
     if (abortSignal && abortSignal.aborted) {
       return reject(new Error('Aborted'));
@@ -150,11 +151,13 @@ function fetchRangeChunkNode(url, start, end, abortSignal = null) {
 
     const httpModule = parsed.protocol === 'https:' ? https : http;
     req = httpModule.request(options, (res) => {
-      if (res.statusCode !== 200 && res.statusCode !== 206) {
+      try {
+        validateRange(res.statusCode, res.headers['content-range'], start, end, total);
+      } catch (error) {
         settled = true;
-        if (abortSignal) abortSignal.removeEventListener('abort', onAbort);
-        res.resume();
-        return reject(new Error(`Node range fetch returned status ${res.statusCode}`));
+        abortSignal?.removeEventListener('abort', onAbort);
+        res.destroy();
+        return reject(error);
       }
 
       const chunks = [];
@@ -196,34 +199,6 @@ function fetchRangeChunkNode(url, start, end, abortSignal = null) {
   });
 }
 
-/**
- * Probe Content-Length of a signed Google Video URL
- */
-async function probeContentLength(url, proxy = null) {
-  // 1. Try URL clen parameter
-  const match = url.match(/[?&]clen=(\d+)/i);
-  if (match) {
-    const clen = parseInt(match[1], 10);
-    if (clen > 0) return clen;
-  }
-
-  // 2. Range probe 0-1023
-  try {
-    const chunk = await fetchRangeChunkCurl(url, 0, 1023, proxy);
-    // If successful, estimate or read headers if possible
-    if (chunk && chunk.length > 0) {
-      return null;
-    }
-  } catch (_) {}
-
-  return null;
-}
-
-/**
- * Streams range chunks to an HTTP client socket with consistent chunk sizing and lookahead prefetching.
- * Uses consistent chunk size (default 2 MB) to prevent overwhelming slow proxies like WARP.
- * A 1-chunk sliding window lookahead keeps network saturation continuous with strictly bounded memory (~4 MB).
- */
 async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abortSignal, label = 'STREAM', onFirstChunk) {
   let offset = 0;
   let chunkIndex = 0;
@@ -245,17 +220,9 @@ async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abo
     while (attempts < maxAttempts) {
       attempts++;
       try {
-        let data;
-        if (!proxy) {
-          try {
-            data = await fetchRangeChunkNode(url, start, end, abortSignal);
-          } catch (nodeErr) {
-            if (abortSignal && abortSignal.aborted) throw nodeErr;
-            data = await fetchRangeChunkCurl(url, start, end, proxy, abortSignal);
-          }
-        } else {
-          data = await fetchRangeChunkCurl(url, start, end, proxy, abortSignal);
-        }
+        const data = proxy
+          ? await fetchRangeChunkCurl(url, start, end, proxy, abortSignal, totalSize)
+          : await fetchRangeChunkNode(url, start, end, abortSignal, totalSize);
         if (data.length !== end - start + 1) throw new Error('Incomplete range');
         return data;
       } catch (err) {
@@ -319,247 +286,88 @@ async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abo
   }
 }
 
-/**
- * Main Range Muxer Pipeline:
- * Muxes remote video and audio streams via in-process ephemeral HTTP server and FFmpeg.
- * Pipes fragmented MP4 directly to Express response.
- *
- * @param {object} opts
- * @param {string} opts.videoUrl - Signed YouTube video CDN URL
- * @param {string} opts.audioUrl - Signed YouTube audio CDN URL
- * @param {object} opts.res - Express response object
- * @param {string} opts.filename - Clean attachment filename
- * @param {string} [opts.contentType='video/mp4'] - MIME type
- * @param {number} [opts.chunkSize=DEFAULT_CHUNK_SIZE] - Range chunk size in bytes
- * @param {function} [opts.onHeadersReady] - Callback invoked when stream is verified ready
- */
-function streamWithRangeMux(opts) {
+// Feed the two tracks concurrently. FFmpeg copies video packets without re-encoding.
+// A progressive MP4 goes straight to the browser and needs no child process.
+async function streamWithRangeMux(opts) {
   const {
-    videoUrl,
-    audioUrl,
-    res,
-    filename,
-    contentType = 'video/mp4',
-    chunkSize = DEFAULT_CHUNK_SIZE,
-    firstByteTimeoutMs = DEFAULT_FIRST_BYTE_TIMEOUT_MS,
-    onHeadersReady,
+    videoUrl, audioUrl, audioOnly = false, progressive = false, res, filename,
+    contentType = 'video/mp4', chunkSize = DEFAULT_CHUNK_SIZE,
+    proxy = getActiveProxy(), firstByteTimeoutMs = DEFAULT_FIRST_BYTE_TIMEOUT_MS,
   } = opts;
-
-  return new Promise(async (resolve, reject) => {
-    if (!videoUrl || !res) {
-      return reject(new Error('Missing required parameters for streamWithRangeMux'));
+  const inputs = audioOnly ? [[audioUrl, opts.audioClen]] :
+    progressive ? [[videoUrl, opts.videoClen]] : [[videoUrl, opts.videoClen], [audioUrl, opts.audioClen]];
+  for (const input of inputs) {
+    input[1] = Number(input[0]?.match(/[?&]clen=(\d+)/i)?.[1] || input[1]);
+    if (!input[0] || !Number.isSafeInteger(input[1]) || input[1] <= 0) throw new Error('Unknown stream length');
+  }
+  if (res.destroyed) return {cancelled:true};
+  const controller = new AbortController();
+  const {signal} = controller;
+  let proc, sent = false, bytesSent = 0;
+  function stop(reason) {
+    controller.abort(reason);
+    if (proc && proc.exitCode === null && !proc.killed) proc.kill('SIGKILL');
+  }
+  function onClose() { if (!res.writableEnded) stop(new Error('Client disconnected')); }
+  res.once('close', onClose);
+  const timer = setTimeout(() => stop(new Error('Timed out waiting for media')), firstByteTimeoutMs);
+  function start() {
+    signal.throwIfAborted();
+    clearTimeout(timer);
+    sent = true;
+    res.writeHead(200, {
+      'Content-Type':contentType,
+      'Content-Disposition':`attachment; filename="${filename.replace(/[^a-zA-Z0-9_.-]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      ...(progressive ? {'Content-Length':inputs[0][1]} : {}),
+      'Cache-Control':'no-store, no-transform',
+      'X-Accel-Buffering':'no',
+    });
+    opts.onHeadersReady?.();
+  }
+  try {
+    if (progressive && !audioOnly) {
+      await streamRangeToSocket(videoUrl, inputs[0][1], res, chunkSize, proxy, signal, 'MP4', start);
+      signal.throwIfAborted();
+      return {bytesSent:inputs[0][1]};
     }
-
-    const proxy = opts.proxy === undefined ? getActiveProxy() : opts.proxy;
-    const abortController = new AbortController();
-    let isCleanedUp = false;
-    let ffmpegProc = null;
-    let ephemeralServer = null;
-    let headersSentToClient = false;
-    let bytesSentToClient = 0;
-    let firstByteTimer = null;
-
-    // 1. Resolve content lengths
-    const vClen = Number(videoUrl.match(/[?&]clen=(\d+)/i)?.[1] || opts.videoClen);
-    const aClen = audioUrl ? (opts.audioClen || parseInt(audioUrl.match(/[?&]clen=(\d+)/i)?.[1] || '0', 10)) : null;
-
-    if (!Number.isSafeInteger(vClen) || vClen <= 0 || (audioUrl && !aClen)) {
-      return reject(new Error('Could not parse clen for video or audio stream'));
-    }
-
-    const cleanup = () => {
-      if (isCleanedUp) return;
-      isCleanedUp = true;
-
-      if (firstByteTimer) {
-        clearTimeout(firstByteTimer);
-        firstByteTimer = null;
-      }
-
-      abortController.abort();
-
-      if (ffmpegProc && ffmpegProc.exitCode === null) {
-        try { ffmpegProc.kill('SIGKILL'); } catch (_) {}
-      }
-
-      if (ephemeralServer) {
-        try { ephemeralServer.close(); } catch (_) {}
+    const mux = contentType === 'video/x-matroska' ? ['-f','matroska']
+      : ['-bsf:a','aac_adtstoasc','-movflags','frag_keyframe+empty_moov+default_base_moof','-f','mp4'];
+    const args = ['-nostdin','-loglevel','error','-xerror',
+      ...inputs.flatMap((_, i) => ['-i','pipe:' + (3 + i)]),
+      ...(audioOnly ? ['-map','0:a:0','-vn','-c:a','libmp3lame','-b:a','320k','-f','mp3']
+        : ['-map','0:v:0','-map','1:a:0','-c','copy', ...mux]), 'pipe:1'];
+    proc = spawn(getFfmpegPath(), args, {stdio:['ignore','pipe','ignore', ...inputs.map(() => 'pipe')]});
+    const completed = new Promise((resolve, reject) => {
+      proc.once('error', reject);
+      proc.once('close', code => code === 0 ? resolve() : reject(new Error('Media conversion failed')));
+    });
+    const readers = inputs.map(([url, length], i) => {
+      const pipe = proc.stdio[i + 3];
+      pipe.once('error', stop);
+      return streamRangeToSocket(url, length, pipe, chunkSize, proxy, signal, 'Track ' + i);
+    });
+    const forward = async () => {
+      for await (const chunk of proc.stdout) {
+        signal.throwIfAborted();
+        if (!sent) start();
+        bytesSent += chunk.length;
+        if (!res.write(chunk)) await once(res, 'drain', {signal});
       }
     };
-
-    // Client abort handler
-    const onClientClose = () => {
-      cleanup();
-      if (!res.writableEnded) resolve({ cancelled: true });
-    };
-    res.on('close', onClientClose);
-
-    function sendClientHeadersOnce() {
-      if (headersSentToClient || res.headersSent) return;
-      headersSentToClient = true;
-
-      const encodedFilename = encodeURIComponent(filename).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-      const asciiFilename = filename.replace(/[^a-zA-Z0-9_.-]/g, '_').replace(/_+/g, '_');
-
-      try {
-        res.writeHead(200, {
-          'Content-Type': contentType,
-          'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
-          'Access-Control-Expose-Headers': 'Content-Disposition, Content-Type',
-          'X-Accel-Buffering': 'no',
-          'Cache-Control': 'no-cache, no-transform',
-        });
-      } catch (_) {}
-
-      if (typeof res.flushHeaders === 'function') {
-        res.flushHeaders();
-      }
-
-      if (typeof onHeadersReady === 'function') {
-        try { onHeadersReady(); } catch (_) {}
-      }
-    }
-
-    try {
-      // A complete MP4 needs neither the local HTTP bridge nor an FFmpeg child.
-      // Delay headers until the first validated range so the fallback can still run.
-      if (opts.progressive && !audioUrl) {
-        firstByteTimer = setTimeout(() => {
-          cleanup();
-          reject(new Error('Progressive first-byte timeout'));
-        }, firstByteTimeoutMs);
-        await streamRangeToSocket(videoUrl, vClen, res, chunkSize, proxy, abortController.signal, 'MP4', () => {
-          clearTimeout(firstByteTimer);
-          res.setHeader('Content-Length', vClen);
-          sendClientHeadersOnce();
-        });
-        cleanup();
-        res.removeListener('close', onClientClose);
-        return resolve({ bytesSent: res.writableEnded ? vClen : 0 });
-      }
-
-      // 2. Setup ephemeral HTTP server on localhost
-      ephemeralServer = http.createServer(async (req, clientRes) => {
-        try {
-          if (req.url === '/video') {
-            clientRes.writeHead(200, {
-              'Content-Type': 'video/mp4',
-              'Content-Length': vClen,
-              'Accept-Ranges': 'bytes',
-            });
-            await streamRangeToSocket(videoUrl, vClen, clientRes, chunkSize, proxy, abortController.signal, 'VIDEO');
-          } else if (req.url === '/audio' && audioUrl && aClen) {
-            clientRes.writeHead(200, {
-              'Content-Type': 'audio/mp4',
-              'Content-Length': aClen,
-              'Accept-Ranges': 'bytes',
-            });
-            await streamRangeToSocket(audioUrl, aClen, clientRes, chunkSize, proxy, abortController.signal, 'AUDIO');
-          } else {
-            clientRes.writeHead(404);
-            clientRes.end();
-          }
-        } catch (err) {
-          if (!clientRes.destroyed) clientRes.destroy();
-        }
-      });
-
-      await new Promise(r => ephemeralServer.listen(0, '127.0.0.1', r));
-      const port = ephemeralServer.address().port;
-
-      // 3. Spawn FFmpeg to mux video + audio from ephemeral server
-      const ffmpegBin = getFfmpegPath();
-      const ffmpegArgs = [
-        '-hide_banner',
-        '-y',
-        '-i', `http://127.0.0.1:${port}/video`,
-        ...(audioUrl ? ['-i', `http://127.0.0.1:${port}/audio`] : []),
-        '-c', 'copy',
-        '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
-        '-f', 'mp4',
-        '-',
-      ];
-
-      ffmpegProc = spawn(ffmpegBin, ffmpegArgs);
-
-      // Requirement 2: Guarded first-byte timeout (default ~3000ms).
-      // If FFmpeg produces ZERO stdout bytes within this window, abort Range Engine
-      // cleanly without sending headers (res.headersSent remains false) so fallback can execute.
-      firstByteTimer = setTimeout(() => {
-        if (bytesSentToClient === 0 && !headersSentToClient && !res.headersSent) {
-          cleanup();
-          res.removeListener('close', onClientClose);
-          reject(new Error(`Range engine first-byte timeout (${firstByteTimeoutMs}ms)`));
-        }
-      }, firstByteTimeoutMs);
-      if (firstByteTimer.unref) firstByteTimer.unref();
-
-      // Requirement 1: First-Byte Gate
-      // Wait for FFmpeg stdout to produce the first actual media chunk.
-      // Send HTTP headers ONLY upon receiving this first chunk, write the chunk, and continue normal streaming.
-      ffmpegProc.stdout.on('data', (chunk) => {
-        if (firstByteTimer) {
-          clearTimeout(firstByteTimer);
-          firstByteTimer = null;
-        }
-
-        if (!headersSentToClient && !res.headersSent) {
-          sendClientHeadersOnce();
-        }
-
-        bytesSentToClient += chunk.length;
-        const canContinue = res.write(chunk);
-        if (!canContinue && ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.pause === 'function') {
-          ffmpegProc.stdout.pause();
-          res.once('drain', () => {
-            if (ffmpegProc && ffmpegProc.stdout && typeof ffmpegProc.stdout.resume === 'function') {
-              ffmpegProc.stdout.resume();
-            }
-          });
-        }
-      });
-
-      let ffmpegStderr = '';
-      ffmpegProc.stderr.on('data', (d) => {
-        ffmpegStderr += d.toString();
-      });
-
-      ffmpegProc.on('error', (err) => {
-        cleanup();
-        res.removeListener('close', onClientClose);
-        if (!headersSentToClient && !res.headersSent) {
-          reject(err);
-        }
-      });
-
-      ffmpegProc.on('close', (code) => {
-        cleanup();
-        res.removeListener('close', onClientClose);
-
-        if (code === 0 || bytesSentToClient > 0) {
-          try { res.end(); } catch (_) {}
-          resolve({ bytesSent: bytesSentToClient, code });
-        } else {
-          if (!headersSentToClient && !res.headersSent) {
-            reject(new Error(`FFmpeg exited with code ${code}: ${ffmpegStderr.slice(-300)}`));
-          } else {
-            try { res.end(); } catch (_) {}
-            resolve({ bytesSent: bytesSentToClient, code });
-          }
-        }
-      });
-    } catch (setupErr) {
-      cleanup();
-      res.removeListener('close', onClientClose);
-      reject(setupErr);
-    }
-  });
+    await Promise.all([completed, ...readers, forward()]);
+    signal.throwIfAborted();
+    if (!bytesSent) throw new Error('Empty conversion');
+    res.end();
+    return {bytesSent};
+  } catch (error) {
+    if (res.destroyed) return {cancelled:true};
+    if (sent) res.destroy();
+    throw signal.reason || error;
+  } finally {
+    clearTimeout(timer);
+    res.off('close', onClose);
+    stop();
+  }
 }
 
-module.exports = {
-  streamRangeToSocket,
-  streamWithRangeMux,
-  fetchRangeChunkCurl,
-  probeContentLength,
-  DEFAULT_FIRST_BYTE_TIMEOUT_MS,
-};
+module.exports = {streamRangeToSocket, streamWithRangeMux, fetchRangeChunkCurl, DEFAULT_FIRST_BYTE_TIMEOUT_MS};

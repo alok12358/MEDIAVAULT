@@ -70,7 +70,7 @@
   <link rel="stylesheet" href="/css/components.css?v=42" />
   <link rel="stylesheet" href="/css/animations.css?v=42" />
 
-  <link rel="stylesheet" href="/css/youtube-studio.css?v=42" />
+  <link rel="stylesheet" href="/css/youtube-studio.css?v=44" />
   <link rel="stylesheet" href="/css/vault.css?v=43">
 </head>
 <body data-vault="youtube-video-downloader">
@@ -121,8 +121,8 @@
       <button class="btn-paste" type="button"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#clipboard"/></svg>Paste</button>
       <button class="mv-action" id="get-yt-btn"><span class="btn-text">Get formats</span><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#arrow-right"/></svg></button>
     </div>
-    <div id="yt-loading" role="status" class="hidden"><div class="spinner"></div>Looking up this video…</div>
-    <div id="yt-error" role="alert" class="hidden error-state"><p id="yt-error-msg"></p></div>
+    <div id="yt-loading" role="status" class="hidden"><img id="yt-check-preview" alt="" hidden><div class="spinner"></div><span>Checking available formats…</span></div>
+    <div id="yt-error" role="alert" class="hidden error-state"><p id="yt-error-msg"></p><button type="button" id="yt-retry">Try again</button></div>
     <section id="yt-result" class="hidden" aria-label="Download options">
       <div class="mv-preview">
         <div class="yt-media-wrap">
@@ -153,7 +153,9 @@
           <h3 id="format-caption">Video quality</h3>
           <div id="quality-grid" role="group" aria-labelledby="format-caption"></div>
           <a id="yt-download-btn" class="mv-action" aria-disabled="true">Select a format</a>
-          <p id="format-hint">Available quality depends on the source.</p>
+          <iframe hidden id="yt-transfer" name="yt-transfer" title="Download response"></iframe>
+          <p id="yt-transfer-error" role="alert" hidden></p>
+          <p id="format-hint" aria-live="polite">Available quality depends on the source.</p>
         </div>
         <div id="mv-images" hidden>
           <h3>Download thumbnail</h3>
@@ -200,6 +202,6 @@
 <script src="/js/theme.js?v=42"></script>
 <script src="/js/auth.js?v=35.0"></script>
 <script src="/js/download.js?v=42"></script>
-<script src="/js/youtube.js?v=42"></script>
+<script src="/js/youtube.js?v=44"></script>
 </body>
 </html>

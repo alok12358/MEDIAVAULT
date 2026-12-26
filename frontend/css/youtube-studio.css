@@ -178,3 +178,13 @@
 }
 #quality-grid .quality-btn { align-items:center; }
 .studio .yt-play-circle svg { fill:currentColor; }
+#yt-check-preview { width:84px; aspect-ratio:16 / 9; border-radius:8px; object-fit:cover; }
+#yt-loading { font-size:14px; padding:28px 0; }
+#yt-retry { margin-top:12px; padding:10px 18px; border-radius:10px; background:var(--primary); color:white; font-weight:700; }
+#quality-grid .quality-btn { flex-direction:column; line-height:1.35; overflow-wrap:anywhere; }
+#quality-grid .quality-btn small { font-variant-numeric:tabular-nums; color:var(--text-secondary); }
+@media(max-width:480px) {
+  #quality-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #yt-loading { gap:9px; font-size:13px; }
+  #yt-check-preview { width:60px; }
+}

@@ -1,6 +1,7 @@
 const express = require('express');
 const router  = express.Router();
 const fs      = require('fs');
+const { pipeline } = require('node:stream/promises');
 const ytService = require('../services/youtubeService');
 const analyticsService = require('../services/analyticsService');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
@@ -89,7 +90,6 @@ router.get('/info', anonLimiter, async (req, res) => {
   if (!result.success) {
     return res.status(result.code || 500).json({
       error: result.error,
-      rawError: result.rawError,
     });
   }
 
@@ -118,90 +118,47 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'youtube' })
   const safeType = sanitizeMediaType(type);
   const safeFormatId = sanitizeFormatId(formatId);
   const isAudio = safeType === 'audio' || safeFormatId === 'mp3_best';
-  const defaultFallback = isAudio ? 'YouTube_Audio' : 'YouTube_Video';
-  const cleanTitle = sanitizeFilename(title, defaultFallback);
-  const is4K = !isAudio && safeFormatId && (safeFormatId.includes('2160') || safeFormatId.includes('4k') || safeFormatId.includes('1440') || safeFormatId.includes('2k'));
-  const ext = isAudio ? 'mp3' : (is4K ? 'mkv' : 'mp4');
-
-  // Format filename strictly as requested: MediaVault_<Title>_<Quality>.<ext>
-  const filename = ytService.buildMediaVaultFilename
-    ? ytService.buildMediaVaultFilename(cleanTitle, safeFormatId, isAudio, ext)
-    : `MediaVault_${cleanTitle}.${ext}`;
-
-  analyticsService.recordDownload({ platform: 'youtube', type: safeType, format: ext, title: filename, success: true });
-
-  // Support controlled canary test via &rangeFetch=1 or &engine=range
-  const rangeFetch = req.query.rangeFetch === 'true' || req.query.rangeFetch === '1' || req.query.engine === 'range';
-
-  // 1. PRIMARY PIPELINE: Live Fragmented Stream (zero TTFB disk write)
-  // Range-fetch engine (for 720p/1080p) or standard live ffmpeg stream
+  if (formatId != null && !safeFormatId) return res.status(400).json({error:'Invalid format.'});
+  const controller = new AbortController();
+  res.once('close', () => { if (!res.writableFinished) controller.abort(); });
+  let downloaded;
   try {
-    console.log(`[YouTube Download] ⚡ Streaming live (${safeFormatId || 'default'}) → client: ${filename} (rangeFetch: ${rangeFetch})`);
-    await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename, { rangeFetch });
-    return;
-  } catch (streamErr) {
-    console.warn('[YouTube Download] Live stream failed:', streamErr.message);
-    if (res.headersSent) return; // already streaming — can't fall back
-  }
-
-  // 2. FALLBACK PIPELINE: High-Speed Parallel Download + Faststart MP4 Muxing
-  // Used only when the live stream path fails (e.g. BotGuard blocks yt-dlp stdout).
-  // Merges video & audio into genuine MP4 with seekable moov headers (+faststart).
-  // Guarantees 100% playback compatibility on all Android, iPhone, Windows, Mac, and WhatsApp players.
-  try {
-    console.log(`[YouTube Download] Fallback: disk download for ${safeFormatId || 'default'} (${filename})...`);
-    const downloaded = await ytService.downloadToTempFile(url, safeFormatId, safeType);
-    const stat = fs.statSync(downloaded.filePath);
-    const fileExt = downloaded.ext || (isAudio ? 'mp3' : (downloaded.filePath.endsWith('.mkv') ? 'mkv' : 'mp4'));
-    const finalFilename = ytService.buildMediaVaultFilename
-      ? ytService.buildMediaVaultFilename(cleanTitle, safeFormatId, isAudio, fileExt)
-      : `MediaVault_${cleanTitle}.${fileExt}`;
-    const ct = isAudio ? 'audio/mpeg' : (fileExt === 'mkv' ? 'video/x-matroska' : 'video/mp4');
-
-    const encodedFilename = encodeURIComponent(finalFilename).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-    const asciiFilename = finalFilename.replace(/[^a-zA-Z0-9_.-]/g, '_').replace(/_+/g, '_');
-
-    res.writeHead(200, {
-      'Content-Type': ct,
-      'Content-Length': stat.size,
-      'Content-Disposition': `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`,
-      'Accept-Ranges': 'bytes',
-      'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length',
-      'X-Accel-Buffering': 'no',
-      'Cache-Control': 'no-cache, no-transform',
+    const plan = await ytService.resolveDownload(url, safeFormatId, isAudio ? 'audio' : safeType);
+    if (res.destroyed) return;
+    const {ext, type:kind, formatId:tier} = plan.quality;
+    const cleanTitle = sanitizeFilename(plan.title || title, isAudio ? 'YouTube_Audio' : 'YouTube_Video');
+    const filename = ytService.buildMediaVaultFilename(cleanTitle, tier, isAudio, ext);
+    res.once('finish', () => {
+      if (res.statusCode === 200) analyticsService.recordDownload({
+        platform:'youtube', type:kind, format:ext, title:filename, success:true,
+      });
     });
-    if (typeof res.flushHeaders === 'function') {
-      res.flushHeaders();
+
+    try {
+      if (await ytService.streamMediaToResponse(plan, res, filename)) return;
+    } catch {
+      if (res.destroyed || res.headersSent) return res.destroy();
+      ytService.invalidateVideo(url);
     }
-
-    const fileStream = fs.createReadStream(downloaded.filePath);
-    let cleaned = false;
-    const safeCleanup = () => {
-      if (!cleaned) {
-        cleaned = true;
-        try { downloaded.cleanup(); } catch (_) {}
-      }
-    };
-    fileStream.pipe(res);
-    fileStream.on('close', safeCleanup);
-    fileStream.on('error', safeCleanup);
-    res.on('finish', safeCleanup);
-    res.on('close', safeCleanup);
-    return;
-  } catch (dlErr) {
-    console.warn('[YouTube Download] Disk fallback also failed:', dlErr.message);
-    if (res.headersSent) return;
-  }
-
-  // 3. TERTIARY FALLBACK: Pure JS ytdl-core fallback for audio if available
-  if (isAudio && ytService.fallbackStreamYtdlCore && ytService.fallbackStreamYtdlCore(url, true, res, filename)) {
-    return;
-  }
-
-  if (!res.headersSent) {
-    res.status(500).json({
-      error: 'Failed to process media. Please check the URL or try another quality format.',
+    if (res.destroyed) return;
+    downloaded = await ytService.downloadToTempFile(url, plan, controller.signal);
+    if (res.destroyed) return;
+    res.writeHead(200, {
+      'Content-Type': isAudio ? 'audio/mpeg' : (ext === 'mkv' ? 'video/x-matroska' : 'video/mp4'),
+      'Content-Length': downloaded.size,
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'no-store, no-transform',
+      'X-Accel-Buffering': 'no',
     });
+    await pipeline(fs.createReadStream(downloaded.filePath), res);
+  } catch (error) {
+    if (res.destroyed) return;
+    if (res.headersSent) return res.destroy();
+    res.status(error.status || 502).json({
+      error: error.status ? error.message : 'Could not finish this download. Refresh the formats and try again.',
+    });
+  } finally {
+    downloaded?.cleanup();
   }
 });
 
