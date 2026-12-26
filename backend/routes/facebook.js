@@ -6,7 +6,7 @@ const { proxyDownload } = require('../services/downloader');
 const socialMediaService = require('../services/socialMediaService');
 const analyticsService = require('../services/analyticsService');
 const { anonLimiter, downloadLimiter } = require('../middleware/rateLimit');
-const { isSafeUrl, isAllowedHost, sanitizeFilename } = require('../utils/security');
+const { isSafeUrl, isAllowedHost, sanitizeFilename, sanitizeFormatId } = require('../utils/security');
 
 const allowedFBHosts = [
   'video.xx.fbcdn.net', 'fbcdn.net', 'fbsbx.com',
@@ -20,9 +20,12 @@ const allowedFBHosts = [
 async function handleFBDownload(req, res, targetUrl, customFilename) {
   const query = req ? req.query || {} : {};
   const body = req ? req.body || {} : {};
-  let url = (targetUrl || query.url || body.url || '').trim();
-  const formatId = query.formatId || body.formatId || null;
-  const type = (query.type || body.type || 'video').toLowerCase();
+  const rawUrl = targetUrl || query.url || body.url;
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return res.status(400).json({error:'Valid Facebook URL is required'});
+  let url = rawUrl.trim();
+  const formatId = sanitizeFormatId(query.formatId || body.formatId);
+  const requestedType = query.type || body.type;
+  const type = typeof requestedType === 'string' ? requestedType.toLowerCase() : 'video';
 
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
     url = 'https://' + url;
@@ -115,7 +118,7 @@ router.get('/info', anonLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Valid Facebook URL is required' });
   }
 
-  if (!fbService.isFBUrl(url)) {
+  if (!isAllowedHost(url, ['facebook.com','fb.com','fb.watch','fb.me']) || !fbService.isFBUrl(url)) {
     return res.status(400).json({ error: 'Please provide a valid Facebook video URL' });
   }
 

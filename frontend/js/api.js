@@ -84,7 +84,7 @@ const API = {
   /**
    * Get stories inside a highlight
    */
-  getHighlightItems: (highlightId) => apiFetch(`/highlights/items/${encodeURIComponent(highlightId)}`),
+  getHighlightItems: (highlightId, username) => apiFetch(`/highlights/items/${encodeURIComponent(highlightId)}?username=${encodeURIComponent(username)}`),
 
   /**
    * Trigger a proxy download
@@ -192,4 +192,5 @@ const API = {
 // Export
 window.API = API;
 window.APIError = APIError;
+
 

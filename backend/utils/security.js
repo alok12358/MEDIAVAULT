@@ -43,7 +43,7 @@ function isSafeUrl(urlStr) {
     const parsed = new URL(trimmed);
 
     // Only allow HTTP and HTTPS
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
       return false;
     }
 
@@ -122,7 +122,7 @@ function isAllowedHost(urlStr, allowedHostsList) {
   try {
     const parsed = new URL(urlStr);
     const host = parsed.hostname.toLowerCase();
-    return allowedHostsList.some(allowed => host === allowed || host.endsWith(`.${allowed}`) || host.includes(allowed));
+    return allowedHostsList.some(allowed => allowed.includes('.') && (host === allowed || host.endsWith(`.${allowed}`)));
   } catch {
     return false;
   }

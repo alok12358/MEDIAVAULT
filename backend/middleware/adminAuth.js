@@ -5,6 +5,7 @@ const config = require('../config');
  * Middleware to authenticate Admin requests for CMS
  */
 function authenticateAdmin(req, res, next) {
+  if (!config.ADMIN_ENABLED) return res.status(503).json({ error: 'Admin access is not configured' });
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -14,7 +15,7 @@ function authenticateAdmin(req, res, next) {
   const token = authHeader.substring(7);
 
   try {
-    const decoded = jwt.verify(token, config.ADMIN_JWT_SECRET);
+    const decoded = jwt.verify(token, config.ADMIN_JWT_SECRET, { algorithms: ['HS256'] });
     if (!decoded || decoded.role !== 'admin') {
       return res.status(403).json({ error: 'Access denied: Admin privileges required' });
     }

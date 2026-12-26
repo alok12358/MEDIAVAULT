@@ -309,6 +309,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  const tabDestinations = {
+    stories: ['/instagram-story-downloader', 'Open Stories Page'],
+    highlights: ['/instagram-highlights-downloader', 'Open Highlights Page']
+  };
+
   /** Show an info state in a tab (for login-required / no-data / chrome-required) */
   function showTabInfoState(tabName, message) {
     const emptyEl = document.getElementById(`${tabName}-empty`);
@@ -320,13 +325,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const isChrome = message && message.toLowerCase().includes('chrome');
       const icon = isLogin ? '🔐' : isChrome ? '🌐' : '📭';
       const title = isLogin ? 'Login Required' : isChrome ? 'Live Browser Required' : 'No Content Available';
-      const actionHtml = isLogin
+      const destination = isLogin ? tabDestinations[tabName] : undefined;
+      const username = encodeURIComponent(currentProfile?.username || usernameInput.value.trim().replace(/^@/, ''));
+      const actionHtml = destination
         ? `<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-             <a href="/instagram-highlights-downloader?u=${currentProfile?.username || ''}" class="btn btn-secondary btn-sm" style="font-size:12px">Open ${tabName.charAt(0).toUpperCase() + tabName.slice(1)} Page ↗</a>
-             <a href="https://www.instagram.com/${currentProfile?.username || ''}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
+             <a href="${destination[0]}?u=${username}" class="btn btn-secondary btn-sm" style="font-size:12px">${destination[1]} ↗</a>
+             <a href="https://www.instagram.com/${username}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="font-size:12px">View on Instagram ↗</a>
            </div>`
         : `<div style="margin-top:14px">
-             <a href="https://www.instagram.com/${currentProfile?.username || ''}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="font-size:12px">View on Instagram ↗</a>
+             <a href="https://www.instagram.com/${username}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="font-size:12px">View on Instagram ↗</a>
            </div>`;
       emptyEl.innerHTML = `
         <div style="text-align:center;padding:32px 16px;">
@@ -422,8 +429,8 @@ document.addEventListener('DOMContentLoaded', () => {
       item.setAttribute('tabindex', '0');
       item.setAttribute('aria-label', `Highlight: ${h.title}`);
       item.innerHTML = `
-        <div class="highlight-ring"><img class="highlight-cover" src="${h.coverUrl || ''}" alt="${h.title}" loading="lazy" onerror="this.src=''" /></div>
-        <div class="highlight-label">${h.title || 'Highlight'}</div>
+        <div class="highlight-ring"><img class="highlight-cover" src="${escHtml(h.coverUrl || '')}" alt="${escHtml(h.title)}" loading="lazy" onerror="this.src=''" /></div>
+        <div class="highlight-label">${escHtml(h.title || 'Highlight')}</div>
         <div style="font-size:10px;color:var(--text-muted)">${h.itemCount} items</div>
       `;
       item.addEventListener('click', () => {
@@ -437,14 +444,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openMediaModal(item) {
     const isVideo = item.isVideo || item.videoUrl;
-    const mediaUrl = item.videoUrl || item.thumbnailUrl;
+    const mediaUrl = item.videoUrl || item.imageUrl || item.thumbnailUrl || item.url;
     currentMediaUrl = mediaUrl;
     modalTitle.textContent = isVideo ? '🎬 Video' : '📷 Photo';
     modalBody.innerHTML = isVideo
-      ? `<video src="${mediaUrl}" controls autoplay muted style="width:100%;border-radius:var(--radius-md);max-height:400px"></video>`
-      : `<img src="${item.thumbnailUrl}" alt="Media" style="width:100%;border-radius:var(--radius-md)" onerror="this.alt='Image unavailable'" />`;
+      ? `<video src="${escHtml(mediaUrl)}" controls autoplay muted style="width:100%;border-radius:var(--radius-md);max-height:400px"></video>`
+      : `<img src="${escHtml(mediaUrl)}" alt="Media" style="width:100%;border-radius:var(--radius-md)" onerror="this.alt='Image unavailable'" />`;
     if (item.caption) {
-      modalBody.innerHTML += `<p style="font-size:13px;color:var(--text-secondary);margin-top:12px">${item.caption.substring(0, 150)}${item.caption.length > 150 ? '…' : ''}</p>`;
+      modalBody.innerHTML += `<p style="font-size:13px;color:var(--text-secondary);margin-top:12px">${escHtml(item.caption.substring(0, 150))}${item.caption.length > 150 ? '…' : ''}</p>`;
     }
     const statsHtml = [
       item.likeCount    ? `❤️ ${formatNumber(item.likeCount)}`    : '',
@@ -549,6 +556,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const breadcrumbName    = document.getElementById('gather-breadcrumb-name');
 
   // State
+  let totals = {};
   let gatherUsername      = '';
   let followersCursor     = null;
   let followingCursor     = null;
@@ -635,6 +643,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      totals = {followers:p.followersCount,following:p.followingCount};
       // Populate profile summary
       gatherPic.src           = p.profilePicUrl || '';
       gatherName.textContent  = p.fullName || p.username;
@@ -683,12 +692,13 @@ document.addEventListener('DOMContentLoaded', () => {
       followersCursor = data.hasMore ? data.nextCursor : null;
 
       if (firstLoad) allFollowers = newFollowers;
-      else           allFollowers = [...allFollowers, ...newFollowers];
+      else allFollowers = [...new Map([...allFollowers, ...newFollowers].map(p => [p.username.toLowerCase(),p])).values()];
 
       renderPeopleGrid('followers', allFollowers);
 
       // Status
       followersStatus.textContent = `${allFollowers.length} follower${allFollowers.length === 1 ? '' : 's'} loaded`;
+      if (totals.followers > allFollowers.length) followersStatus.textContent += ' of ' + totals.followers + (data.hasMore ? '' : ' (partial list)');
       followersStatus.classList.remove('hidden');
 
       // Load-more
@@ -701,7 +711,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (firstLoad) {
         followersGrid.innerHTML = '';
         followersEmpty.classList.remove('hidden');
-        followersStatus.classList.add('hidden');
+        followersStatus.textContent = friendlyError(err);
+        followersStatus.classList.remove('hidden');
       } else {
         showToast('Could not load more followers. ' + friendlyError(err), 'warning');
       }
@@ -732,11 +743,12 @@ document.addEventListener('DOMContentLoaded', () => {
       followingCursor = data.hasMore ? data.nextCursor : null;
 
       if (firstLoad) allFollowing = newFollowing;
-      else           allFollowing = [...allFollowing, ...newFollowing];
+      else allFollowing = [...new Map([...allFollowing, ...newFollowing].map(p => [p.username.toLowerCase(),p])).values()];
 
       renderPeopleGrid('following', allFollowing);
 
       followingStatus.textContent = `${allFollowing.length} following loaded`;
+      if (totals.following > allFollowing.length) followingStatus.textContent += ' of ' + totals.following + (data.hasMore ? '' : ' (partial list)');
       followingStatus.classList.remove('hidden');
 
       if (data.hasMore && followingCursor) {
@@ -748,7 +760,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (firstLoad) {
         followingGrid.innerHTML = '';
         followingEmpty.classList.remove('hidden');
-        followingStatus.classList.add('hidden');
+        followingStatus.textContent = friendlyError(err);
+        followingStatus.classList.remove('hidden');
       } else {
         showToast('Could not load more following. ' + friendlyError(err), 'warning');
       }
@@ -786,7 +799,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.style.animationDelay = `${Math.min(i * 0.03, 0.3)}s`;
 
       const initials = getInitials(person.fullName || person.username || '?');
-      const hasAvatar = !!person.profilePicUrl;
+      const hasAvatar = typeof person.profilePicUrl === 'string' && /^https:\/\//.test(person.profilePicUrl);
 
       const statusBadge = person.isVerified
         ? '<span class="badge badge-blue badge-sm">✓ Verified</span>'
@@ -796,9 +809,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       card.innerHTML = `
         ${hasAvatar
-          ? `<img class="person-avatar" src="${person.profilePicUrl}" alt="@${person.username}" loading="lazy"
-               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="person-avatar-fallback" style="display:none">${initials}</div>`
-          : `<div class="person-avatar-fallback">${initials}</div>`
+          ? `<img class="person-avatar" src="${escHtml(person.profilePicUrl)}" alt="@${escHtml(person.username)}" loading="lazy"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="person-avatar-fallback" style="display:none">${escHtml(initials)}</div>`
+          : `<div class="person-avatar-fallback">${escHtml(initials)}</div>`
         }
         <div class="person-info">
           <div class="person-name">${escHtml(person.fullName || person.username || 'Unknown')}</div>
@@ -918,3 +931,4 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/"/g, '&quot;');
   }
 });
+

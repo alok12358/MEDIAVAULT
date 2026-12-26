@@ -3,6 +3,7 @@ const router = express.Router();
 const instagramAPI = require('../services/instagramAPI');
 const socialService = require('../services/socialMediaService');
 const { proxyDownload } = require('../services/downloader');
+const { isAllowedHost } = require('../utils/security');
 const cdpScraper = require('../services/cdpScraper');
 const analyticsService = require('../services/analyticsService');
 const { cacheMiddleware } = require('../middleware/cache');
@@ -112,7 +113,7 @@ router.get('/single/info', anonLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Reel URL is required' });
   }
 
-  if (!url.includes('instagram.com')) {
+  if (!isAllowedHost(url, ['instagram.com'])) {
     return res.status(400).json({ error: 'Please provide a valid Instagram URL' });
   }
 
@@ -266,7 +267,7 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'instagram' 
   if (isCdnUrl) {
     console.log('[Reels Download] Direct CDN URL received, proxying stream immediately...');
     analyticsService.recordDownload({ platform: 'instagram', type: 'reel', format: 'mp4', title: cleanTitle, success: true });
-    return proxyDownload(res, url, filename);
+    return proxyDownload(res, url, filename, req.headers);
   }
 
   // TIER 2: yt-dlp engine with cookies & ffmpeg merge
@@ -296,7 +297,7 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'instagram' 
     const freeResult = await freeScraper.scrapeReel(url);
     if (freeResult.success && freeResult.reel?.videoUrl && !freeResult.reel.videoUrl.startsWith('/api/')) {
       console.log('[Reels Download] Tier 3 Scraper resolved direct CDN URL, proxying stream...');
-      return proxyDownload(res, freeResult.reel.videoUrl, filename);
+      return proxyDownload(res, freeResult.reel.videoUrl, filename, req.headers);
     }
   } catch (err) {
     console.warn('[Reels Download] Tier 3 Scraper failed:', err.message);
@@ -311,7 +312,7 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'instagram' 
       const cdpVideo = cdpResult?.videoSrc || cdpResult?.ogVideo;
       if (cdpVideo && cdpVideo.startsWith('http') && !cdpVideo.startsWith('blob:')) {
         console.log('[Reels Download] Tier 4 CDP found direct video, proxying stream...');
-        return proxyDownload(res, cdpVideo, filename);
+        return proxyDownload(res, cdpVideo, filename, req.headers);
       }
     }
   } catch (err) {
@@ -331,49 +332,23 @@ router.get('/:username', anonLimiter, async (req, res) => {
   const { username } = req.params;
   const cleanUsername = username.replace(/^@/, '').trim();
 
-  // Try 100% Free Scraper first
-  try {
-    const freeRes = await freeScraper.scrapeUserPosts(cleanUsername);
-    if (freeRes.success) {
-      const reels = (freeRes.posts || []).filter(p => p.isVideo);
-      return res.json({
-        success: true,
-        reels: reels,
-        count: reels.length,
-        isPrivate: !!freeRes.isPrivate,
-        isRestricted: !!freeRes.isRestricted,
-        requiresLogin: !!freeRes.requiresLogin,
-        requiresChrome: !!freeRes.requiresChrome,
-        message: freeRes.message || ''
-      });
-    }
-  } catch (err) {
-    console.warn('[Reels] Free scraper failed:', err.message);
-  }
-
+  const { usernameOK, publicUser, mediaUrl, enabled, items } = require('../utils/publicInstagram');
+  if (!usernameOK(cleanUsername)) return res.status(400).json({error:'Invalid username.'});
+  const unavailable = () => res.json({success:false,reels:[],count:0,requiresLogin:true,message:'Reels unavailable. Try a public Reel link or view this profile on Instagram.'});
+  if (!enabled('REELS')) return unavailable();
+  const profile = await instagramAPI.getProfile(cleanUsername);
+  if (!publicUser(profile,cleanUsername)) return unavailable();
   const result = await instagramAPI.getReels(cleanUsername);
-
-  if (!result.success) {
-    return res.status(result.code || 500).json({ error: result.error });
-  }
-
-  const raw = result.data;
-  let items = [];
-
-  if (raw?.data?.items && Array.isArray(raw.data.items)) {
-    items = raw.data.items.map(i => i?.media || i).filter(Boolean);
-  } else if (raw?.user_posts) {
-    items = raw.user_posts
-      .map(p => p?.node || p)
-      .filter(n => n?.is_video || n?.video_url || n?.video_versions);
-  } else {
-    const d = raw?.data || raw || {};
-    items = (d?.items || []).filter(i => i.media_type === 2 || i.is_video);
-  }
-
-  const reels = items.map(normaliseMedia).filter(Boolean);
-
-  res.json({ success: true, reels, count: reels.length });
+  const list = result.success && items(result.data,['items','user_posts','reels','clips']);
+  if (!list) return unavailable();
+  const reels = list.map(row=>row?.media || row?.node || row).filter(m=>m && !m.is_private && !m.user?.is_private && !m.is_restricted)
+    .map(m=>{
+      const reel = normaliseMedia(m);
+      const url = mediaUrl(reel.videoUrl);
+      if (!url || url === m.display_url) return null;
+      return {...reel, videoUrl:url,thumbnailUrl:mediaUrl(reel.thumbnailUrl),isVideo:true};
+    }).filter(Boolean);
+  if (list.length && !reels.length) return unavailable();
+  res.json({success:true,reels,count:reels.length});
 });
-
 module.exports = router;

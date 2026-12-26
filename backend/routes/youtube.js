@@ -10,67 +10,8 @@ const { downloadLogger } = require('../middleware/downloadLogger');
 /**
  * GET /api/youtube/diagnostics
  */
-router.get('/diagnostics', async (req, res) => {
-  const { getYtDlpPathSync, getFfmpegPath } = require('../utils/binManager');
-  const cookiesFile = ytService.resolveCookiesFile ? ytService.resolveCookiesFile() : null;
-  const ytPath = getYtDlpPathSync();
-  const ffmpegPath = getFfmpegPath();
-
-  let ytVersion = null;
-  let ytCheckError = null;
-  try {
-    const { spawnSync } = require('child_process');
-    const r = spawnSync(ytPath, ['--version']);
-    ytVersion = r.stdout.toString().trim() || null;
-    if (r.status !== 0) ytCheckError = r.stderr.toString();
-  } catch (e) {
-    ytCheckError = e.message;
-  }
-
-  let testResult = null;
-  try {
-    const testUrl = req.query.url || 'https://www.youtube.com/watch?v=IEnCPUOl2UM';
-    const { spawnSync } = require('child_process');
-    const clients = ['android', 'ios', 'mweb', 'web', 'tv', 'web_safari', 'default'];
-    const results = {};
-    for (const c of clients) {
-      const clientArgs = [
-        '--dump-json',
-        '--no-playlist',
-        '--no-warnings',
-        '--socket-timeout', '10',
-        ...(ytService.getProxyArgs ? ytService.getProxyArgs() : []),
-        ...(c !== 'default' ? ['--extractor-args', `youtube:player_client=${c}`] : []),
-        ...(cookiesFile && require('fs').existsSync(cookiesFile) ? ['--cookies', cookiesFile] : []),
-        testUrl
-      ];
-      const res = spawnSync(ytPath, clientArgs);
-      results[c] = {
-        exitCode: res.status,
-        stdoutLen: res.stdout.toString().length,
-        stderr: res.stderr.toString().split('\n')[0]
-      };
-    }
-    testResult = results;
-  } catch (e) {
-    testResult = { error: e.message };
-  }
-
-  res.json({
-    platform: process.platform,
-    nodeVersion: process.version,
-    nodeExecPath: process.execPath,
-    ytPath,
-    ytVersion,
-    ytCheckError,
-    ffmpegPath,
-    cookiesFile,
-    cookiesExists: cookiesFile ? require('fs').existsSync(cookiesFile) : false,
-    cookiesSize: cookiesFile && require('fs').existsSync(cookiesFile) ? require('fs').statSync(cookiesFile).size : 0,
-    hasEnvCookies: !!process.env.YOUTUBE_COOKIES,
-    envCookiesLen: process.env.YOUTUBE_COOKIES ? process.env.YOUTUBE_COOKIES.length : 0,
-    testResult,
-  });
+router.get('/diagnostics', require('../middleware/adminAuth').authenticateAdmin, (req, res) => {
+  res.json({ service:'YouTube downloader', status:'configured', note:'Run media probes in the deployment test environment.' });
 });
 
 /**
@@ -78,7 +19,7 @@ router.get('/diagnostics', async (req, res) => {
  */
 router.get('/info', anonLimiter, async (req, res) => {
   let { url } = req.query;
-  if (!url) return res.status(400).json({ error: 'Valid YouTube URL is required' });
+  if (typeof url !== 'string' || !url.trim()) return res.status(400).json({ error: 'Valid YouTube URL is required' });
 
   const cleanUrl = ytService.canonicalizeYouTubeUrl ? ytService.canonicalizeYouTubeUrl(url) : url.trim();
 
@@ -101,7 +42,7 @@ router.get('/info', anonLimiter, async (req, res) => {
  */
 router.get('/download', downloadLimiter, downloadLogger({ platform: 'youtube' }), async (req, res) => {
   let { url, formatId, type, title } = req.query;
-  if (!url) return res.status(400).json({ error: 'Valid YouTube URL is required' });
+  if (typeof url !== 'string' || !url.trim()) return res.status(400).json({ error: 'Valid YouTube URL is required' });
 
   const cleanUrl = ytService.canonicalizeYouTubeUrl ? ytService.canonicalizeYouTubeUrl(url) : url.trim();
 
@@ -136,6 +77,8 @@ router.get('/download', downloadLimiter, downloadLogger({ platform: 'youtube' })
   // 1. PRIMARY PIPELINE: Live Fragmented Stream (zero TTFB disk write)
   // Range-fetch engine (for 720p/1080p) or standard live ffmpeg stream
   try {
+    // High-resolution adaptive video must be muxed to a verified container before transfer.
+    if (is4K) throw new Error('Use high-resolution muxing pipeline');
     console.log(`[YouTube Download] ⚡ Streaming live (${safeFormatId || 'default'}) → client: ${filename} (rangeFetch: ${rangeFetch})`);
     await ytService.streamMediaToResponse(url, safeFormatId, safeType, res, filename, { rangeFetch });
     return;

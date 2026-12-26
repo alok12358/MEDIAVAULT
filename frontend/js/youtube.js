@@ -14,6 +14,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const dlBtn       = document.getElementById('yt-download-btn');
 
   let currentVideo    = null;
+  let pendingUrl = '';
+  let requestSequence = 0;
   let selectedQuality = null;
   let playerOpen      = false;
   let isDownloading   = false;
@@ -159,6 +161,9 @@ document.addEventListener('DOMContentLoaded', () => {
      FETCH VIDEO INFO
   ════════════════════════════════════════════════════════════ */
   async function fetchVideo(url) {
+    if (url === pendingUrl) return;
+    pendingUrl = url;
+    const sequence = ++requestSequence;
     setState('loading');
     closePlayer();
     selectedQuality = null;
@@ -170,6 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const data = await API.getYouTubeInfo(url);
+      if (sequence !== requestSequence) return;
       currentVideo = {
         id:             data.id || extractVideoId(url),
         title:          data.title || 'YouTube Video',
@@ -189,9 +195,10 @@ document.addEventListener('DOMContentLoaded', () => {
       renderResult(currentVideo);
       setState('result');
     } catch (err) {
+      if (sequence !== requestSequence) return;
       if (errorMsg) errorMsg.textContent = err.message || 'Failed to fetch video details. Check URL or try again.';
       setState('error');
-    }
+    } finally { if (sequence === requestSequence) pendingUrl = ''; }
   }
 
   /* ════════════════════════════════════════════════════════════
@@ -248,10 +255,10 @@ document.addEventListener('DOMContentLoaded', () => {
         longVideoTip.style.display = 'block';
         longVideoTip.innerHTML = `
           <div style="display:flex; align-items:center; gap:8px; font-weight:700; color:#10b981; font-size:13px; margin-bottom:4px;">
-            <span>🎬 All Qualities Supported & Available (${esc(video.durationFmt || 'Full Video')})</span>
+            <span>🎬 Available formats (${esc(video.durationFmt || 'Full Video')})</span>
           </div>
           <div style="font-size:12px; color:var(--text-secondary); line-height:1.4;">
-            All formats (<b>4K, 2K, 1080p Full HD, 720p, 480p, 360p, MP3</b>) are active! For instant 1-second browser streaming on long videos, choose <b>⚡ 720p HD</b> or <b>⚡ 360p</b>.
+            Choose one of the verified formats below. Smaller files may download faster; high-resolution video can require audio merging.
           </div>
         `;
       } else {
@@ -388,7 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
     grid.innerHTML = '';
 
     if (!qualities.length) {
-      grid.innerHTML = '<p style="color:var(--text-muted);font-size:13px;grid-column:1/-1">No formats available. Video may be protected.</p>';
+      grid.innerHTML = '<p style="color:var(--text-muted);font-size:13px;grid-column:1/-1">No downloadable formats verified. Try again later or open the original video.</p>';
       return;
     }
 
@@ -426,8 +433,8 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.setAttribute('data-idx', idx);
       btn.innerHTML = `
         <span class="quality-res-badge" style="background:${color}">${isAudio ? '🎵 MP3 Audio' : res}</span>
-        <span class="instant-tag">⚡ Direct Stream</span>
-        <span class="quality-label">${isAudio ? 'Audio Only' : (isProgressive ? 'Fast Direct Stream' : 'Full HD Video + Sound')}</span>
+        <span class="instant-tag">${q.isInstant ? "Direct format" : "Processing may be needed"}</span>
+        <span class="quality-label">${isAudio ? 'Audio Only' : (isProgressive ? 'Fast Direct Stream' : 'Video + audio')}</span>
         <span class="quality-sub">${esc(q.quality || (isAudio ? 'Best quality MP3' : res))}</span>
         ${q.size ? `<span class="quality-size">~${q.size}</span>` : ''}
       `;
@@ -623,11 +630,11 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="yt-status-bar"></div>
         </div>
         <div class="yt-status-desc">
-          Processing stream with <b>+faststart</b> (100% playable). Higher qualities (1080p/MP3) take 10–25 seconds to mux and prepare. Your download will appear in your browser's download shelf ⬇️
+          Preparing the selected format. Higher resolutions may take longer to merge and transfer. Check your browser downloads for actual progress.
         </div>
       `;
 
-      showToast(`⏳ Preparing ${cleanLabel} download... Higher quality files may take 10–25s. Check browser download tray when ready ⬇️`, 'download', 7000);
+      showToast(`⏳ Preparing ${cleanLabel} download... High-resolution files may take longer. Check browser download tray when ready ⬇️`, 'download', 7000);
 
       // Gracefully restore button ready state after 30s processing window (provides ample time for 1080p/MP3 without premature reset)
       setTimeout(() => {

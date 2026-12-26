@@ -116,7 +116,7 @@ async function getSocialVideoInfo(url) {
               }
             } catch (_) {}
 
-            return !f.format_id.startsWith('dash-') && (f.ext === 'mp4' || f.acodec !== 'none');
+            return !String(f.format_id || '').startsWith('dash-') && (f.ext === 'mp4' || f.acodec !== 'none');
           });
 
           if (progressiveFormats.length > 0) {
@@ -139,7 +139,7 @@ async function getSocialVideoInfo(url) {
         if (Array.isArray(raw.formats)) {
           const seen = new Set();
           raw.formats
-            .filter(f => f.vcodec !== 'none' && f.url)
+            .filter(f => f && f.format_id && f.vcodec !== 'none' && f.url)
             .sort((a, b) => (b.height || 0) - (a.height || 0))
             .forEach(f => {
               const label = f.height ? `${f.height}p` : (f.format_note || 'HD MP4');
@@ -160,7 +160,7 @@ async function getSocialVideoInfo(url) {
         if (qualities.length === 0) {
           qualities.push({
             formatId: 'best',
-            quality: 'HD Video (No Watermark)',
+            quality: 'Available video',
             ext: 'mp4',
             url: bestVideoUrl || url,
             hasAudio: true
@@ -234,10 +234,10 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
     } else if (formatId === '360p') {
       fmt = 'bestvideo[height<=360]+bestaudio/best[height<=360]/best';
     } else if (formatId && formatId !== 'best') {
-      fmt = `${formatId}+bestaudio/best`;
+      fmt = `${formatId}+bestaudio/${formatId}`;
     }
     args.push('-f', fmt);
-    args.push('--merge-output-format', 'mp4');
+    args.push('--merge-output-format', 'mp4', '--remux-video', 'mp4');
   }
 
   args.push('--', url);
@@ -277,18 +277,7 @@ async function downloadSocialMedia(url, formatId = null, type = 'video') {
         });
       }
 
-      const matches = fs.readdirSync(TEMP_DIR).filter(f => f.startsWith(`mv_${tempId}`));
-      if (matches.length > 0) {
-        const foundPath = path.join(TEMP_DIR, matches[0]);
-        return resolve({
-          filePath: foundPath,
-          cleanup: () => {
-            try { if (fs.existsSync(foundPath)) fs.unlinkSync(foundPath); } catch (_) {}
-          }
-        });
-      }
-
-      reject(new Error('Processed file not found on server.'));
+      reject(new Error('Processed file not found in the requested format.'));
     });
   });
 }
