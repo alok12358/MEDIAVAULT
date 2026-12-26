@@ -59,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeModal     = document.getElementById('close-modal');
   const closeModalBtn  = document.getElementById('modal-close-btn');
 
+  let viewerVersion = 0;
   let currentProfile = null;
   let currentMediaUrl = null;
   let loadedTabs = new Set();
@@ -103,10 +104,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   async function loadProfile(username) {
+    const version = ++viewerVersion;
     setViewerLoading(true);
     loadedTabs.clear();
     try {
       const data = await API.getProfile(username);
+      if (version !== viewerVersion) return;
       currentProfile = data.profile;
       populateProfile(currentProfile);
       setViewerLoading(false);
@@ -118,7 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loadViewerTab('posts', username);
       }
     } catch (err) {
-      showViewerError(friendlyError(err));
+      if (version === viewerVersion) showViewerError(friendlyError(err));
     }
   }
 
@@ -257,9 +260,11 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadViewerTab(tabName, username) {
     if (loadedTabs.has(tabName)) return;
     loadedTabs.add(tabName);
+    const version = viewerVersion;
     try {
       if (tabName === 'posts') {
         const data = await API.getPosts(username);
+        if (version !== viewerVersion) return;
         if (data.isPrivate || data.isRestricted) {
           showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
           return;
@@ -271,6 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderMediaGrid('posts-grid', 'posts-empty', data.posts || [], 'image', data.message);
       } else if (tabName === 'reels') {
         const data = await API.getReels(username);
+        if (version !== viewerVersion) return;
         if (data.isPrivate || data.isRestricted) {
           showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
           return;
@@ -282,6 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderMediaGrid('reels-grid', 'reels-empty', data.reels || [], 'video', data.message);
       } else if (tabName === 'stories') {
         const data = await API.getStories(username);
+        if (version !== viewerVersion) return;
         if (data.isPrivate || data.isRestricted) {
           showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
           return;
@@ -293,6 +300,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderStories(data.stories || [], data.message);
       } else if (tabName === 'highlights') {
         const data = await API.getHighlights(username);
+        if (version !== viewerVersion) return;
         if (data.isPrivate || data.isRestricted) {
           showProtectedProfileState(currentProfile || { username, isRestricted: data.isRestricted, isPrivate: true });
           return;
@@ -304,6 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderHighlights(data.highlights || [], data.message);
       }
     } catch (err) {
+      if (version !== viewerVersion) return;
       const emptyEl = document.getElementById(`${tabName}-empty`);
       if (emptyEl) emptyEl.classList.remove('hidden');
     }
@@ -549,6 +558,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const breadcrumbName    = document.getElementById('gather-breadcrumb-name');
 
   // State
+  let gatherVersion = 0;
   let gatherUsername      = '';
   let followersCursor     = null;
   let followingCursor     = null;
@@ -616,6 +626,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Main gather orchestrator ────────────────────────────────
   async function gatherProfile(username) {
+    const version = ++gatherVersion;
+    loadingFollowers = loadingFollowing = false;
+    followersFilter.value = followingFilter.value = '';
+    followersGrid.replaceChildren();
+    followingGrid.replaceChildren();
+    followersStatus.classList.add('hidden');
+    followingStatus.classList.add('hidden');
+    for (const button of [followersMoreBtn, followingMoreBtn]) {
+      button.disabled = false;
+      button.classList.remove('loading');
+    }
+    followingMoreWrap.style.display = 'none';
+    followingEmpty.classList.add('hidden');
+    document.querySelector('.gather-tab-btn[data-gtab="followers"]').click();
     gatherUsername = username;
     allFollowers = [];
     allFollowing = [];
@@ -627,6 +651,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const data = await API.getProfile(username);
+      if (version !== gatherVersion) return;
       const p = data.profile;
 
       if (p.isPrivate || p.isRestricted) {
@@ -658,6 +683,7 @@ document.addEventListener('DOMContentLoaded', () => {
       await loadFollowers(username, null, true);
 
     } catch (err) {
+      if (version !== gatherVersion) return;
       setGatherState('error');
       gatherErrorMsg.textContent = friendlyError(err);
     }
@@ -665,6 +691,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Load Followers ──────────────────────────────────────────
   async function loadFollowers(username, cursor, firstLoad) {
+    const version = gatherVersion;
     if (loadingFollowers) return;
     loadingFollowers = true;
 
@@ -679,6 +706,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const data = await API.getFollowers(username, cursor);
+      if (version !== gatherVersion) return;
       const newFollowers = data.followers || [];
       followersCursor = data.hasMore ? data.nextCursor : null;
 
@@ -698,6 +726,7 @@ document.addEventListener('DOMContentLoaded', () => {
         followersMoreWrap.style.display = 'none';
       }
     } catch (err) {
+      if (version !== gatherVersion) return;
       if (firstLoad) {
         followersGrid.innerHTML = '';
         followersEmpty.classList.remove('hidden');
@@ -706,14 +735,17 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Could not load more followers. ' + friendlyError(err), 'warning');
       }
     } finally {
-      loadingFollowers = false;
-      followersMoreBtn.classList.remove('loading');
-      followersMoreBtn.disabled = false;
+      if (version === gatherVersion) {
+        loadingFollowers = false;
+        followersMoreBtn.classList.remove('loading');
+        followersMoreBtn.disabled = false;
+      }
     }
   }
 
   // ── Load Following ──────────────────────────────────────────
   async function loadFollowing(username, cursor, firstLoad) {
+    const version = gatherVersion;
     if (loadingFollowing) return;
     loadingFollowing = true;
 
@@ -728,6 +760,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const data = await API.getFollowing(username, cursor);
+      if (version !== gatherVersion) return;
       const newFollowing = data.following || [];
       followingCursor = data.hasMore ? data.nextCursor : null;
 
@@ -745,6 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
         followingMoreWrap.style.display = 'none';
       }
     } catch (err) {
+      if (version !== gatherVersion) return;
       if (firstLoad) {
         followingGrid.innerHTML = '';
         followingEmpty.classList.remove('hidden');
@@ -753,9 +787,11 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast('Could not load more following. ' + friendlyError(err), 'warning');
       }
     } finally {
-      loadingFollowing = false;
-      followingMoreBtn.classList.remove('loading');
-      followingMoreBtn.disabled = false;
+      if (version === gatherVersion) {
+        loadingFollowing = false;
+        followingMoreBtn.classList.remove('loading');
+        followingMoreBtn.disabled = false;
+      }
     }
   }
 

@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>YouTube Metadata Viewer — Inspect Video Stats, Upload Date & Category | MediaVault</title>
-  <meta name="description" content="Inspect detailed public metadata for any YouTube video. View verified upload dates, exact view counts, channel IDs, categories, descriptions, and tags in one clean dossier." />
-  <meta name="keywords" content="youtube metadata viewer, view youtube metadata, check youtube upload date, youtube video stats viewer, youtube channel id finder, inspect youtube video details" />
+  <title>YouTube Video Metadata Viewer | MediaVault</title>
+  <meta name="description" content="Check public YouTube video details such as the title, description, upload date and available statistics using a video link." />
   <meta name="author" content="MediaVault" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0057d9" />
@@ -16,15 +15,15 @@
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/youtube-metadata-viewer" />
-  <meta property="og:title" content="YouTube Metadata Viewer — Inspect Video Stats, Upload Date & Category" />
-  <meta property="og:description" content="View verified upload dates, exact view counts, channel IDs, categories, and tags for any YouTube video." />
+  <meta property="og:title" content="YouTube Video Metadata Viewer | MediaVault" />
+  <meta property="og:description" content="Check public YouTube video details such as the title, description, upload date and available statistics using a video link." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="YouTube Metadata Viewer — Video Stats & Details" />
-  <meta name="twitter:description" content="Detailed public video metadata inspector for YouTube videos and Shorts." />
+  <meta name="twitter:title" content="YouTube Video Metadata Viewer | MediaVault" />
+  <meta name="twitter:description" content="Check public YouTube video details such as the title, description, upload date and available statistics using a video link." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org -->
@@ -33,41 +32,32 @@
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "MediaVault YouTube Metadata Viewer",
+      "name": "YouTube Video Metadata Viewer",
       "url": "https://mediavault.social/youtube-metadata-viewer",
-      "description": "Inspect verified public YouTube video metadata including upload dates, view counts, categories, and channel IDs.",
-      "applicationCategory": "UtilitiesApplication",
+      "description": "Check public YouTube video details such as the title, description, upload date and available statistics using a video link.",
+      "applicationCategory": "MultimediaApplication",
       "operatingSystem": "All",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
     },
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mediavault.social/" },
-        { "@type": "ListItem", "position": 2, "name": "YouTube Tools", "item": "https://mediavault.social/youtube-tools" },
-        { "@type": "ListItem", "position": 3, "name": "Metadata Viewer", "item": "https://mediavault.social/youtube-metadata-viewer" }
-      ]
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
         {
-          "@type": "Question",
-          "name": "What information does the Metadata Viewer reveal?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The tool inspects public data including the canonical video ID, creator channel name, permanent channel ID (UC...), exact publication timestamp, duration, view count, assigned category, description, and tags."
-          }
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://mediavault.social/"
         },
         {
-          "@type": "Question",
-          "name": "Can this tool see private or unlisted video stats?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "No. MediaVault only inspects public information that YouTube serves openly to standard web visitors. Private or restricted videos cannot be audited."
-          }
+          "@type": "ListItem",
+          "position": 2,
+          "name": "YouTube Video Metadata Viewer",
+          "item": "https://mediavault.social/youtube-metadata-viewer"
         }
       ]
     }

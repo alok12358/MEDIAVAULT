@@ -528,6 +528,7 @@ app.get('/sitemap.xml', (req, res) => {
       { loc: 'https://mediavault.social/', changefreq: 'daily', priority: '1.0' },
       { loc: 'https://mediavault.social/instagram-reels-downloader', changefreq: 'daily', priority: '0.95' },
       { loc: 'https://mediavault.social/instagram-video-downloader', changefreq: 'daily', priority: '0.9' },
+      { loc: 'https://mediavault.social/profile.html', changefreq: 'daily', priority: '0.9' },
       { loc: 'https://mediavault.social/instagram-story-downloader', changefreq: 'daily', priority: '0.9' },
       { loc: 'https://mediavault.social/youtube-video-downloader', changefreq: 'daily', priority: '0.95' },
       { loc: 'https://mediavault.social/youtube-shorts-downloader', changefreq: 'daily', priority: '0.9' },
@@ -692,12 +693,10 @@ app.get('/api/seo/ping', async (req, res) => {
     const urls = posts.map(p => `https://mediavault.social/blog/${p.slug}`);
     urls.unshift('https://mediavault.social/blog');
     urls.unshift('https://mediavault.social/');
-    urls.push('https://mediavault.social/instagram-reels-downloader');
-    urls.push('https://mediavault.social/youtube-video-downloader');
-    urls.push('https://mediavault.social/tiktok-video-downloader');
-    urls.push('https://mediavault.social/facebook-video-downloader');
-    urls.push('https://mediavault.social/twitter-video-downloader');
-    urls.push('https://mediavault.social/pinterest-video-downloader');
+    for (const route of Object.keys(platformPages)) {
+      if (route !== '/instagram-highlights-downloader') urls.push('https://mediavault.social' + route);
+    }
+    urls.push('https://mediavault.social/profile.html');
     urls.push('https://mediavault.social/about.html');
     urls.push('https://mediavault.social/support.html');
     urls.push('https://mediavault.social/privacy.html');

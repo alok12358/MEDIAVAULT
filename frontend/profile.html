@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>Instagram Profile Viewer &amp; DP Downloader HD — MediaVault</title>
-  <meta name="description" content="View complete Instagram profile info, posts, reels, stories, full-size HD profile picture (DP), and analyze followers data online without login." />
-  <meta name="keywords" content="instagram profile viewer, insta dp downloader hd, view instagram without account, full size instagram profile picture, instagram follower gather" />
+  <title>Instagram Profile Viewer &amp; Profile Gathering | MediaVault</title>
+  <meta name="description" content="Look up a public Instagram username, view its profile picture and posts, and search available follower and following lists in Profile Gathering." />
   <meta name="author" content="MediaVault" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0057d9" />
@@ -16,27 +15,53 @@
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/profile.html" />
-  <meta property="og:title" content="Instagram Profile Viewer &amp; DP Downloader HD" />
-  <meta property="og:description" content="View Instagram profiles, posts, reels, and full-resolution profile pictures." />
+  <meta property="og:title" content="Instagram Profile Viewer &amp; Profile Gathering | MediaVault" />
+  <meta property="og:description" content="Look up a public Instagram username, view its profile picture and posts, and search available follower and following lists in Profile Gathering." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Instagram Profile Viewer &amp; DP Downloader HD" />
-  <meta name="twitter:description" content="View Instagram profiles, posts, reels, and download full-resolution profile pictures." />
+  <meta name="twitter:title" content="Instagram Profile Viewer &amp; Profile Gathering | MediaVault" />
+  <meta name="twitter:description" content="Look up a public Instagram username, view its profile picture and posts, and search available follower and following lists in Profile Gathering." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "Instagram Profile Viewer & DP Downloader",
-    "url": "https://mediavault.social/profile.html",
-    "description": "View Instagram profiles and download full HD profile pictures.",
-    "applicationCategory": "MultimediaApplication",
-    "operatingSystem": "All"
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Instagram Profile Viewer & Profile Gathering",
+      "url": "https://mediavault.social/profile.html",
+      "description": "Look up a public Instagram username, view its profile picture and posts, and search available follower and following lists in Profile Gathering.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "All",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://mediavault.social/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Instagram Profile Viewer & Profile Gathering",
+          "item": "https://mediavault.social/profile.html"
+        }
+      ]
+    }
+  ]
   </script>
   <meta name="referrer" content="no-referrer" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👤</text></svg>" />
@@ -779,6 +804,10 @@
 <main class="page">
   <div class="container">
 
+    <header style="text-align:center;margin:16px auto 24px;max-width:620px">
+      <h1 style="font-size:clamp(24px,4vw,34px)">Instagram Profile Viewer &amp; Gathering</h1>
+      <p style="color:var(--text-secondary);margin-top:8px">View a public profile or search available followers and following. Instagram may limit these lists.</p>
+    </header>
     <!-- ── Mode Switcher ─────────────────────────────────────── -->
     <div class="mode-switcher" role="tablist" id="mode-switcher" aria-label="Profile mode">
       <button class="mode-btn active" data-mode="viewer" role="tab" id="mode-viewer" aria-selected="true">
@@ -851,7 +880,7 @@
             <!-- Info -->
             <div style="flex:1; min-width:200px">
               <div style="display:flex; align-items:center; gap:var(--space-sm); flex-wrap:wrap; margin-bottom:var(--space-sm)">
-                <h1 id="profile-username" style="font-size:var(--font-size-2xl)">@username</h1>
+                <h2 id="profile-username" style="font-size:var(--font-size-2xl)">@username</h2>
                 <span id="verified-badge" class="badge badge-blue hidden">✓ Verified</span>
                 <span id="business-badge" class="badge badge-orange hidden">🏢 Business</span>
                 <span id="profile-visibility-badge" class="badge badge-green">Public Profile</span>
@@ -1137,7 +1166,7 @@
 <script src="/js/api.js?v=30.0"></script>
 <script src="/js/theme.js?v=35.1"></script>
 <script src="/js/auth.js?v=30.0"></script>
-<script src="/js/download.js?v=30.0"></script>
-<script src="/js/profile.js?v=30.0"></script>
+<script src="/js/download.js?v=40.0"></script>
+<script src="/js/profile.js?v=40.0"></script>
 </body>
 </html>

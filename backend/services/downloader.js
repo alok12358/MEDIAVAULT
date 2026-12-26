@@ -59,8 +59,11 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
     forwardHeaders['Range'] = reqHeaders.range;
   }
 
+  const controller = new AbortController();
+  res.once('close', () => controller.abort());
   try {
     const response = await axios({
+      signal: controller.signal,
       method: 'GET',
       url: mediaUrl,
       responseType: 'stream',
@@ -99,6 +102,14 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
     });
 
   } catch (error) {
+    if (controller.signal.aborted) return;
+    if (error.response) {
+      error.response.data?.destroy?.();
+      if (error.response.status === 416 && error.response.headers['content-range']) {
+        res.setHeader('Content-Range', error.response.headers['content-range']);
+      }
+      return res.status(error.response.status).json({ error: 'Media source rejected the request' });
+    }
     console.error('[Downloader] Primary axios download error:', error.message, '- attempting native https fallback');
 
     // Resilient fallback using native https/http module with insecureHTTPParser
@@ -107,6 +118,7 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
       const parsedUrl = new URL(mediaUrl);
 
       const req = client.get(parsedUrl, {
+        signal: controller.signal,
         agent: mediaUrl.startsWith('https') ? httpsAgent : httpAgent,
         headers: forwardHeaders,
         insecureHTTPParser: true,
@@ -144,6 +156,7 @@ async function proxyDownload(res, mediaUrl, filename, reqHeaders = {}) {
       });
 
       req.on('error', (fallbackErr) => {
+        if (controller.signal.aborted) return;
         console.error('[Downloader] Native fallback error:', fallbackErr.message);
         if (!res.headersSent) {
           res.status(500).json({ error: 'Failed to download media. The URL may have expired or is private.' });

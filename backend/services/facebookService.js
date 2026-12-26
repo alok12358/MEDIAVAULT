@@ -2,6 +2,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const axios = require('axios');
+const { facebookVideoLinks } = require('../utils/facebookVideoLinks');
 const { getYtDlpPathSync, getFfmpegPath, ensureYtDlpReady } = require('../utils/binManager');
 const { isSafeUrl } = require('../utils/security');
 
@@ -177,75 +178,8 @@ async function getFBVideoInfo(url) {
       const raw = result.raw;
       const formats = Array.isArray(raw.formats) ? raw.formats : [];
 
-      // Progressive formats with both audio and video
-      const progressive = formats.filter(f => f && f.url && f.vcodec !== 'none' && f.acodec !== 'none');
-      progressive.sort((a, b) => ((b.width || 0) * (b.height || 0) || (b.tbr || 0)) - ((a.width || 0) * (a.height || 0) || (a.tbr || 0)));
-
-      const hdFormat = progressive.find(f => f.format_id === 'hd' || (f.height && f.height >= 720)) || progressive[0];
-      const sdFormat = progressive.find(f => f.format_id === 'sd' || (f.height && f.height < 720)) || progressive[progressive.length - 1];
-
-      const has1080p = formats.some(f => (f.height && f.height >= 1080) || (f.width && f.width >= 1080) || (f.format_note && f.format_note.includes('1080')));
-
-      const links = [];
-
-      // 1. 1080p Full HD Video Option
-      if (has1080p || formats.length > 5) {
-        links.push({
-          label: '1080p Full HD',
-          url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&formatId=1080p&type=video`,
-          quality: '1080p',
-          resolution: '1080p',
-          type: 'video',
-          isDirect: false,
-          note: 'Best quality with audio (Full HD)',
-        });
-      }
-
-      // 2. 720p HD Video Option
-      if (hdFormat && hdFormat.url) {
-        links.push({
-          label: '720p HD Video',
-          url: hdFormat.url,
-          quality: '720p',
-          resolution: '720p',
-          type: 'video',
-          isDirect: true,
-          note: 'Fast direct download (HD)',
-        });
-      } else {
-        links.push({
-          label: '720p HD Video',
-          url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&formatId=720p&type=video`,
-          quality: '720p',
-          resolution: '720p',
-          type: 'video',
-          isDirect: false,
-          note: 'High quality with audio',
-        });
-      }
-
-      // 3. 360p / SD Video Option
-      if (sdFormat && sdFormat.url && sdFormat.url !== hdFormat?.url) {
-        links.push({
-          label: '360p / SD Video',
-          url: sdFormat.url,
-          quality: '360p',
-          resolution: '360p',
-          type: 'video',
-          isDirect: true,
-          note: 'Standard quality',
-        });
-      } else {
-        links.push({
-          label: '360p / SD Video',
-          url: `/api/facebook/download?url=${encodeURIComponent(normalizedUrl)}&formatId=360p&type=video`,
-          quality: '360p',
-          resolution: '360p',
-          type: 'video',
-          isDirect: false,
-          note: 'Standard quality',
-        });
-      }
+      const links = facebookVideoLinks(formats, normalizedUrl);
+      if (!links.length) return getFBVideoInfoHtmlFallback(normalizedUrl);
 
       // 4. MP3 Audio Option (Studio Quality)
       links.push({
@@ -319,7 +253,7 @@ async function getFBVideoInfoHtmlFallback(url) {
     const links = [];
     if (hdUrl) {
       links.push({
-        label: isStory ? '1080p / HD Video Story' : 'HD Video',
+        label: isStory ? 'HD Video Story' : 'HD Video',
         url: hdUrl,
         quality: 'HD',
         type: 'video',

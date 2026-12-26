@@ -42,39 +42,19 @@ const DownloadManager = {
     }
 
     const cleanFilename = (filename || `mediavault_${Date.now()}`).replace(/[^\w.-]/g, '_');
-    showToast('Download started! 🚀', 'download', 5000);
     this.active++;
-
-    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
-
     try {
-      if (isMobile) {
-        // Mobile-optimized direct stream download (prevents high RAM usage)
-        const downloadEndpoint = `/api/download?url=${encodeURIComponent(mediaUrl)}&filename=${encodeURIComponent(cleanFilename)}`;
-        const a = document.createElement('a');
-        a.href = downloadEndpoint;
-        a.download = cleanFilename.endsWith('.mp4') ? cleanFilename : `${cleanFilename}.mp4`;
-        a.target = '_blank';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      } else {
-        // Desktop fetch & blob download
-        const { blob, filename: finalName } = await API.download(mediaUrl, cleanFilename);
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = finalName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-      }
-
-      showToast('Download complete! 🎉', 'success');
+      // Hand the stream to the browser immediately, including on desktop.
+      const link = document.createElement('a');
+      link.href = '/api/download?' + new URLSearchParams({ url: mediaUrl, filename: cleanFilename });
+      link.download = cleanFilename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast('Download requested. Check your browser downloads for progress.', 'download');
 
       // Save to history if logged in
-      if (Auth.isLoggedIn() && historyData) {
+      if (historyData && typeof Auth !== 'undefined' && Auth.isLoggedIn()) {
         try {
           await API.addToHistory({
             ...historyData,

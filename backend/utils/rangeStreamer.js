@@ -44,7 +44,7 @@ function fetchRangeChunkCurl(url, start, end, proxy = null, abortSignal = null) 
       '-r', `${start}-${end}`,
       '-s',
       '--max-time', String(Math.round(CHUNK_TIMEOUT_MS / 1000)),
-      '--retry', '2',
+      '--fail', '--max-filesize', String(end - start + 1),
       url,
     ];
 
@@ -158,7 +158,12 @@ function fetchRangeChunkNode(url, start, end, abortSignal = null) {
       }
 
       const chunks = [];
-      res.on('data', (c) => chunks.push(c));
+      let received = 0;
+      res.on('data', c => {
+        received += c.length;
+        if (received > end - start + 1) res.destroy(new Error('Oversized range'));
+        else chunks.push(c);
+      });
       res.on('end', () => {
         if (!settled) {
           settled = true;
@@ -249,7 +254,8 @@ async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abo
         } else {
           data = await fetchRangeChunkCurl(url, start, end, proxy, abortSignal);
         }
-        if (data && data.length > 0) return data;
+        if (data.length !== end - start + 1) throw new Error('Incomplete range');
+        return data;
       } catch (err) {
         if (abortSignal && abortSignal.aborted) throw err;
         if (attempts >= maxAttempts) {
@@ -266,37 +272,44 @@ async function streamRangeToSocket(url, totalSize, socket, chunkSize, proxy, abo
     return;
   }
 
-  let { end: currentEnd } = getChunkRange(offset);
-  let currentChunkPromise = fetchChunkWithRetry(offset, currentEnd, ++chunkIndex);
-
-  while (offset < totalSize && !socket.destroyed) {
-    if (abortSignal && abortSignal.aborted) break;
-
-    const chunkData = await currentChunkPromise;
-    if (socket.destroyed) break;
-
-    const nextOffset = currentEnd + 1;
-    let nextChunkPromise = null;
-
-    // Prefetch chunk N+1 in background while chunk N is written to socket
-    if (nextOffset < totalSize && !socket.destroyed && !(abortSignal && abortSignal.aborted)) {
-      const nextRange = getChunkRange(nextOffset);
-      nextChunkPromise = fetchChunkWithRetry(nextOffset, nextRange.end, ++chunkIndex);
-      currentEnd = nextRange.end;
+  // Overlap network reads but commit bytes in order. Never refill while blocked.
+  const pending = [];
+  const stop = new AbortController();
+  const cancel = () => stop.abort();
+  socket.once('close', cancel);
+  const parent = abortSignal;
+  parent?.addEventListener('abort', cancel, { once: true });
+  if (parent?.aborted || socket.destroyed) cancel();
+  abortSignal = stop.signal;
+  try {
+    while (!abortSignal.aborted && (pending.length || offset < totalSize)) {
+      while (pending.length < 2 && offset < totalSize) {
+        const { end } = getChunkRange(offset);
+        // A later range can fail before the first one settles.
+        pending.push(fetchChunkWithRetry(offset, end, ++chunkIndex)
+          .then(data => ({ data }), error => ({ error })));
+        offset = end + 1;
+      }
+      const { data, error } = await pending.shift();
+      if (abortSignal.aborted) return;
+      if (error) throw error;
+      if (!socket.write(data) && !abortSignal.aborted) {
+        await new Promise(resolve => {
+          function resume() {
+            socket.off('drain', resume);
+            abortSignal.removeEventListener('abort', resume);
+            resolve();
+          }
+          socket.once('drain', resume);
+          abortSignal.addEventListener('abort', resume, { once: true });
+        });
+      }
     }
-
-    const canContinue = socket.write(chunkData);
-    offset = nextOffset;
-
-    if (!canContinue && !socket.destroyed) {
-      await new Promise(resolve => socket.once('drain', resolve));
-    }
-
-    currentChunkPromise = nextChunkPromise;
-  }
-
-  if (!socket.destroyed) {
-    socket.end();
+    if (!socket.destroyed && !abortSignal.aborted) socket.end();
+  } finally {
+    cancel();
+    parent?.removeEventListener('abort', cancel);
+    socket.off('close', cancel);
   }
 }
 
@@ -520,6 +533,7 @@ function streamWithRangeMux(opts) {
 }
 
 module.exports = {
+  streamRangeToSocket,
   streamWithRangeMux,
   fetchRangeChunkCurl,
   probeContentLength,

@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>MediaVault – Instagram, YouTube &amp; TikTok Video Downloader</title>
-  <meta name="description" content="Download videos, reels, photos, and audio from Instagram, YouTube, TikTok, Facebook, Twitter/X, and Pinterest — fast, simple, and browser-based with no watermark." />
-  <meta name="keywords" content="media downloader, instagram reel download with audio, youtube video downloader, download youtube shorts, tiktok video download no watermark, facebook video downloader, twitter video download, pinterest video download" />
+  <title>Video Downloaders &amp; YouTube Creator Tools | MediaVault</title>
+  <meta name="description" content="Find tools for Instagram Reels and profiles, YouTube videos and Shorts, Facebook Stories, TikTok, X and Pinterest. Explore free YouTube creator tools." />
   <meta name="author" content="MediaVault" />
   <meta name="robots" content="index, follow" />
   <meta name="google-site-verification" content="google5642c7bd82bf96c8" />
@@ -18,15 +17,15 @@
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/" />
-  <meta property="og:title" content="MediaVault — Universal Social Media Video &amp; Audio Downloader" />
-  <meta property="og:description" content="Download videos, reels, images, and audio from supported platforms — fast, simple, and browser-based." />
+  <meta property="og:title" content="Video Downloaders &amp; YouTube Creator Tools | MediaVault" />
+  <meta property="og:description" content="Find tools for Instagram Reels and profiles, YouTube videos and Shorts, Facebook Stories, TikTok, X and Pinterest. Explore free YouTube creator tools." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="MediaVault — Universal Social Media Video &amp; Audio Downloader" />
-  <meta name="twitter:description" content="Download videos, reels, images, and audio from supported platforms — fast, simple, and browser-based." />
+  <meta name="twitter:title" content="Video Downloaders &amp; YouTube Creator Tools | MediaVault" />
+  <meta name="twitter:description" content="Find tools for Instagram Reels and profiles, YouTube videos and Shorts, Facebook Stories, TikTok, X and Pinterest. Explore free YouTube creator tools." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org JSON-LD -->
@@ -34,9 +33,9 @@
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "MediaVault",
+    "name": "Video Downloaders & YouTube Creator Tools",
     "url": "https://mediavault.social/",
-    "description": "Universal browser-based social media downloader for Instagram Reels, YouTube videos & MP3, Facebook, TikTok, Twitter/X, and Pinterest.",
+    "description": "Find tools for Instagram Reels and profiles, YouTube videos and Shorts, Facebook Stories, TikTok, X and Pinterest. Explore free YouTube creator tools.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "All",
     "offers": {
@@ -62,7 +61,7 @@
   <style>
     /* ─── Hero Custom Styling ─── */
     .hero-saas {
-      min-height: 82vh;
+      min-height: auto;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -265,6 +264,15 @@
       height: 22px;
       object-fit: contain;
     }
+
+    .directory { scroll-margin-top: 90px; padding-block: 24px 56px; }
+    .directory h2 { font-size: clamp(24px, 4vw, 32px); margin-bottom: 20px; }
+    .directory-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); gap: 18px; }
+    .directory-group { padding: 20px 24px; border: 1px solid var(--border-subtle); border-radius: 18px; background: var(--bg-card); }
+    .directory-group h3, .directory-group a { display: flex; align-items: center; gap: 10px; }
+    .directory-group h3 { margin-bottom: 12px; font-size: 18px; }
+    .directory-group a { justify-content: space-between; padding: 11px 0; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 15px; font-weight: 600; }
+    .directory-group a:hover, .directory-group a:focus-visible, .directory-group span { color: var(--primary); }
   </style>
 </head>
 <body>
@@ -541,7 +549,7 @@
 
   <div class="hero-content">
     <div class="hero-badge-pill">
-      <span>✨ Fast · Simple · Browser-Based Media Downloader</span>
+      <a href="#platforms">Browse all tools ↓</a>
     </div>
 
     <h1 class="hero-title">
@@ -550,7 +558,7 @@
     </h1>
 
     <p class="hero-subtitle">
-      Save what matters from anywhere. Download public videos, reels, stories and audio from supported platforms — fast, simple and browser-based.
+      Paste a public link or choose a tool below. Only save media you own or have permission to use.
     </p>
 
     <!-- Dominant Universal Downloader Input UI -->
@@ -621,208 +629,56 @@
       <div class="recent-searches" id="recent-searches"></div>
     </div>
 
-    <!-- Authentic Benefit Strip (Section 12 of spec) -->
-    <div class="trust-strip">
-      <div class="trust-strip-item">
-        <span class="trust-icon"><img src="/assets/icons/icons8-lightning-bolt-480.png" width="18" height="18" alt="Fast"></span>
-        <span>Fast processing</span>
-      </div>
-      <div class="trust-strip-item">
-        <span class="trust-icon"><img src="/assets/icons/icons8-shield.svg" width="18" height="18" alt="Privacy"></span>
-        <span>Privacy focused</span>
-      </div>
-      <div class="trust-strip-item">
-        <span class="trust-icon"><img src="/assets/icons/using-laptop-and-phone-multitasking-and-remote-work.png" width="22" height="22" alt="Mobile" style="object-fit:contain; border-radius:4px;"></span>
-        <span>Mobile ready</span>
-      </div>
-      <div class="trust-strip-item">
-        <span class="trust-icon"><img src="/assets/icons/icons8-music.svg" width="18" height="18" alt="Audio"></span>
-        <span>Audio supported</span>
-      </div>
-    </div>
   </div>
 </section>
 
-<!-- ═══════════ SUPPORTED PLATFORMS SECTION (Section 13) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0; background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);" id="platforms">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">Supported Platforms</span>
-      <h2 class="section-main-heading">Download from your favorite platforms</h2>
-      <p class="section-sub-text">One simple workflow across the platforms you already use daily.</p>
-    </div>
-
-    <div class="platform-grid">
-      <!-- Instagram -->
-      <a href="/instagram-reels-downloader" class="platform-card" id="card-ig">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-instagram-logo.gif" width="30" height="30" alt="Instagram"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Instagram</div>
-        <div class="platform-card-types">Reels · Posts · Stories · Highlights</div>
-      </a>
-
-      <!-- YouTube -->
-      <a href="/youtube-video-downloader" class="platform-card" id="card-yt">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="30" height="30" alt="YouTube"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">YouTube</div>
-        <div class="platform-card-types">Videos · Shorts · MP3 Audio</div>
-      </a>
-
-      <!-- TikTok -->
-      <a href="/tiktok-video-downloader" class="platform-card" id="card-tt">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-tiktok-200.gif" width="30" height="30" alt="TikTok"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">TikTok</div>
-        <div class="platform-card-types">Clean MP4 · No Watermark · Audio</div>
-      </a>
-
-      <!-- Facebook -->
-      <a href="/facebook-video-downloader" class="platform-card" id="card-fb">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-facebook.gif" width="30" height="30" alt="Facebook"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Facebook</div>
-        <div class="platform-card-types">Reels · Watch Clips · Full HD 1080p</div>
-      </a>
-
-      <!-- X / Twitter -->
-      <a href="/twitter-video-downloader" class="platform-card" id="card-tw">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-twitter-500.png" width="30" height="30" alt="X / Twitter"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">X / Twitter</div>
-        <div class="platform-card-types">Video Clips · GIFs · High Bitrate</div>
-      </a>
-
-      <!-- Pinterest -->
-      <a href="/pinterest-video-downloader" class="platform-card" id="card-pin">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-pinterest.png" width="30" height="30" alt="Pinterest"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Pinterest</div>
-        <div class="platform-card-types">Video Pins · Story Pins · HD Images</div>
-      </a>
-
-      <!-- Anonymous Story Viewer -->
-      <a href="/instagram-story-downloader" class="platform-card" id="card-story">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-film-reel.svg" width="28" height="28" alt="Anonymous Story Viewer"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Anonymous Viewer</div>
-        <div class="platform-card-types">Instagram Stories · No Account Needed</div>
-      </a>
-
-      <!-- Profile Gathering -->
-      <a href="/profile.html" class="platform-card" id="card-profile">
-        <div class="platform-card-header">
-          <div class="platform-card-icon"><img src="/assets/icons/icons8-camera.svg" width="28" height="28" alt="Profile Explorer"></div>
-          <span class="platform-arrow">→</span>
-        </div>
-        <div class="platform-card-name">Profile Explorer</div>
-        <div class="platform-card-types">Public Profile Archive · Grid Media</div>
-      </a>
-    </div>
+<section class="container directory" id="platforms" aria-labelledby="directory-title">
+  <h2 id="directory-title">All MediaVault tools</h2>
+  <div class="directory-grid">
+    <section class="directory-group">
+      <h3><img src="/assets/icons/brand-instagram.svg" width="24" height="24" alt=""> Instagram</h3>
+      <a href="/instagram-reels-downloader">Reels<span aria-hidden="true">↗</span></a>
+      <a href="/instagram-video-downloader">Posts, photos &amp; carousels<span aria-hidden="true">↗</span></a>
+      <a href="/instagram-story-downloader">Stories<span aria-hidden="true">↗</span></a>
+      <a href="/profile.html">Profile viewer &amp; picture<span aria-hidden="true">↗</span></a>
+      <a href="/profile.html?mode=gather">Profile Gathering<span aria-hidden="true">↗</span></a>
+      <a href="/instagram-highlights-downloader">Highlights · Maintenance<span aria-hidden="true">↗</span></a>
+    </section>
+    <section class="directory-group">
+      <h3><img src="/assets/icons/brand-youtube.svg" width="24" height="24" alt=""> YouTube</h3>
+      <a href="/youtube-video-downloader">Video &amp; MP3<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-shorts-downloader">Shorts<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-thumbnail-downloader">Thumbnails<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-tools">All creator tools<span aria-hidden="true">↗</span></a>
+    </section>
+    <section class="directory-group">
+      <h3><img src="/assets/icons/brand-facebook.svg" width="24" height="24" alt=""> Facebook</h3>
+      <a href="/facebook-video-downloader">Videos &amp; Reels<span aria-hidden="true">↗</span></a>
+      <a href="/facebook-story-downloader">Stories<span aria-hidden="true">↗</span></a>
+    </section>
+    <section class="directory-group">
+      <h3><img src="/assets/icons/brand-tiktok.svg" width="24" height="24" alt=""> More platforms</h3>
+      <a href="/tiktok-video-downloader">TikTok videos<span aria-hidden="true">↗</span></a>
+      <a href="/twitter-video-downloader">X / Twitter videos<span aria-hidden="true">↗</span></a>
+      <a href="/pinterest-video-downloader">Pinterest videos<span aria-hidden="true">↗</span></a>
+    </section>
+    <section class="directory-group" id="tools-preview">
+      <h3><img src="/assets/icons/brand-profile.svg" width="24" height="24" alt=""> Creator research</h3>
+      <a href="/youtube-tag-extractor">Tag extractor<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-metadata-viewer">Metadata viewer<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-keyword-finder">Keyword finder<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-channel-id-finder">Channel ID finder<span aria-hidden="true">↗</span></a>
+    </section>
+    <section class="directory-group">
+      <h3><img src="/assets/icons/brand-youtube.svg" width="24" height="24" alt=""> Publishing tools</h3>
+      <a href="/youtube-title-generator">Title generator<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-description-generator">Description generator<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-money-calculator">Earnings calculator<span aria-hidden="true">↗</span></a>
+      <a href="/youtube-link-viewer">Link cleaner<span aria-hidden="true">↗</span></a>
+    </section>
   </div>
 </section>
 
-<!-- ═══════════ FEATURED DOWNLOADER (Section 14 Asymmetric) ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0;" id="featured">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">Featured Workflows</span>
-      <h2 class="section-main-heading">Tailored media tools for every source</h2>
-      <p class="section-sub-text">Direct high-speed stream preservation without annoying popups or quality loss.</p>
-    </div>
-
-    <div class="featured-editorial-grid">
-      <!-- Large Primary Featured Card -->
-      <div class="featured-card-hero">
-        <div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:var(--space-md);">
-            <span class="badge badge-purple">Spotlight Tool</span>
-            <span class="badge badge-green">Synchronized Audio</span>
-          </div>
-          <h3 style="font-size:clamp(22px, 3.2vw, 32px); font-weight:800; letter-spacing:-0.03em; margin-bottom:12px; color:var(--text-primary);">
-            Instagram Reels Downloader
-          </h3>
-          <p style="font-size:15px; color:var(--text-secondary); line-height:1.65; max-width:480px; margin-bottom:var(--space-xl);">
-            Download publicly accessible Instagram Reels with guaranteed original sound and music. Directly rendered in highest available 1080p MP4.
-          </p>
-        </div>
-        <div>
-          <a href="/instagram-reels-downloader" class="btn btn-primary btn-lg" style="width:fit-content;">
-            <span>Open Reel Downloader</span>
-            <span>→</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Smaller Sub Cards Grid -->
-      <div class="featured-sub-grid">
-        <a href="/youtube-video-downloader" class="featured-sub-card" id="subcard-yt">
-          <div>
-            <div class="featured-sub-icon"><img src="/assets/icons/icons8-youtube-logo.gif" width="22" height="22" alt="YouTube"></div>
-            <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">YouTube 4K &amp; MP3</h4>
-            <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Download YouTube videos, Shorts and extract available MP3 audio streams.</p>
-          </div>
-          <div class="featured-sub-action">
-            <span>Launch YouTube Tool</span>
-            <span class="sub-arrow">→</span>
-          </div>
-        </a>
-
-        <a href="/tiktok-video-downloader" class="featured-sub-card" id="subcard-tt">
-          <div>
-            <div class="featured-sub-icon"><img src="/assets/icons/icons8-tiktok-50.gif" width="22" height="22" alt="TikTok"></div>
-            <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">TikTok Clean MP4</h4>
-            <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Extract TikTok videos free of bouncing watermark logos for creator reuse.</p>
-          </div>
-          <div class="featured-sub-action">
-            <span>Launch TikTok Tool</span>
-            <span class="sub-arrow">→</span>
-          </div>
-        </a>
-
-        <a href="/facebook-video-downloader" class="featured-sub-card" id="subcard-fb">
-          <div>
-            <div class="featured-sub-icon"><img src="/assets/icons/icons8-facebook.gif" width="22" height="22" alt="Facebook"></div>
-            <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">Facebook Video HD</h4>
-            <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Save public Facebook videos, Reels and stories in crystal-clear MP4 quality.</p>
-          </div>
-          <div class="featured-sub-action">
-            <span>Launch Facebook Tool</span>
-            <span class="sub-arrow">→</span>
-          </div>
-        </a>
-
-        <a href="/twitter-video-downloader" class="featured-sub-card" id="subcard-tw">
-          <div>
-            <div class="featured-sub-icon"><img src="/assets/icons/icons8-twitter-50.png" width="22" height="22" alt="X / Twitter"></div>
-            <h4 style="font-size:16px; font-weight:750; margin-bottom:6px; color:var(--text-primary);">X / Twitter Media</h4>
-            <p style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Grab high bitrate videos and looping animated GIFs directly from tweets.</p>
-          </div>
-          <div class="featured-sub-action">
-            <span>Launch Twitter Tool</span>
-            <span class="sub-arrow">→</span>
-          </div>
-        </a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════ WHY MEDIAVAULT SECTION (Section 15) ═══════════ -->
 <section class="reveal-section" style="padding: var(--space-3xl) 0; background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);" id="why">
   <div class="container">
     <div class="section-header-block">
@@ -898,116 +754,6 @@
 </section>
 
 <!-- ═══════════ FREE YOUTUBE CREATOR TOOLS SECTION ═══════════ -->
-<section class="reveal-section" style="padding: var(--space-3xl) 0; background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);" id="tools-preview">
-  <div class="container">
-    <div class="section-header-block">
-      <span class="section-eyebrow">Creator Toolkit</span>
-      <h2 class="section-main-heading">Free YouTube Creator Tools</h2>
-      <p class="section-sub-text">Free browser-based tools to help creators analyze, optimize, and work with YouTube videos and channels.</p>
-    </div>
-
-    <div class="tools-hub-grid" style="margin-top: 24px;">
-      <!-- 1. YouTube Thumbnail Downloader -->
-      <a href="/youtube-thumbnail-downloader" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🖼️</span>
-          <h3 class="tool-card-title">YouTube Thumbnail Downloader</h3>
-          <p class="tool-card-desc">Download high-resolution 1080p Full HD, 720p, and HQ thumbnail images directly from any YouTube video or Short.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 2. YouTube Tag Extractor -->
-      <a href="/youtube-tag-extractor" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🏷️</span>
-          <h3 class="tool-card-title">YouTube Tag Extractor</h3>
-          <p class="tool-card-desc">Extract hidden video SEO tags and ranking keywords from public YouTube videos to optimize your metadata.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 3. YouTube Metadata Viewer -->
-      <a href="/youtube-metadata-viewer" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">📊</span>
-          <h3 class="tool-card-title">YouTube Metadata Viewer</h3>
-          <p class="tool-card-desc">Inspect complete public video metadata including upload dates, view counts, categories, descriptions, and formats.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 4. YouTube Keyword Finder -->
-      <a href="/youtube-keyword-finder" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🔍</span>
-          <h3 class="tool-card-title">YouTube Keyword Finder</h3>
-          <p class="tool-card-desc">Discover high-intent keyword ideas and real-time search autocomplete suggestions to rank higher in YouTube search.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 5. YouTube Title Generator -->
-      <a href="/youtube-title-generator" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">💡</span>
-          <h3 class="tool-card-title">YouTube Title Generator</h3>
-          <p class="tool-card-desc">Generate engaging, high-CTR video title ideas tailored for tutorials, listicles, reaction clips, and Shorts.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 6. YouTube Description Generator -->
-      <a href="/youtube-description-generator" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">📝</span>
-          <h3 class="tool-card-title">YouTube Description Generator</h3>
-          <p class="tool-card-desc">Create structured video descriptions with chapters, timestamps, social links, disclaimers, and hashtags.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 7. YouTube Money Calculator -->
-      <a href="/youtube-money-calculator" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">💰</span>
-          <h3 class="tool-card-title">YouTube Money Calculator</h3>
-          <p class="tool-card-desc">Estimate potential channel revenue based on expected daily video views, niche CPM rates, and monetization levels.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 8. YouTube Channel ID Finder -->
-      <a href="/youtube-channel-id-finder" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🆔</span>
-          <h3 class="tool-card-title">YouTube Channel ID Finder</h3>
-          <p class="tool-card-desc">Find the official 24-character YouTube Channel ID (UC...) from any channel handle, URL, or video link.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-
-      <!-- 9. YouTube Link Viewer -->
-      <a href="/youtube-link-viewer" class="tool-hub-card">
-        <div>
-          <span class="tool-card-icon">🔗</span>
-          <h3 class="tool-card-title">YouTube Link Viewer</h3>
-          <p class="tool-card-desc">Clean tracking parameters from YouTube URLs and easily extract direct video IDs, short links, and embed codes.</p>
-        </div>
-        <div class="tool-card-action">Use Tool →</div>
-      </a>
-    </div>
-
-    <!-- Final CTA -->
-    <div style="text-align:center; margin-top:36px;">
-      <a href="/youtube-tools" class="btn btn-secondary btn-lg" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; border-radius:var(--radius-full);">
-        View All YouTube Tools →
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════ CREATOR SECTION (Section 18) ═══════════ -->
 <section class="reveal-section" style="padding: var(--space-3xl) 0;" id="creator-section">
   <div class="container">
     <div class="section-header-block">
@@ -1290,7 +1036,7 @@
 <script src="/js/api.js?v=35.0"></script>
 <script src="/js/theme.js?v=35.1"></script>
 <script src="/js/auth.js?v=35.0"></script>
-<script src="/js/download.js?v=35.1"></script>
+<script src="/js/download.js?v=40.0"></script>
 <script src="/js/home.js?v=35.1"></script>
 <script src="/js/cookie-consent.js?v=4.0"></script>
 <script>

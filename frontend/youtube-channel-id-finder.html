@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>YouTube Channel ID Finder — Get Canonical UC ID from Handle or Video | MediaVault</title>
-  <meta name="description" content="Find the permanent 24-character YouTube Channel ID (UC...) from any channel link, @handle, or video URL. 100% free tool for developers, RSS feeds, and Discord bots." />
-  <meta name="keywords" content="youtube channel id finder, find youtube channel id, get channel id from handle, youtube channel id from video, youtube rss channel id, canonical youtube channel id" />
+  <title>YouTube Channel ID Finder | MediaVault</title>
+  <meta name="description" content="Find a YouTube channel ID from a handle, channel URL or video link. Copy the channel identifier for creator and analytics tools." />
   <meta name="author" content="MediaVault" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0057d9" />
@@ -16,15 +15,15 @@
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/youtube-channel-id-finder" />
-  <meta property="og:title" content="YouTube Channel ID Finder — Get Canonical UC ID Free" />
-  <meta property="og:description" content="Resolve any YouTube @handle, custom link, or video into its canonical 24-character Channel ID (UC...)." />
+  <meta property="og:title" content="YouTube Channel ID Finder | MediaVault" />
+  <meta property="og:description" content="Find a YouTube channel ID from a handle, channel URL or video link. Copy the channel identifier for creator and analytics tools." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="YouTube Channel ID Finder — Free Tool" />
-  <meta name="twitter:description" content="Get canonical YouTube Channel IDs instantly from handles or videos." />
+  <meta name="twitter:title" content="YouTube Channel ID Finder | MediaVault" />
+  <meta name="twitter:description" content="Find a YouTube channel ID from a handle, channel URL or video link. Copy the channel identifier for creator and analytics tools." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org -->
@@ -33,41 +32,32 @@
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "MediaVault YouTube Channel ID Finder",
+      "name": "YouTube Channel ID Finder",
       "url": "https://mediavault.social/youtube-channel-id-finder",
-      "description": "Convert YouTube handles, custom URLs, and video links into permanent 24-character canonical Channel IDs.",
-      "applicationCategory": "UtilitiesApplication",
+      "description": "Find a YouTube channel ID from a handle, channel URL or video link. Copy the channel identifier for creator and analytics tools.",
+      "applicationCategory": "MultimediaApplication",
       "operatingSystem": "All",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
     },
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mediavault.social/" },
-        { "@type": "ListItem", "position": 2, "name": "YouTube Tools", "item": "https://mediavault.social/youtube-tools" },
-        { "@type": "ListItem", "position": 3, "name": "Channel ID Finder", "item": "https://mediavault.social/youtube-channel-id-finder" }
-      ]
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
         {
-          "@type": "Question",
-          "name": "What is a canonical YouTube Channel ID?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A canonical Channel ID is a permanent 24-character unique identifier starting with 'UC' (e.g. UCBJycsmduvYEL83R_U4JriQ) assigned to every YouTube account that never changes, even if the creator renames their channel or changes their @handle."
-          }
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://mediavault.social/"
         },
         {
-          "@type": "Question",
-          "name": "Why do developers and Discord bots need the UC channel ID?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "The YouTube Data API v3, official RSS feeds (https://www.youtube.com/feeds/videos.xml?channel_id=UC...), and automation bots require the permanent UC identifier rather than handles to track uploads reliably."
-          }
+          "@type": "ListItem",
+          "position": 2,
+          "name": "YouTube Channel ID Finder",
+          "item": "https://mediavault.social/youtube-channel-id-finder"
         }
       ]
     }
