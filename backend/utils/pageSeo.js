@@ -65,27 +65,63 @@ const descriptions = {
   'tech-news':'Read MediaVault coverage of technology announcements, new devices and tools that affect how creators record, edit and share media.'
 };
 
-function categoryPage(html, category, count) {
-  const title = category.name + ' | MediaVault Blog';
-  const description = descriptions[category.slug] || category.description || 'Read the latest articles in ' + category.name + ' on MediaVault.';
-  const url = origin + '/blog/category/' + encodeURIComponent(category.slug);
+function categoryPage(html, category, count, page = 1, filtered = false) {
+  const name = category?.name || 'Social Media & Video Guides';
+  const title = name + (page > 1 ? ' · Page ' + page : '') + ' | MediaVault Blog';
+  const intro = category
+    ? descriptions[category.slug] || category.description || 'Read the latest articles in ' + name + ' on MediaVault.'
+    : 'Read practical guides to Instagram Reels, YouTube video and audio formats, TikTok clips, Pinterest Pins and common download problems.';
+  const description = (page > 1 ? 'Page ' + page + '. ' : '') + intro;
+  const path = category ? '/blog/category/' + encodeURIComponent(category.slug) : '/blog';
+  const url = origin + path + (page > 1 && !filtered ? '?page=' + page : '');
   const schema = { '@context':'https://schema.org', '@type':'CollectionPage', name:title, description, url,
     isPartOf:{'@type':'Blog', name:'MediaVault Blog', url:origin + '/blog'} };
   const meta = {description, 'og:title':title, 'og:description':description, 'og:url':url,
-    'twitter:title':title, 'twitter:description':description, robots:count ? 'index, follow' : 'noindex, follow'};
+    'twitter:title':title, 'twitter:description':description, robots:count && !filtered ? 'index, follow' : 'noindex, follow'};
   return html
     .replace(/<title>.*?<\/title>/, () => '<title>' + escapeHtml(title) + '</title>')
     .replace(/<meta (name|property)="([^"]+)" content="[^"]*" \/>/g, (tag,key,name) =>
       Object.hasOwn(meta,name) ? '<meta ' + key + '="' + name + '" content="' + escapeHtml(meta[name]) + '" />' : tag)
     .replace(/<link rel="canonical" href="[^"]*" \/>/, () => '<link rel="canonical" href="' + url + '" />')
     .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, () => '<script type="application/ld+json">' + jsonLd(schema) + '</script>')
-    .replace(/<h1>[^<]*<\/h1>\s*<p>[^<]*<\/p>/, () => '<h1>' + escapeHtml(category.name) + '</h1>\n      <p>' + escapeHtml(description) + '</p>');
+    .replace(/<h1>[^<]*<\/h1>\s*<p>[^<]*<\/p>/, () => '<h1>' + escapeHtml(name) + '</h1>\n      <p>' + escapeHtml(description) + '</p>');
 }
 
-function categoryLinks(html, categories) {
-  const links = categories.filter(c => c.postCount > 0).map(c =>
-    '<a class="cat-chip" href="/blog/category/' + encodeURIComponent(c.slug) + '">' + escapeHtml(c.name) + '</a>');
-  return html.replace('<!-- Populated via JS -->', () => links.join('\n        '));
+function categoryLinks(html, categories, active) {
+  if (active) html = html.replace('class="cat-chip active"', 'class="cat-chip"');
+  const published = categories.filter(c => c.postCount > 0);
+  const links = published.map(c =>
+    '<a class="cat-chip' + (active === c.slug ? ' active' : '') + '" href="/blog/category/' + encodeURIComponent(c.slug) + '">' + escapeHtml(c.name) + '</a>');
+  const sidebar = published.map(c =>
+    '<li><a class="widget-cat-item" href="/blog/category/' + encodeURIComponent(c.slug) + '"><span>' +
+      escapeHtml(c.name) + '</span><span class="count">' + Number(c.postCount) + '</span></a></li>');
+  return html.replace('<!-- CATEGORY_LINKS -->', () => links.join('\n        '))
+    .replace('<!-- SIDEBAR_CATEGORIES -->', () => sidebar.join('\n'));
 }
 
-module.exports = {coverUrl, canonicalRedirect, categoryPage, categoryLinks, postTitle, postDescription, escapeHtml, jsonLd};
+// Both sitemap routes publish the same set of self-canonical, public blog entries.
+function blogEntries(posts, categories) {
+  const seen = new Set();
+  let xml = '';
+  function add(path, timestamp) {
+    const url = origin + path;
+    if (seen.has(url)) return;
+    seen.add(url);
+    const date = String(timestamp || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    const validDate = date && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+    xml += '  <url><loc>' + escapeHtml(url) + '</loc>' +
+      (validDate ? '<lastmod>' + date + '</lastmod>' : '') + '</url>\n';
+  }
+  for (const cat of categories) {
+    if (cat.postCount > 0 && cat.slug) add('/blog/category/' + encodeURIComponent(cat.slug));
+  }
+  for (const p of posts) {
+    if (!p.slug || p.status !== 'published') continue;
+    const path = '/blog/' + encodeURIComponent(p.slug);
+    if (p.seo?.canonicalUrl && p.seo.canonicalUrl !== origin + path) continue;
+    add(path, p.updatedAt || p.createdAt);
+  }
+  return xml;
+}
+
+module.exports = {blogEntries, coverUrl, canonicalRedirect, categoryPage, categoryLinks, postTitle, postDescription, escapeHtml, jsonLd};

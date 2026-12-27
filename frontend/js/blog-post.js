@@ -44,6 +44,7 @@ function getPostSlug() {
  */
 async function loadPostDetails() {
   const slug = getPostSlug();
+  const serverRendered = !!document.getElementById('post-schema-jsonld');
   if (!slug) {
     window.location.href = '/blog';
     return;
@@ -54,6 +55,7 @@ async function loadPostDetails() {
     const data = await res.json();
 
     if (!data.success || !data.post) {
+      if (serverRendered) return;
       document.getElementById('post-title').textContent = 'Article Not Found';
       document.getElementById('post-content').innerHTML = `
         <div style="text-align:center; padding: 40px 0;">
@@ -68,6 +70,7 @@ async function loadPostDetails() {
     renderPost(data.post, data.related || []);
   } catch (err) {
     console.error('Error loading post:', err);
+    if (serverRendered) return;
     document.getElementById('post-content').innerHTML = `
       <div style="color:red; text-align:center; padding:40px;">
         Failed to load article. Please check your internet connection.
@@ -140,7 +143,7 @@ function renderPost(post, relatedPosts) {
 
   // Content
   const contentEl = document.getElementById('post-content');
-  if (contentEl) {
+  if (contentEl && !document.getElementById('post-schema-jsonld')?.hasAttribute('data-ssr')) {
     contentEl.innerHTML = post.content || `<p>${post.excerpt}</p>`;
   }
 
@@ -160,7 +163,7 @@ function renderPost(post, relatedPosts) {
   if (tagsWrap && Array.isArray(post.tags) && post.tags.length > 0) {
     let tagsHtml = '<span style="font-size:12px; font-weight:700; color:var(--text-muted);">TAGS:</span>';
     post.tags.forEach(t => {
-      tagsHtml += `<a href="/blog?tag=${encodeURIComponent(t)}" class="cat-chip" style="font-size:11px; padding:3px 10px;">#${t}</a>`;
+      tagsHtml += `<a href="/blog?search=${encodeURIComponent(t)}" class="cat-chip" style="font-size:11px; padding:3px 10px;">#${escHtml(t)}</a>`;
     });
     tagsWrap.innerHTML = tagsHtml;
   } else if (tagsWrap) {
@@ -469,15 +472,15 @@ function configureInArticleCta(category) {
   const configs = {
     'instagram-guides': {
       title: '⚡ Download Instagram Reels & Stories with Audio Free',
-      desc: 'Save any Instagram Reel, Video, or Story in 1080p with original sound intact using MediaVault.',
+      desc: 'Check available photos, videos and audio on a public post, Reel or active Story.',
       placeholder: 'Paste Instagram Reel or Post link...',
-      btn: 'Download Reel HD 🚀'
+      btn: 'Check Instagram link'
     },
     'youtube-tips': {
-      title: '▶️ Download YouTube Videos, Shorts & MP3 Audio in 4K',
-      desc: 'Extract YouTube videos in 1080p/4K or convert directly to crystal-clear 320kbps MP3 audio.',
+      title: '▶️ Preview a YouTube video or Short',
+      desc: 'Choose an available video format or save permitted audio as MP3.',
       placeholder: 'Paste YouTube Video or Shorts link...',
-      btn: 'Download YouTube HD 🚀'
+      btn: 'Check formats'
     },
     'tiktok-tricks': {
       title: '🎵 Save TikTok Videos Without Watermark Free',
@@ -507,9 +510,9 @@ function configureInArticleCta(category) {
 
   const cfg = configs[category] || {
     title: '⚡ Download Social Media Videos with Audio Free',
-    desc: 'Loved this guide? Try our lightning-fast, watermark-free downloader tool right now without leaving this page.',
+    desc: 'Paste a public link to check the available formats and save a permitted copy.',
     placeholder: 'Paste Instagram Reel, YouTube, TikTok or Pinterest link...',
-    btn: 'Download HD 🚀'
+    btn: 'Check link'
   };
 
   if (titleEl) titleEl.textContent = cfg.title;
@@ -531,7 +534,13 @@ window.handleInArticleDownload = function() {
     return;
   }
 
-  if (rawUrl.includes('instagram.com/reel') || rawUrl.includes('instagram.com/p/')) {
+  if (rawUrl.includes('instagram.com/stories/')) {
+    window.location.href = `/instagram-story-downloader?url=${encodeURIComponent(rawUrl)}`;
+  } else if (rawUrl.includes('instagram.com/p/')) {
+    window.location.href = `/instagram-video-downloader?url=${encodeURIComponent(rawUrl)}`;
+  } else if (rawUrl.includes('youtube.com/shorts/')) {
+    window.location.href = `/youtube-shorts-downloader?url=${encodeURIComponent(rawUrl)}`;
+  } else if (rawUrl.includes('instagram.com/reel')) {
     window.location.href = `/instagram-reels-downloader?url=${encodeURIComponent(rawUrl)}`;
   } else if (rawUrl.includes('youtube.com') || rawUrl.includes('youtu.be')) {
     window.location.href = `/youtube-video-downloader?url=${encodeURIComponent(rawUrl)}`;
