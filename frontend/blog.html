@@ -18,15 +18,15 @@
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mediavault.social/blog" />
-  <meta property="og:title" content="MediaVault Blog — Social Media Tips & Video Guides" />
-  <meta property="og:description" content="Discover tutorials and strategies for downloading HD videos with audio and conquering social media algorithms." />
+  <meta property="og:title" content="Social Media &amp; Video Guides | MediaVault Blog" />
+  <meta property="og:description" content="Read practical guides to Instagram Reels, YouTube video and audio formats, TikTok clips, Pinterest Pins and common download problems." />
   <meta property="og:image" content="https://mediavault.social/assets/banner.jpg" />
   <meta property="og:site_name" content="MediaVault" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="MediaVault Blog — Social Media Tips & Video Guides" />
-  <meta name="twitter:description" content="Discover tutorials and strategies for downloading HD videos with audio and conquering social media algorithms." />
+  <meta name="twitter:title" content="Social Media &amp; Video Guides | MediaVault Blog" />
+  <meta name="twitter:description" content="Read practical guides to Instagram Reels, YouTube video and audio formats, TikTok clips, Pinterest Pins and common download problems." />
   <meta name="twitter:image" content="https://mediavault.social/assets/banner.jpg" />
 
   <!-- Schema.org JSON-LD (CollectionPage & Blog) -->
@@ -108,7 +108,7 @@
       <ol class="blog-breadcrumbs-list" id="hub-breadcrumbs">
         <li><a href="/">Home</a></li>
         <li class="sep" aria-hidden="true">›</li>
-        <li class="active" id="hub-crumb-current">Blog Knowledge Hub</li>
+        <li class="active" id="hub-crumb-current">Blog</li>
       </ol>
     </div>
   </nav>
@@ -121,15 +121,16 @@
       <p>Actionable tutorials, platform algorithm breakdowns, and technical download guides for modern creators and power users.</p>
 
       <!-- Search Bar -->
-      <form class="blog-search-bar" id="blog-search-form" onsubmit="event.preventDefault(); window.handleBlogSearch();" role="search">
-        <input type="text" id="blog-search-input" placeholder="Search guides, tutorials, formats, error fixes..." autocomplete="off" aria-label="Search articles" />
+      <form class="blog-search-bar" id="blog-search-form" method="get" role="search">
+        <input type="text" name="search" id="blog-search-input" placeholder="Search guides, tutorials, formats, error fixes..." autocomplete="off" aria-label="Search articles" />
+        <!-- SEARCH_SORT -->
         <button type="submit" aria-label="Search">🔍 Search</button>
       </form>
 
       <!-- Category Filter Chips -->
       <nav class="blog-category-chips" id="category-chips" aria-label="Category navigation">
-        <a href="/blog" class="cat-chip active" data-category="" onclick="window.selectCategory(event, '')">🔥 All Stories</a>
-        <!-- Populated via JS -->
+        <a href="/blog" class="cat-chip active" data-category="">🔥 All Stories</a>
+        <!-- CATEGORY_LINKS -->
       </nav>
     </div>
   </header>
@@ -142,7 +143,7 @@
         <p>Direct access to verified tutorials and instant browser-based downloaders.</p>
       </div>
       <div class="hub-platforms-grid">
-        <a href="/blog/category/instagram-guides" class="hub-platform-card" onclick="window.selectCategory(event, 'instagram-guides')">
+        <a href="/blog/category/instagram-guides" class="hub-platform-card">
           <div class="platform-icon-wrap" style="background:rgba(225,48,108,0.1); color:#e1306c;">📸</div>
           <div class="platform-info">
             <span class="platform-name">Instagram</span>
@@ -150,7 +151,7 @@
           </div>
           <span class="platform-arrow">→</span>
         </a>
-        <a href="/blog/category/youtube-tips" class="hub-platform-card" onclick="window.selectCategory(event, 'youtube-tips')">
+        <a href="/blog/category/youtube-tips" class="hub-platform-card">
           <div class="platform-icon-wrap" style="background:rgba(255,0,0,0.1); color:#ff0000;">▶️</div>
           <div class="platform-info">
             <span class="platform-name">YouTube</span>
@@ -158,11 +159,11 @@
           </div>
           <span class="platform-arrow">→</span>
         </a>
-        <a href="/blog/category/tiktok-tricks" class="hub-platform-card" onclick="window.selectCategory(event, 'tiktok-tricks')">
+        <a href="/blog/category/tiktok-tricks" class="hub-platform-card">
           <div class="platform-icon-wrap" style="background:rgba(0,242,254,0.1); color:#00f2fe;">🎵</div>
           <div class="platform-info">
             <span class="platform-name">TikTok</span>
-            <span class="platform-desc">No Watermark &amp; Audio</span>
+            <span class="platform-desc">Video &amp; audio tips</span>
           </div>
           <span class="platform-arrow">→</span>
         </a>
@@ -182,7 +183,7 @@
           </div>
           <span class="platform-arrow">→</span>
         </a>
-        <a href="/blog/category/pinterest-guides" class="hub-platform-card" onclick="window.selectCategory(event, 'pinterest-guides')">
+        <a href="/blog/category/pinterest-guides" class="hub-platform-card">
           <div class="platform-icon-wrap" style="background:rgba(230,0,35,0.1); color:#e60023;">📌</div>
           <div class="platform-info">
             <span class="platform-name">Pinterest</span>
@@ -201,6 +202,7 @@
       <!-- Left Column: Posts Stream -->
       <section class="blog-main-content">
 
+        <!-- LISTING_HINT -->
         <!-- Featured Post Banner (Top Story) -->
         <div id="featured-post-container">
           <!-- Populated via JS -->
@@ -215,17 +217,14 @@
         <!-- Sort Controls -->
         <div class="blog-sort-bar" id="sort-bar" role="toolbar" aria-label="Sort articles">
           <span class="sort-label">Sort:</span>
-          <button class="sort-btn active" id="sort-newest" onclick="window.setSortOrder('newest', this)">🕒 Newest</button>
-          <button class="sort-btn" id="sort-popular" onclick="window.setSortOrder('popular', this)">🔥 Popular</button>
-          <button class="sort-btn" id="sort-oldest" onclick="window.setSortOrder('oldest', this)">📅 Oldest</button>
+          <button class="sort-btn active" id="sort-newest">🕒 Newest</button>
+          <button class="sort-btn" id="sort-popular">🔥 Popular</button>
+          <button class="sort-btn" id="sort-oldest">📅 Oldest</button>
         </div>
 
         <!-- Posts Grid -->
         <div class="posts-grid" id="posts-grid">
-          <!-- Skeleton Loading Cards (shown before data loads) -->
-          <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line title"></div><div class="skeleton-line medium"></div><div class="skeleton-line short"></div></div></div>
-          <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line title"></div><div class="skeleton-line medium"></div><div class="skeleton-line short"></div></div></div>
-          <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line title"></div><div class="skeleton-line medium"></div><div class="skeleton-line short"></div></div></div>
+          <!-- LISTING_CARDS -->
         </div>
 
         <!-- Empty State -->
@@ -233,12 +232,12 @@
           <div style="font-size:48px; margin-bottom:12px;">🔍</div>
           <h3 style="font-size:18px; font-weight:800; margin-bottom:6px;">No articles found</h3>
           <p style="color:var(--text-secondary); font-size:14px;">Try searching with different keywords or clear your category filter.</p>
-          <button class="btn btn-primary btn-sm" style="margin-top:16px;" onclick="window.clearFilters()">View All Articles</button>
+          <a class="btn btn-primary btn-sm" style="margin-top:16px;" href="/blog">View All Articles</a>
         </div>
 
         <!-- Pagination Controls -->
-        <div class="pagination-controls-wrap" id="pagination-controls" aria-label="Pagination">
-          <!-- Populated via JS -->
+        <div class="pagination-controls-wrap" id="pagination-controls" role="navigation" aria-label="Pagination">
+          <!-- LISTING_PAGES -->
         </div>
 
       </section>
@@ -269,7 +268,7 @@
         <div class="sidebar-widget">
           <h3>📂 Browse Categories</h3>
           <ul class="widget-cat-list" id="sidebar-categories">
-            <!-- Populated via JS -->
+            <!-- SIDEBAR_CATEGORIES -->
           </ul>
         </div>
 
@@ -312,7 +311,7 @@
   <script src="/js/api.js?v=42"></script>
   <script src="/js/theme.js?v=42"></script>
   <script src="/js/auth.js?v=31.0"></script>
-  <script src="/js/blog.js?v=43"></script>
+  <script src="/js/blog.js?v=46"></script>
 <script src="/js/cookie-consent.js?v=4.0"></script>
 </body>
 </html>

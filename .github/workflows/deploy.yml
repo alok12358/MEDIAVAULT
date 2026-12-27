@@ -20,6 +20,25 @@ jobs:
             cd /home/ubuntu/MEDIAVAULT
             git fetch origin main
             git checkout main
+            # Keep the last runtime snapshot private and outside the public app files.
+            snapshot=.git/mediavault-predeploy
+            mkdir -p -m 700 "$snapshot"
+            for item in analytics settings blog_categories blog_posts; do
+              src="backend/data/$item.json"
+              if [ -f "$src" ]; then
+                cp -p "$src" "$snapshot/$item.json"
+              else
+                rm -f "$snapshot/$item.json"
+              fi
+            done
+            previous=$(git rev-parse HEAD)
             git reset --hard origin/main
+            # Keep local changes when this release didn't update the tracked file.
+            for item in analytics settings blog_categories blog_posts; do
+              dest="backend/data/$item.json"
+              if [ -f "$snapshot/$item.json" ] && git diff --quiet "$previous" HEAD -- "$dest"; then
+                cp -p "$snapshot/$item.json" "$dest"
+              fi
+            done
             npm install --omit=dev
             pm2 restart mediavault

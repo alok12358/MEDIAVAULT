@@ -32,16 +32,68 @@
   [
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
+      "@type": "CollectionPage",
       "name": "Free YouTube Creator Tools",
       "url": "https://mediavault.social/youtube-tools",
       "description": "Explore tools for YouTube thumbnails, tags, keywords, metadata, links and channel IDs. Plan titles and descriptions and estimate earnings.",
-      "applicationCategory": "MultimediaApplication",
-      "operatingSystem": "All",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
+      "mainEntity": {
+        "@type": "ItemList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "url": "https://mediavault.social/youtube-thumbnail-downloader",
+            "name": "Thumbnail Downloader"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "url": "https://mediavault.social/youtube-tag-extractor",
+            "name": "Tag Extractor"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "url": "https://mediavault.social/youtube-metadata-viewer",
+            "name": "Metadata Viewer"
+          },
+          {
+            "@type": "ListItem",
+            "position": 4,
+            "url": "https://mediavault.social/youtube-keyword-finder",
+            "name": "Keyword Finder"
+          },
+          {
+            "@type": "ListItem",
+            "position": 5,
+            "url": "https://mediavault.social/youtube-title-generator",
+            "name": "Title Generator"
+          },
+          {
+            "@type": "ListItem",
+            "position": 6,
+            "url": "https://mediavault.social/youtube-description-generator",
+            "name": "Description Generator"
+          },
+          {
+            "@type": "ListItem",
+            "position": 7,
+            "url": "https://mediavault.social/youtube-money-calculator",
+            "name": "Money Calculator"
+          },
+          {
+            "@type": "ListItem",
+            "position": 8,
+            "url": "https://mediavault.social/youtube-channel-id-finder",
+            "name": "Channel ID Finder"
+          },
+          {
+            "@type": "ListItem",
+            "position": 9,
+            "url": "https://mediavault.social/youtube-link-viewer",
+            "name": "Link Viewer & Cleaner"
+          }
+        ]
       }
     },
     {
@@ -131,7 +183,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#image"/></svg></span>
           <h2 class="tool-card-title">Thumbnail Downloader</h2>
-          <p class="tool-card-desc">Download original 1080p Full HD, standard HQ, and medium quality thumbnails directly from any YouTube video or Short.</p>
+          <p class="tool-card-desc">Choose a thumbnail size for a public video or Short. If the largest image is missing, try a smaller preview.</p>
         </div>
         <div class="tool-card-action">Open Downloader →</div>
       </a>
@@ -141,7 +193,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#list-filter"/></svg></span>
           <h2 class="tool-card-title">Tag Extractor</h2>
-          <p class="tool-card-desc">Uncover hidden video keywords and SEO tags from any public YouTube clip. Copy single tags or full comma-separated lists in 1 click.</p>
+          <p class="tool-card-desc">Check which tags a video shares publicly. Copy individual terms or the full list to compare with your own upload.</p>
         </div>
         <div class="tool-card-action">Extract Tags →</div>
       </a>
@@ -151,7 +203,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#files"/></svg></span>
           <h2 class="tool-card-title">Metadata Viewer</h2>
-          <p class="tool-card-desc">Inspect exact upload timestamps, view counts, categories, descriptions, channel IDs, and available video stream resolutions.</p>
+          <p class="tool-card-desc">Read a video’s title, description, channel ID and available statistics together. Some fields may be missing.</p>
         </div>
         <div class="tool-card-action">View Metadata →</div>
       </a>
@@ -161,7 +213,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#search"/></svg></span>
           <h2 class="tool-card-title">Keyword Finder</h2>
-          <p class="tool-card-desc">Discover real-time YouTube search autocomplete suggestions for your seed topics to uncover high-intent video ideas.</p>
+          <p class="tool-card-desc">Start with a topic and explore suggested YouTube searches. Treat the suggestions as ideas. They do not measure search volume.</p>
         </div>
         <div class="tool-card-action">Find Keywords →</div>
       </a>
@@ -171,7 +223,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#wand-sparkles"/></svg></span>
           <h2 class="tool-card-title">Title Generator</h2>
-          <p class="tool-card-desc">Generate 20+ original, high-CTR YouTube video title ideas across tutorials, listicles, curiosity hooks, and Shorts formats.</p>
+          <p class="tool-card-desc">Turn a topic into possible titles. Pick one that accurately describes what viewers will learn from your video.</p>
         </div>
         <div class="tool-card-action">Generate Titles →</div>
       </a>
@@ -181,7 +233,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#panels-top-left"/></svg></span>
           <h2 class="tool-card-title">Description Generator</h2>
-          <p class="tool-card-desc">Build professional, algorithm-ready video descriptions with structured hooks, chapter timestamps, social links, and hashtags.</p>
+          <p class="tool-card-desc">Draft a description with a summary, chapter times and relevant links. Check the timestamps against your final edit.</p>
         </div>
         <div class="tool-card-action">Build Description →</div>
       </a>
@@ -191,7 +243,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#audio-lines"/></svg></span>
           <h2 class="tool-card-title">Money Calculator</h2>
-          <p class="tool-card-desc">Estimate potential daily, monthly, and yearly AdSense earnings using interactive view sliders and niche-based CPM benchmarks.</p>
+          <p class="tool-card-desc">Try different views, ad rates and percentages of monetized plays to compare estimated daily, monthly and yearly revenue.</p>
         </div>
         <div class="tool-card-action">Calculate Earnings →</div>
       </a>
@@ -201,7 +253,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#contact-round"/></svg></span>
           <h2 class="tool-card-title">Channel ID Finder</h2>
-          <p class="tool-card-desc">Instantly convert modern @handles, custom URLs, or video links into the canonical 24-character YouTube Channel ID (UC...).</p>
+          <p class="tool-card-desc">Look up the channel ID behind a public handle or video link. Use the ID to distinguish channels with similar names.</p>
         </div>
         <div class="tool-card-action">Find Channel ID →</div>
       </a>
@@ -211,7 +263,7 @@
         <div>
           <span class="tool-card-icon"><svg class="mv-icon" aria-hidden="true"><use href="/assets/vault/icons.svg#link-2"/></svg></span>
           <h2 class="tool-card-title">Link Viewer &amp; Cleaner</h2>
-          <p class="tool-card-desc">Strip tracking parameters (?si=...), format embed codes, generate short links (youtu.be), and parse timestamped URLs instantly.</p>
+          <p class="tool-card-desc">Turn a long video URL into a shorter share link or an embed. Check the start time before sharing it.</p>
         </div>
         <div class="tool-card-action">Inspect Links →</div>
       </a>
@@ -219,17 +271,17 @@
 
     <!-- Featured Video Downloaders Section -->
     <section class="seo-section" style="margin-top: 48px;">
-      <h2 class="seo-heading-h2">Official YouTube Media Downloaders</h2>
-      <p style="color:var(--text-secondary); margin-bottom:20px; font-size:14.5px;">Need to save videos or high-bitrate audio for offline study, editing, or archiving? Use our dedicated high-speed downloaders:</p>
+      <h2 class="seo-heading-h2">Save a YouTube video or Short</h2>
+      <p style="color:var(--text-secondary); margin-bottom:20px; font-size:14.5px;">Have permission to save a copy? Choose the tool that matches your link.</p>
       <div class="seo-features-grid">
         <div class="seo-feature-box">
           <h3>▶️ YouTube Video &amp; MP3 Downloader</h3>
-          <p>Download full-length YouTube videos in crystal-clear 1080p, 720p, or extract studio-quality 320kbps MP3 audio with combined stereo sound.</p>
+          <p>Preview the video and compare available resolutions. Choose MP3 when you only need the audio.</p>
           <a href="/youtube-video-downloader" class="btn btn-outline btn-sm" style="margin-top:12px;">Open Downloader →</a>
         </div>
         <div class="seo-feature-box">
           <h3>📱 YouTube Shorts Downloader</h3>
-          <p>Save vertical YouTube Shorts in Full HD MP4 with original audio tracks. Fast 1-click downloads with zero watermarks on iPhone and Android.</p>
+          <p>Paste a link to an individual Short. Check the framing and choose an available size before saving it.</p>
           <a href="/youtube-shorts-downloader" class="btn btn-outline btn-sm" style="margin-top:12px;">Open Shorts Downloader →</a>
         </div>
       </div>
@@ -237,37 +289,37 @@
 
     <!-- Educational & FAQ Section -->
     <section class="seo-section">
-      <h2 class="seo-heading-h2">Why Use MediaVault YouTube Creator Tools?</h2>
+      <h2 class="seo-heading-h2">Which YouTube tool should I use first?</h2>
       <p style="color:var(--text-secondary); line-height:1.7; font-size:14.5px;">
-        Growing a YouTube channel in 2026 requires continuous optimization across every touchpoint of your video workflow. From eye-catching thumbnails that drive click-through rates (CTR) to structured descriptions that help search algorithms parse your topics, each element contributes to your video's discovery. MediaVault provides these mission-critical utilities 100% free with zero registration barriers, no subscription paywalls, and uncompromising user privacy.
+        If you have a finished video, use the <a href="/youtube-thumbnail-downloader">thumbnail tool</a> to check the cover and the <a href="/youtube-metadata-viewer">metadata viewer</a> to review the description. For a new tutorial, start with a question in the <a href="/youtube-keyword-finder">keyword finder</a>. Draft a title that answers it, then add chapter times after the final edit.
       </p>
 
       <div style="margin-top:24px;">
         <details class="seo-details-accordion" open>
           <summary class="seo-summary-heading">Are all MediaVault YouTube tools completely free to use?</summary>
           <div class="seo-details-body">
-            Yes. Every utility in the YouTube Tools suite is 100% free with no registration, no API keys, and no usage limits. We believe essential creator tools should be freely accessible to beginners and seasoned YouTubers alike.
+            Yes. You can use these tools without paying or creating a MediaVault account. A service may temporarily limit repeated requests.
           </div>
         </details>
 
         <details class="seo-details-accordion">
           <summary class="seo-summary-heading">Do I need to install any browser extension or software?</summary>
           <div class="seo-details-body">
-            No extensions or software installations are needed. All processing executes cleanly inside standard web browsers on Windows, Mac, Linux, iOS Safari, and Android Chrome.
+            Open a tool in your browser and follow its input example. A channel handle works in the channel ID finder. A thumbnail lookup needs an individual video link.
           </div>
         </details>
 
         <details class="seo-details-accordion">
-          <summary class="seo-summary-heading">Does MediaVault store my searched video links or channel IDs?</summary>
+          <summary class="seo-summary-heading">Why does a public video show no tags?</summary>
           <div class="seo-details-body">
-            MediaVault is privacy-first. We do not store, log, or track the personal YouTube links or queries entered into these tools. Client-side tools execute entirely on your device, and backend utilities only fetch public metadata on-demand without persistent query storage.
+            A creator can publish without tags, and some video information may be unavailable. Check the description for terms the creator actually uses. An empty list alone cannot tell you how the video ranks.
           </div>
         </details>
 
         <details class="seo-details-accordion">
           <summary class="seo-summary-heading">How does the YouTube Money Calculator estimate earnings?</summary>
           <div class="seo-details-body">
-            The calculator models potential creator revenue based on standard industry RPM (Revenue Per Mille) benchmarks across specific niches. Because actual YouTube earnings vary by audience geography, watch time, and advertiser demand, the tool serves as an educational estimation model.
+            Enter daily views, the percentage of monetized views and an assumed cost per thousand ad impressions. The <a href="/youtube-money-calculator">earnings calculator</a> uses a 55% creator share for this estimate. Compare a range of inputs before drawing conclusions.
           </div>
         </details>
       </div>
